@@ -43,7 +43,7 @@ export function generateSections(data,{discipline='Drenagem',maxLength=0}={}){
  if(maxLength>0&&maxLength<1)throw Error('Use comprimento máximo de pelo menos 1 metro.');
  const seen=new Set();let duplicates=0;
  const roads=projectRoads(data).map(r=>({...r,points:cleanLine(r.points)})).filter(r=>{const k=`${r.level||0}|${geometryKey(r.points)}`;if(seen.has(k)){duplicates++;return false;}seen.add(k);return true;}).map(r=>{let lengths=[0];for(let i=1;i<r.points.length;i++)lengths.push(lengths.at(-1)+distance(r.points[i-1],r.points[i]));return {...r,lengths,cuts:[0,lengths.at(-1)]};});
- if(!roads.length)throw Error('Importe o sistema viário em GeoJSON com eixos de vias (linhas).');
+ if(!roads.length)throw Error('Não há eixos viários disponíveis para gerar trechos.');
  const edges=roads.flatMap((r,ri)=>r.points.slice(1).map((b,i)=>({ri,i,a:r.points[i],b})));
  if(edges.length>2000)throw Error('Simplifique os eixos para até 2.000 segmentos de linha antes de gerar.');
  for(let i=0;i<edges.length;i++)for(let j=i+1;j<edges.length;j++){

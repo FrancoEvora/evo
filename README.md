@@ -1,11 +1,12 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 1.1 funcional para gestão de obras por trecho, com planta humanizada interativa, execução, recursos e custos.
+Versão 1.2 para gestão de obras por trecho, com planta humanizada interativa, execução, recursos e custos.
 
 ## Funcionalidades
 
 - Planta SVG humanizada de demonstração, seleção de trechos e lotes, zoom, arraste e visualização técnica.
-- Desenho de trechos e importação de GeoJSON (LineString, MultiLineString e Polygon).
+- Desenho e ajuste manual de trechos; geração automática disponível na demonstração.
+- Recebimento de fontes Autodesk em DWG/RVT, preservação do original, hash e revisão de recebimento. Leitura nativa ainda não conectada.
 - Cadastro de trechos, responsáveis, prazos e impedimentos.
 - Diário com execução informada, aprovação/rejeição e histórico.
 - Materiais, mão de obra, equipamentos, serviços, custos indiretos e reservas por trecho.
@@ -27,13 +28,17 @@ O estoque não reduz o custo de execução restante; ele reduz a necessidade de 
 
 O avanço global é ponderado pelo orçamento atual; unidades físicas de serviços diferentes nunca são somadas. Só medições aprovadas alteram o avanço. Registros acima da quantidade prevista são rejeitados.
 
-## Importação e limites
+## Fontes Autodesk e limites da versão 1.2
 
-GeoJSON deve conter `FeatureCollection`, `Polygon` para lotes/polígonos e `LineString` / `MultiLineString` para eixos ou trechos. Propriedades opcionais: nome/name, rua, disciplina, quantidade, unidade, area. Geometria é normalizada para visualização, sem inferir quantitativos. Dados de longitude/latitude recebem correção visual local aproximada; não use a tela como levantamento topográfico. Polígonos com anéis internos são rejeitados; MultiPolygon ainda não é suportado. Importar em projeto vazio evita sobreposição de referenciais.
+Novas fontes técnicas são exclusivamente **DWG** (AutoCAD/Civil 3D) e **RVT** (Revit). O sistema viário deve ser DWG. Não é solicitado ao usuário preparar GeoJSON, DXF, IFC, PDF ou imagens. Cópias JSON e relatórios CSV continuam disponíveis como dados administrativos do Manny, não como fontes do projeto de engenharia.
 
-Imagens podem ser fundo de referência. DWG, DXF, IFC e PDF são armazenados como documentos; a preparação CAD e a humanização fiel exigem conversão e conferência separadas. A cópia JSON guarda dados e referências dos anexos, não os binários dos arquivos. Ao restaurar em outra conta, anexe os documentos novamente.
+**A integração de leitura nativa ainda não está implementada ou conectada.** O upload guarda os bytes originais em armazenamento privado e registra SHA-256, finalidade, revisão de recebimento e estado `awaiting-integration`. Há apenas verificação preliminar do cabeçalho DWG/contêiner OLE de RVT; isso não prova integridade nem que os objetos foram lidos. Não existe fila de processamento executando em segundo plano. Não há visualização real de DWG/RVT nem extração de alinhamentos ou quantitativos nesta entrega. A interface informa esses limites antes e depois do upload. A geração de trechos em projetos reais aguarda essa integração; a demonstração continua funcional.
 
-A primeira versão tem projetos privados por usuário; equipes, permissões por função, aprovação independente, integração contábil, assistência generativa e sincronização offline de projetos reais são evoluções futuras. Prioridades são derivadas por regras verificáveis. O histórico é operacional, não um livro de auditoria inviolável.
+Limite de armazenamento atual: **10 MB por arquivo**. Arquivos anteriores e trechos existentes são preservados. Anexos antigos não passam a ser classificados como nativos. O parser GeoJSON permanece apenas para compatibilidade e testes de dados legados, sem entrada de importação na interface.
+
+O plano de integração, critérios de validação e dependências estão em [docs/autodesk-native.md](docs/autodesk-native.md). Alterações manuais no Manny pertencem à gestão e não modificam o arquivo Autodesk original. O original não é sobrescrito ao enviar uma nova revisão.
+
+A cópia JSON guarda dados e referências dos anexos, não os binários. Ao restaurar em outra conta, envie novamente os arquivos Autodesk originais. Projetos são privados por usuário; equipes, permissões por função e sincronização offline de projetos reais ainda não estão implementadas. O histórico é operacional, não um livro de auditoria inviolável.
 
 ## Desenvolvimento
 
@@ -54,19 +59,15 @@ Endereço da primeira versão: https://manny-obras.vercel.app. Repositório: htt
 
 ## Verificações
 
-32 testes automatizados de regras, cálculo, topologia viária, edição e importação. Verificação em navegador: registro acima do saldo bloqueado, registro pendente, aprovação, persistência após recarga e atualização do saldo de recursos. Teste transacional no banco confirma gravação do proprietário, isolamento entre usuários, bloqueio de revisão obsoleta e negação de acesso anônimo; transação revertida sem dados de teste permanentes.
+38 testes automatizados de regras, cálculo, topologia viária, edição e importação. Verificação em navegador: registro acima do saldo bloqueado, registro pendente, aprovação, persistência após recarga e atualização do saldo de recursos. Teste transacional no banco confirma gravação do proprietário, isolamento entre usuários, bloqueio de revisão obsoleta e negação de acesso anônimo; transação revertida sem dados de teste permanentes.
 
 
-## Trechos automáticos e ajuste manual (v1.1)
+## Trechos e ajuste manual
 
-Na Planta da obra ou em Trechos e execução, use **Gerar trechos pelas vias**. A demonstração inclui uma rede viária ilustrativa; projetos reais usam eixos importados em **Importar sistema viário**. Escolha a disciplina, confira a prévia e selecione os trechos a criar. A geração divide nos cruzamentos geométricos e extremidades; o limite opcional em metros subdivide os intervalos mantendo as curvas. Não há conexão automática de linhas com pequenas lacunas: corrija esses encontros no arquivo de origem. O atributo inteiro `nivel` (ou `layer`) diferencia viadutos/passagens; eixos em níveis distintos não são conectados.
+Na Planta da obra ou em Trechos e execução, use **Gerar trechos pelas vias** para testar a demonstração. A rede é ilustrativa. Escolha a disciplina, confira a prévia e selecione os trechos. A geração divide nos encontros geométricos e extremidades; o limite opcional em metros exige escala confirmada. Vias de níveis diferentes não são conectadas. São preservados os vértices intermediários das polilinhas; isso não é leitura de curvas nativas Autodesk.
 
-No GeoJSON, as linhas devem representar eixos centrais, não bordas de rua. Os atributos `nome`, `name` ou `rua` identificam as vias. Declare coordenadas projetadas em metros (mesma projeção e zona em todos os arquivos), longitude/latitude WGS84 ou sem escala confirmada. Em coordenadas geográficas os comprimentos são aproximações locais, sem valor de medição topográfica. Sem escala, a divisão por cruzamentos funciona, mas não a divisão por metros. Importações adicionais reutilizam o referencial da primeira base; plantas antigas sem esse referencial exigem um projeto vazio para importar uma nova base.
+Trechos automáticos demonstrativos recebem **1 un, quantidade a conferir** como marcador pendente. A execução fica bloqueada até a confirmação da quantidade/unidade do serviço. Comprimento do eixo não equivale ao quantitativo; não há inferência de área, volume ou custo a partir da via.
 
-Novos trechos automáticos recebem **1 un, quantidade a conferir** como marcador pendente. A execução fica bloqueada até o usuário editar o trecho e confirmar quantidade/unidade do serviço. Comprimento do eixo fica separado do quantitativo; não há inferência de área, volume ou custos a partir da via.
+**Desenhar manualmente** cria um traçado por cliques. **Ajustar traçado** move, insere e remove vértices; setas e Shift+setas também movem pontos. Salvar mantém identificador, medições, recursos, quantidades previstas e custos; cancelar descarta as alterações. O ajuste não recalcula a quantidade do serviço nem altera o DWG/RVT original.
 
-**Desenhar manualmente** cria um traçado por cliques, inclusive sobre lotes e trechos existentes. **Ajustar traçado** permite mover pontos, inserir vértices nos pontos brancos e remover o ponto selecionado; setas e Shift+setas também movem vértices. Salvar mantém o identificador, medições, recursos, quantidades previstas e custos; cancelar descarta alterações. A mudança de traçado não recalcula automaticamente a quantidade do serviço.
-
-Repetir a geração evita duplicatas geométricas exatas na mesma disciplina e respeita intervalos já gerados, mesmo após ajuste manual ou alteração do comprimento máximo. Trechos manuais parcialmente sobrepostos precisam ser conferidos. Eixos integralmente duplicados são ignorados; sobreposições parciais entre eixos bloqueiam a geração para correção. Até 2.000 segmentos de linha na rede e 1.000 trechos no projeto.
-
-Verificação em navegador da v1.1: criação de nove trechos demonstrativos, inserção e movimento de vértice, salvamento, nova geração sem duplicar trechos e desenho manual sobre lotes. As verificações não importaram arquivos reais nem alteraram projetos de usuários.
+Repetir a geração demonstrativa evita duplicatas geométricas exatas na mesma disciplina e respeita intervalos já gerados, inclusive após ajuste manual. Trechos manuais parcialmente sobrepostos precisam ser conferidos. Até 2.000 segmentos de linha na rede e 1.000 trechos no projeto.
