@@ -4,7 +4,7 @@ export const MAX_NATIVE_BYTES = 10 * 1024 * 1024;
 export const nativeFormat = name => String(name || '').split('.').at(-1).toLowerCase();
 export function validateNativeHeader(name, bytes, size) {
  const format = nativeFormat(name);
- if (!['dwg', 'rvt'].includes(format)) throw Error('Use o arquivo original DWG ou RVT. Conversões em GeoJSON, DXF, IFC, PDF e imagens não são aceitas como novas fontes técnicas.');
+ if (!['dwg', 'rvt'].includes(format)) throw Error('Use o arquivo original DWG ou RVT. Para LandXML ou DXF, use Importar XML ou DXF.');
  if (!Number.isFinite(size) || size < 8) throw Error('O arquivo está vazio ou incompleto.');
  if (size > MAX_NATIVE_BYTES) throw Error('O limite atual é de 10 MB por arquivo. Não converta o projeto para outro formato.');
  const header = String.fromCharCode(...bytes.slice(0, 6));

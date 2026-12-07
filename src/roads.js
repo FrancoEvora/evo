@@ -42,7 +42,7 @@ export function generateSections(data,{discipline='Drenagem',maxLength=0}={}){
  if(maxLength>0&&!(mpu>0))throw Error('Importe eixos com unidade em metros ou coordenadas geográficas para dividir por comprimento.');
  if(maxLength>0&&maxLength<1)throw Error('Use comprimento máximo de pelo menos 1 metro.');
  const seen=new Set();let duplicates=0;
- const roads=projectRoads(data).map(r=>({...r,points:cleanLine(r.points)})).filter(r=>{const k=`${r.level||0}|${geometryKey(r.points)}`;if(seen.has(k)){duplicates++;return false;}seen.add(k);return true;}).map(r=>{let lengths=[0];for(let i=1;i<r.points.length;i++)lengths.push(lengths.at(-1)+distance(r.points[i-1],r.points[i]));return {...r,lengths,cuts:[0,lengths.at(-1)]};});
+ const roads=projectRoads(data).map(r=>({...r,points:cleanLine(r.points)})).filter(r=>{const k=`${r.level||0}|${geometryKey(r.points)}`;if(seen.has(k)){duplicates++;return false;}seen.add(k);return true;}).map(r=>{let lengths=[0];if(r.chainageMeters&&mpu>0){if(r.chainageMeters.length!==r.points.length||r.chainageMeters[0]!==0||r.chainageMeters.some((v,i)=>!Number.isFinite(v)||(i>0&&v<=r.chainageMeters[i-1])))throw Error('Distâncias do eixo inválidas. Reimporte a base.');lengths=r.chainageMeters.map(d=>d/mpu);}else for(let i=1;i<r.points.length;i++)lengths.push(lengths.at(-1)+distance(r.points[i-1],r.points[i]));return {...r,lengths,cuts:[0,lengths.at(-1)]};});
  if(!roads.length)throw Error('Não há eixos viários disponíveis para gerar trechos.');
  const edges=roads.flatMap((r,ri)=>r.points.slice(1).map((b,i)=>({ri,i,a:r.points[i],b})));
  if(edges.length>2000)throw Error('Simplifique os eixos para até 2.000 segmentos de linha antes de gerar.');
@@ -50,7 +50,7 @@ export function generateSections(data,{discipline='Drenagem',maxLength=0}={}){
   const a=edges[i],b=edges[j];if((roads[a.ri].level||0)!==(roads[b.ri].level||0))continue;
   if(a.ri===b.ri&&(Math.abs(a.i-b.i)===1||(a.i===0&&b.i===roads[a.ri].points.length-2&&distance(a.a,b.b)<EPS)))continue;
   if(Math.max(a.a[0],a.b[0])+EPS<Math.min(b.a[0],b.b[0])||Math.max(b.a[0],b.b[0])+EPS<Math.min(a.a[0],a.b[0])||Math.max(a.a[1],a.b[1])+EPS<Math.min(b.a[1],b.b[1])||Math.max(b.a[1],b.b[1])+EPS<Math.min(a.a[1],a.b[1]))continue;
-  for(const [t,u] of hits(a.a,a.b,b.a,b.b)){roads[a.ri].cuts.push(roads[a.ri].lengths[a.i]+t*distance(a.a,a.b));roads[b.ri].cuts.push(roads[b.ri].lengths[b.i]+u*distance(b.a,b.b));}
+  for(const [t,u] of hits(a.a,a.b,b.a,b.b)){roads[a.ri].cuts.push(roads[a.ri].lengths[a.i]+t*(roads[a.ri].lengths[a.i+1]-roads[a.ri].lengths[a.i]));roads[b.ri].cuts.push(roads[b.ri].lengths[b.i]+u*(roads[b.ri].lengths[b.i+1]-roads[b.ri].lengths[b.i]));}
  }
  const existing=new Set(data.sections.filter(s=>s.discipline===discipline).flatMap(s=>[s.generationKey,s.points?.length>1?`${s.level||0}|${geometryKey(s.points)}`:null]).filter(Boolean));
  let candidates=[],skipped=0,count=0;
@@ -61,7 +61,7 @@ export function generateSections(data,{discipline='Drenagem',maxLength=0}={}){
     const interval=[start+(end-start)*p/parts,start+(end-start)*(p+1)/parts];
     const overlap=data.sections.some(s=>s.discipline===discipline&&s.roadId===road.id&&s.generationInterval&&Math.min(interval[1],s.generationInterval[1])-Math.max(interval[0],s.generationInterval[0])>EPS);
     if(existing.has(key)||overlap){skipped++;continue;}existing.add(key);
-    candidates.push({key,generationInterval:interval,roadId:road.id,street:road.name,name:`${road.name} • trecho ${String(seq).padStart(2,'0')}`,discipline,points,level:road.level||0,lengthMeters:mpu>0?lineLength(points)*mpu:null});
+    candidates.push({key,generationInterval:interval,roadId:road.id,street:road.name,name:`${road.name} • trecho ${String(seq).padStart(2,'0')}`,discipline,points,level:road.level||0,lengthMeters:mpu>0?(interval[1]-interval[0])*mpu:null,source:road.source,chainageStartMeters:mpu>0?interval[0]*mpu:null,chainageEndMeters:mpu>0?interval[1]*mpu:null});
    }
   }
  }
@@ -70,7 +70,7 @@ export function generateSections(data,{discipline='Drenagem',maxLength=0}={}){
 export function applyGenerated(data,candidates){
  if(!candidates.length)throw Error('Selecione ao menos um trecho.');
  const keys=new Set(data.sections.map(s=>`${s.discipline}|${s.generationKey|| (s.points.length>1?`${s.level||0}|${geometryKey(s.points)}`:'')}`));
- const sections=candidates.filter(c=>!keys.has(`${c.discipline}|${c.key}`)).map(c=>({id:uid(),name:c.name,street:c.street,discipline:c.discipline,points:c.points,roadId:c.roadId,level:c.level,generationKey:c.key,generationInterval:c.generationInterval,origin:'automatic',lengthMeters:c.lengthMeters,target:1,unit:'un',needsQuantityReview:true,responsible:'A definir',deadline:'',blocked:false,notes:'Gerado a partir do sistema viário. Conferir traçado e quantitativo do serviço antes de registrar execução.'}));
+ const sections=candidates.filter(c=>!keys.has(`${c.discipline}|${c.key}`)).map(c=>({id:uid(),name:c.name,street:c.street,discipline:c.discipline,points:c.points,roadId:c.roadId,level:c.level,generationKey:c.key,generationInterval:c.generationInterval,origin:'automatic',lengthMeters:c.lengthMeters,source:c.source,chainageStartMeters:c.chainageStartMeters,chainageEndMeters:c.chainageEndMeters,target:1,unit:'un',needsQuantityReview:true,responsible:'A definir',deadline:'',blocked:false,notes:'Gerado a partir do sistema viário. Conferir traçado e quantitativo do serviço antes de registrar execução.'}));
  if(!sections.length)throw Error('Esses trechos já foram criados.');
  if(data.sections.length+sections.length>1000)throw Error('Limite de 1.000 trechos por projeto.');
  return {...data,roads:projectRoads(data),sections:[...data.sections,...sections]};

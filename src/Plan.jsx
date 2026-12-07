@@ -6,6 +6,13 @@ const colors={'Concluído':'#42866a','Em execução':'#d29b3d','Previsto':'#8b9d
 export default function Plan({data,selected,onSelect,discipline='Todas',technical=false,compact=false,onDraw,background,editPoints,onEditPoints,editVertex,onEditVertex,drawRequest=0,onDrawingEnd}){
  const [zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0}),[drawing,setDrawing]=useState(false),[points,setPoints]=useState([]),[lot,setLot]=useState(null);const svg=useRef(null),drag=useRef(null);
  useEffect(()=>{if(drawRequest){setDrawing(true);setPoints([]);}},[drawRequest]);
+ function fit(){
+  if(!data.mapReference){setZoom(1);setPan({x:0,y:0});return;}
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const item of [...projectRoads(data),...(data.lots||[]),...(data.cadDetails||[]),...data.sections])for(const p of item.points){minX=Math.min(minX,p[0]);minY=Math.min(minY,p[1]);maxX=Math.max(maxX,p[0]);maxY=Math.max(maxY,p[1]);}
+  if(!Number.isFinite(minX))return;const next=Math.min(1080/(maxX-minX||1),680/(maxY-minY||1),4);setZoom(next);setPan({x:600-(minX+maxX)*next/2,y:400-(minY+maxY)*next/2});
+ }
+ useEffect(()=>{if(data.mapReference)fit();},[data.cadSources?.length,data.mapReference]);
  const editing=!!onEditPoints;
  const coords=e=>{const p=svg.current.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const pos=p.matrixTransform(svg.current.getScreenCTM().inverse());return [(pos.x-pan.x)/zoom,(pos.y-pan.y)/zoom];};
  function down(e){
@@ -34,6 +41,7 @@ export default function Plan({data,selected,onSelect,discipline='Todas',technica
  <rect x="610" y="660" width="120" height="26" rx="2" fill="#d6ccb8"/><text x="670" y="725" textAnchor="middle" fill="#556553" fontSize="15">CASA ÉVORA</text>
  </g>}
  {background&&<image href={background} x="0" y="0" width="1200" height="800" preserveAspectRatio="xMidYMid meet"/>}
+ {data.cadDetails?.map(d=><polyline key={d.id} points={d.points.map(p=>p.join(',')).join(' ')} fill="none" stroke={technical?'#74867c':'#9ba98c'} strokeWidth="1.5" opacity=".75"><title>{d.name} • referência</title></polyline>)}
  {projectRoads(data).map(r=><polyline key={r.id} points={r.points.map(p=>p.join(',')).join(' ')} fill="none" stroke={technical?'#9da99f':'#bec5b7'} strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" opacity=".65"><title>{r.name} • eixo viário</title></polyline>)}
  {data.lots?.map((p,i)=><g key={p.id} data-hit="lot" role="button" tabIndex="0" aria-label={`Lote ${p.label||i+1}`} onClick={()=>{if(!drawing&&!editing)setLot(p);}} onKeyDown={e=>{if(e.key==='Enter')setLot(p);}} className="lot"><polygon points={p.points.map(p=>p.join(',')).join(' ')} fill={technical?'#fafcf8':i%4===0?'#c8cfaa':'#d3d6b8'} stroke={technical?'#94a788':'#fbf9ec'} strokeWidth="1.2"/>{compact?null:<text x={p.points.reduce((n,p)=>n+p[0],0)/p.points.length} y={p.points.reduce((n,p)=>n+p[1],0)/p.points.length+3} textAnchor="middle" fontSize="9" fill="#72826a">{p.label}</text>}</g>)}
  {data.demo&&!background&&!technical&&<g filter="url(#treeShadow)">{trees.map((t,i)=><g key={i}><ellipse cx={t.x+4} cy={t.y+4} rx={t.r} ry={t.r*.8} fill="#445e37" opacity=".15"/><circle cx={t.x} cy={t.y} r={t.r} fill="url(#tree)"/><circle cx={t.x-3} cy={t.y-3} r={t.r*.45} fill="#8da863" opacity=".4"/></g>)}</g>}
@@ -43,9 +51,9 @@ export default function Plan({data,selected,onSelect,discipline='Todas',technica
  {drawing&&<><polyline points={points.map(p=>p.join(',')).join(' ')} fill="none" stroke="#244f41" strokeWidth="5"/>{points.map((p,i)=><circle key={i} cx={p[0]} cy={p[1]} r="6" fill="#bc9855" stroke="white" strokeWidth="2"/>)}</>}
  </g>
  </svg>
- {!data.demo&&!data.sections.length&&!background&&!data.lots?.length&&!projectRoads(data).length&&<div className="map-empty"><Layers size={32}/><h3>Sua próxima obra começa aqui</h3><p>Importe uma planta ou desenhe o primeiro trecho.</p></div>}
+ {!data.demo&&!data.sections.length&&!background&&!data.lots?.length&&!projectRoads(data).length&&!data.cadDetails?.length&&<div className="map-empty"><Layers size={32}/><h3>Sua próxima obra começa aqui</h3><p>Importe uma planta ou desenhe o primeiro trecho.</p></div>}
  <div className="map-top"><span className="map-label"><span className="live-dot"/>{technical?'Planta técnica':'Planta humanizada'}</span><span className="north"><Compass size={20}/>N</span></div>
- <div className="map-controls"><button aria-label="Aproximar planta" onClick={()=>setZoom(Math.min(4,zoom*1.25))}><Plus size={18}/></button><button aria-label="Afastar planta" onClick={()=>setZoom(Math.max(.6,zoom/1.25))}><Minus size={18}/></button><button aria-label="Enquadrar planta" onClick={()=>{setZoom(1);setPan({x:0,y:0});}}><Maximize2 size={17}/></button>{onDraw&&!editing&&<button className={drawing?'selected':''} aria-label="Desenhar trecho" onClick={()=>{setDrawing(!drawing);setPoints([]);if(drawing)onDrawingEnd?.();}}><PenLine size={18}/></button>}</div>
+ <div className="map-controls"><button aria-label="Aproximar planta" onClick={()=>setZoom(Math.min(4,zoom*1.25))}><Plus size={18}/></button><button aria-label="Afastar planta" onClick={()=>setZoom(Math.max(.6,zoom/1.25))}><Minus size={18}/></button><button aria-label="Enquadrar planta" onClick={fit}><Maximize2 size={17}/></button>{onDraw&&!editing&&<button className={drawing?'selected':''} aria-label="Desenhar trecho" onClick={()=>{setDrawing(!drawing);setPoints([]);if(drawing)onDrawingEnd?.();}}><PenLine size={18}/></button>}</div>
  {drawing&&<div className="drawing-banner">Clique nos pontos do trecho <button disabled={!points.length} onClick={()=>setPoints(points.slice(0,-1))}>Desfazer ponto</button><button disabled={points.length<2} onClick={()=>{onDraw(points);setDrawing(false);setPoints([]);onDrawingEnd?.();}}><Check size={16}/>Concluir</button><button onClick={()=>{setDrawing(false);setPoints([]);onDrawingEnd?.();}} aria-label="Cancelar desenho"><X size={16}/></button></div>}
  {lot&&<div className="lot-popup"><button className="icon-button" onClick={()=>setLot(null)} aria-label="Fechar lote"><X size={16}/></button><b>Lote {lot.label}</b><span>{lot.area?`${lot.area} m²`:'Área não informada'}</span><small>{data.demo?'Lote ilustrativo':'Geometria importada'}</small></div>}
  <div className="map-legend">{Object.entries(colors).map(([label,color])=><span key={label}><i style={{background:color}}/>{label}</span>)}</div>

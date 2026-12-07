@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2">
+ <Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units>
+ <Application name="Manny Obras - EXEMPLO SINTÉTICO"/>
+ <CoordinateSystem name="Exemplo local - sem localização real"/>
+ <Alignments name="Vias de demonstração">
+  <Alignment name="Avenida Exemplo" length="200" staStart="0"><CoordGeom><Line length="200"><Start>1000 1000</Start><End>1000 1200</End></Line></CoordGeom></Alignment>
+  <Alignment name="Rua Exemplo" length="150" staStart="0"><CoordGeom><Line length="150"><Start>925 1100</Start><End>1075 1100</End></Line></CoordGeom></Alignment>
+  <Alignment name="Curva Exemplo" length="78.5398163397" staStart="0"><CoordGeom><Curve rot="ccw" radius="50" length="78.5398163397"><Start>1000 1200</Start><Center>1050 1200</Center><End>1050 1250</End></Curve></CoordGeom></Alignment>
+ </Alignments>
+ <Parcels><Parcel name="Lote exemplo 01"><CoordGeom><Line><Start>1010 1010</Start><End>1010 1040</End></Line><Line><Start>1010 1040</Start><End>1050 1040</End></Line><Line><Start>1050 1040</Start><End>1050 1010</End></Line><Line><Start>1050 1010</Start><End>1010 1010</End></Line></CoordGeom></Parcel></Parcels>
+</LandXML>
