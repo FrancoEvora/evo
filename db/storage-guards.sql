@@ -1,0 +1,3 @@
+create policy manny_files_scope on storage.objects as restrictive for all to public using (bucket_id <> 'manny-files' or ((storage.foldername(name))[1]=(select auth.uid())::text)) with check (bucket_id <> 'manny-files' or ((storage.foldername(name))[1]=(select auth.uid())::text));
+create policy manny_files_no_update on storage.objects as restrictive for update to public using (bucket_id <> 'manny-files') with check (bucket_id <> 'manny-files');
+create policy manny_files_no_delete on storage.objects as restrictive for delete to public using (bucket_id <> 'manny-files');
