@@ -1,6 +1,6 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 1.3.1 para gestão de obras por trecho, com planta humanizada interativa, execução, recursos e custos.
+Versão 1.4 para gestão de obras por trecho, com planta humanizada interativa, execução, recursos e custos.
 
 ## Funcionalidades
 
@@ -71,7 +71,7 @@ Endereço da primeira versão: https://manny-obras.vercel.app. Repositório: htt
 
 ## Verificações
 
-62 testes automatizados de regras, cálculo, topologia viária, edição e importação. Verificação em navegador: prévias LandXML/DXF, seleção de alinhamentos e camadas, bloqueio de lotes com contorno aberto; registro acima do saldo bloqueado, registro pendente, aprovação, persistência após recarga e atualização do saldo de recursos. Teste transacional no banco confirma gravação do proprietário, isolamento entre usuários, bloqueio de revisão obsoleta e negação de acesso anônimo; transação revertida sem dados de teste permanentes.
+66 testes automatizados de regras, cálculo, topologia viária, edição e importação. Verificação em navegador: prévias LandXML/DXF, seleção de alinhamentos e camadas, bloqueio de lotes com contorno aberto; registro acima do saldo bloqueado, registro pendente, aprovação, persistência após recarga e atualização do saldo de recursos. Teste transacional no banco confirma gravação do proprietário, isolamento entre usuários, bloqueio de revisão obsoleta e negação de acesso anônimo; transação revertida sem dados de teste permanentes.
 
 
 ## Trechos e ajuste manual
@@ -85,3 +85,15 @@ Trechos automáticos recebem **1 un, quantidade a conferir** como marcador pende
 Repetir a geração evita duplicatas geométricas exatas na mesma disciplina e respeita intervalos já gerados, inclusive após ajuste manual. Trechos manuais parcialmente sobrepostos precisam ser conferidos. Até 100.000 segmentos de linha na rede e 1.000 trechos no projeto.
 
 A geração usa uma árvore espacial e executa em worker cancelável, preservando os vértices e comprimentos de origem. Há limites de 30 segundos e 2 milhões de pares espacialmente próximos para bases excessivamente concentradas; nesses casos confira as camadas de eixos ou divida a obra por setor.
+
+## Recursos sugeridos por etapa (v1.4)
+
+Em **Recursos → Adicionar recurso**, a disciplina do trecho abre uma lista de materiais, mão de obra, equipamentos, serviços e indiretos. Escolha a solução de execução, filtre por etapa/categoria ou pesquise. Há listas para rede pluvial enterrada, drenagem superficial, terraplenagem, pavimento asfáltico, intertravado, energia subterrânea/iluminação e paisagismo.
+
+O botão **Usar** preenche nome, categoria, unidade e etapa. Quantidade, preço e fornecedor ficam em branco para conferência; consumo e estoque iniciam em zero. Selecionar outra sugestão limpa esses valores para não transportar orçamento de um insumo para outro. Mudar o trecho de um novo cadastro sugerido também limpa esses dados. Recursos já cadastrados são sinalizados, sem impedir especificações distintas. A edição de um recurso existente mantém seus registros e não oferece substituição automática pelo catálogo.
+
+O catálogo é uma referência inicial de planejamento, não uma lista definitiva extraída do CAD, composição SINAPI/SICRO ou dimensionamento de engenharia. Não calcula diâmetros, volumes, espessuras, produtividade ou preços. Alternativas e itens condicionais estão indicados nas notas. Confira o escopo de fornecimento e locação para evitar duplicar material, frete, água e operadores. Unidades adicionais de recursos: kg, t, L e viagem. A etapa e a referência da sugestão ficam no registro e na cópia de gestão.
+
+Referências técnicas de apoio consultadas para drenagem e asfalto (sem presumir aplicação integral de normas rodoviárias a obras urbanas):
+- DNIT 023/2024–ES, bueiros tubulares de concreto: https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/ipr/coletanea-de-normas/coletanea-de-normas/especificacao-de-servico-es/dnit_023_2024_es.pdf
+- DNIT 031/2024–ES, concreto asfáltico, com errata: https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/ipr/coletanea-de-normas/coletanea-de-normas/especificacao-de-servico-es/dnit_031_2024_es_com_incorporacao_da_errata-1.pdf
