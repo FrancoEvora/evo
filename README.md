@@ -1,6 +1,6 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 1.4 para gestão de obras por trecho, com planta humanizada interativa, execução, recursos e custos.
+Versão 1.5 para gestão de obras por trecho, com planta humanizada interativa, execução, recursos e custos.
 
 ## Funcionalidades
 
@@ -11,6 +11,8 @@ Versão 1.4 para gestão de obras por trecho, com planta humanizada interativa, 
 - Diário com execução informada, aprovação/rejeição e histórico.
 - Materiais, mão de obra, equipamentos, serviços, custos indiretos e reservas por trecho.
 - Recursos planejados, utilizados e estoque reservado; saldo a comprar.
+- Seleção automática e explicável de elementos CAD, com ajustes manuais e classificações reutilizáveis por projeto.
+- Próximos passos do planejamento: quantitativos pendentes, trechos sem recursos e cadastros incompletos.
 - Despesas incorridas, pagamentos e saldo a pagar sem duplicação de custo.
 - Orçamento atual, custo incorrido, estimativa para concluir e previsão final.
 - Filtros por rua e trecho; relatório CSV e cópia/restauração JSON.
@@ -35,7 +37,7 @@ O avanço global é ponderado pelo orçamento atual; unidades físicas de servi�
 Na tela **Projetos e arquivos → Importar LandXML ou DXF**, escolha o arquivo e confira a prévia:
 
 - LandXML: selecione alinhamentos e parcelas/lotes. Leitura de linhas, arcos circulares e espirais clotóides consistentes; referências COGO resolvidas; Norte/Este convertidos para X/Y; unidades convertidas para metros. Equações de estaqueamento são preservadas como metadados, mas os intervalos usam distância desde o início do eixo.
-- DXF: confirme a unidade e classifique cada camada como eixo viário, lote fechado, desenho de referência ou ignorada. Todas começam como referência. Suporta LINE, LWPOLYLINE e POLYLINE simples com bulges, ARC, CIRCLE e blocos internos com escala uniforme, rotação e translação. Polilinhas 3D são projetadas em XY com aviso.
+- DXF: confirme a unidade e classifique cada camada como eixo viário, lote fechado, desenho de referência ou ignorada. A seleção automática usa nomes das camadas e geometria para sugerir eixos, lotes, referências e exclusões; itens incertos ficam para revisão. Suporta LINE, LWPOLYLINE e POLYLINE simples com bulges, ARC, CIRCLE e blocos internos com escala uniforme, rotação e translação. Polilinhas 3D são projetadas em XY com aviso.
 - Confira os avisos e a escala antes de importar. Os exemplos em **Como exportar do Civil 3D** são sintéticos, disponíveis para testar a prévia sem conta. A gravação exige um projeto real autenticado.
 - Após importar vias, abre-se a prévia de geração dos trechos. Pode selecionar candidatos, definir comprimento máximo e depois ajustar os traçados manualmente.
 
@@ -71,7 +73,7 @@ Endereço da primeira versão: https://manny-obras.vercel.app. Repositório: htt
 
 ## Verificações
 
-66 testes automatizados de regras, cálculo, topologia viária, edição e importação. Verificação em navegador: prévias LandXML/DXF, seleção de alinhamentos e camadas, bloqueio de lotes com contorno aberto; registro acima do saldo bloqueado, registro pendente, aprovação, persistência após recarga e atualização do saldo de recursos. Teste transacional no banco confirma gravação do proprietário, isolamento entre usuários, bloqueio de revisão obsoleta e negação de acesso anônimo; transação revertida sem dados de teste permanentes.
+77 testes automatizados de regras, cálculo, topologia viária, edição e importação. Verificação em navegador: prévias LandXML/DXF, seleção de alinhamentos e camadas, bloqueio de lotes com contorno aberto; registro acima do saldo bloqueado, registro pendente, aprovação, persistência após recarga e atualização do saldo de recursos. Teste transacional no banco confirma gravação do proprietário, isolamento entre usuários, bloqueio de revisão obsoleta e negação de acesso anônimo; transação revertida sem dados de teste permanentes.
 
 
 ## Trechos e ajuste manual
@@ -97,3 +99,18 @@ O catálogo é uma referência inicial de planejamento, não uma lista definitiv
 Referências técnicas de apoio consultadas para drenagem e asfalto (sem presumir aplicação integral de normas rodoviárias a obras urbanas):
 - DNIT 023/2024–ES, bueiros tubulares de concreto: https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/ipr/coletanea-de-normas/coletanea-de-normas/especificacao-de-servico-es/dnit_023_2024_es.pdf
 - DNIT 031/2024–ES, concreto asfáltico, com errata: https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/ipr/coletanea-de-normas/coletanea-de-normas/especificacao-de-servico-es/dnit_031_2024_es_com_incorporacao_da_errata-1.pdf
+
+## Importação inteligente e próximos passos (v1.5)
+
+A prévia LandXML/DXF abre com seleção automática habilitada. O classificador local usa o tipo exportado, nome do elemento/camada e fechamento geométrico. Não usa serviço externo de IA nem consulta os arquivos originais DWG/RVT.
+
+- Eixos explicitamente identificados e alinhamentos LandXML entram como candidatos viários. Alinhamentos com nome genérico exigem conferência; nomes de redes ou bordas prevalecem sobre a palavra “eixo”. Contornos fechados em camadas de eixos são excluídos para revisão, salvo indicação de rotatória.
+- Parcelas e camadas de lotes entram como lotes somente com contorno fechado. Áreas verdes, APP, lazer, perímetros, bordas, quadras e redes reconhecidas entram como referências. Referências não geram trechos.
+- Geometrias identificadas como cotas, carimbo, anotações, curvas de nível e outros elementos de apresentação ficam fora da seleção. Elementos sem função reconhecida também ficam fora, com motivo e aviso de revisão; continuam disponíveis para seleção manual. Entidades não suportadas pelo parser continuam apenas no original, acompanhadas dos avisos de leitura.
+- O mapa é enquadrado pelos elementos selecionados; detalhes distantes excluídos não deformam a escala da base. A prévia mostra contagens e motivos, permite busca por camada/elemento, mudança manual de finalidade, desmarcar tudo ou desativar a seleção automática.
+- Escolhas manuais de camadas DXF podem ser guardadas **no mesmo projeto**, com opção de não guardar ou de não reutilizar classificações anteriores. Regras reutilizadas são sinalizadas para revisão. Não existe treinamento global nem compartilhamento entre projetos.
+- Arquivo original integral, hash e metadados de origem são preservados. O resumo da seleção acompanha a importação; cada geometria traz sua finalidade e o motivo. A seleção afeta novas importações, sem remover dados já cadastrados, medições, recursos ou custos. Importar novamente o mesmo arquivo não reclassifica elementos já salvos nem reconcilia uma revisão.
+
+Em **Visão geral** e **Recursos**, o painel **Próximos passos do planejamento** detecta quantitativos de serviços a conferir, trechos sem recursos, recursos com quantidade/preço zero e falta de fonte/data de preço. Cada indicação abre o formulário correspondente; o cadastro de um recurso novo traz as sugestões da disciplina do trecho. Na página Recursos, as indicações respeitam o filtro de trecho/rua. Esses diagnósticos não comprovam que um orçamento está completo nem criam quantidades ou preços.
+
+Verificações da v1.5: 11 testes adicionais para classificação ambígua, redes versus vias, contornos abertos, exclusão antes do enquadramento, escolhas manuais, regras por projeto, nomes de camada especiais, preservação de registros e diagnósticos com filtro. O exemplo DXF seleciona automaticamente dois eixos e um lote; a camada REFERENCIA fica fora até a revisão manual.

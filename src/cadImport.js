@@ -1,5 +1,6 @@
 import {uid} from './model.js';
 import {geometryKey} from './roads.js';
+import {ownValue} from './cadIntelligence.js';
 export function parseCadFile(text,format,unit=''){
  return new Promise((resolve,reject)=>{
   const worker=new Worker(new URL('./cad.worker.js',import.meta.url),{type:'module'});
@@ -17,11 +18,12 @@ const key=f=>{
   const ring=pts.slice(0,-1);return 'closed|'+[encode(ring),encode(ring.slice().reverse())].sort()[0];
  }return geometryKey(pts);
 };
-export function prepareCadImport(data,parsed,{selected=[],layers={},confirmedReference=false,source={}}={}){
+export function prepareCadImport(data,parsed,{selected=[],layers={},roles,classification={},confirmedReference=false,source={}}={}){
  if(parsed.requiresUnit)throw Error('Selecione a unidade do DXF antes de continuar.');
  const selection=new Set(selected);
  const features=parsed.features.flatMap(f=>{
-  const role=parsed.format==='landxml'?(selection.has(f.id)?f.kind==='alignment'?'roads':'lots':'ignore'):(layers[f.layer]||'reference');
+  const role=roles?(ownValue(roles,f.id)||'ignore'):(parsed.format==='landxml'?(selection.has(f.id)?f.kind==='alignment'?'roads':'lots':'ignore'):(ownValue(layers,f.layer)||'reference'));
+  if(!['roads','lots','reference','ignore'].includes(role))throw Error('Classificação de elemento inválida.');
   if(role==='ignore')return [];
   if(role==='lots'&&!f.closed)throw Error(`A camada ${f.layer} tem contornos abertos. Use somente polilinhas fechadas como lotes.`);
   return [{...f,role}];
@@ -42,7 +44,8 @@ export function prepareCadImport(data,parsed,{selected=[],layers={},confirmedRef
  const seen={roads:new Set((data.roads||[]).map(key)),lots:new Set((data.lots||[]).map(key)),reference:new Set((data.cadDetails||[]).map(key))};
  for(const f of features){const points=f.points.map(transform);if(points.some(p=>p.some(n=>Math.abs(n)>1e5)))throw Error('Arquivo distante da base. Confira origem, unidade e projeção.');
   const signature=key({points});if(seen[f.role].has(signature)){skipped++;continue;}seen[f.role].add(signature);
-  const item={id:uid(),name:f.name,points,source:{...source,format:parsed.format,objectId:f.id,layer:f.layer,sourceType:f.kind,sourceLengthMeters:f.length},geometryToleranceMeters:.01};
+  const decision=ownValue(classification,f.id);
+  const item={id:uid(),name:f.name,points,semantic:decision?.semantic||'',source:{...source,format:parsed.format,objectId:f.id,layer:f.layer,sourceType:f.kind,sourceLengthMeters:f.length,classification:decision?{role:f.role,reason:decision.reason,review:decision.review}:undefined},geometryToleranceMeters:.01};
   if(f.role==='roads')roads.push({...item,level:0,chainageMeters:f.distances,stationStart:f.stationStart??null,stationEquations:f.stationEquations||[]});
   else if(f.role==='lots')lots.push({...item,label:f.name,area:null});
   else details.push({...item,layer:f.layer,closed:f.closed});
