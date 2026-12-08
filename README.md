@@ -1,6 +1,6 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 1.3 para gestão de obras por trecho, com planta humanizada interativa, execução, recursos e custos.
+Versão 1.3.1 para gestão de obras por trecho, com planta humanizada interativa, execução, recursos e custos.
 
 ## Funcionalidades
 
@@ -47,7 +47,7 @@ O original importado é salvo em armazenamento privado (até **10 MB**) com SHA-
 - Cruzamentos são avaliados em planta (XY), sem deduzir encontros em nível. Confira viadutos/passagens e ajustes necessários. Não há conexão automática de lacunas.
 - Não há extração de superfícies, volumes, redes, perfis ou preços nesta versão. Esses elementos do LandXML são informados nos avisos. Espirais de outros tipos, alinhamentos descontínuos/inconsistentes e parcelas abertas são excluídos inteiros com aviso.
 - Textos, hachuras, splines, malhas, proxies, Xrefs ausentes, matrizes de blocos e blocos com escala não uniforme/espelhamento não são representados no DXF; avisos mostram o que foi omitido. DXF binário é rejeitado.
-- Limites: 50.000 vértices por leitura, 5.000 por geometria, 3.000 vias/lotes, 5.000 referências; a geração admite até 2.000 segmentos na rede e 1.000 trechos. A leitura usa um worker com limite de 15 segundos.
+- Limites: 50.000 vértices por leitura, 5.000 por geometria, 3.000 vias/lotes, 5.000 referências; a geração admite até 100.000 segmentos na rede e 1.000 trechos. A leitura usa um worker com limite de 15 segundos.
 - Quantidades de serviço e composições de custo devem ser conferidas separadamente. Comprimento do eixo não é volume, área de pavimento ou medição executada.
 
 DWG/RVT recebem apenas validação preliminar de cabeçalho, com estado `awaiting-integration`. Leitura direta nativa não implementada. A cópia JSON administrativa não inclui os binários dos arquivos. Dados legados continuam preservados; o parser GeoJSON não possui entrada na interface.
@@ -71,7 +71,7 @@ Endereço da primeira versão: https://manny-obras.vercel.app. Repositório: htt
 
 ## Verificações
 
-57 testes automatizados de regras, cálculo, topologia viária, edição e importação. Verificação em navegador: prévias LandXML/DXF, seleção de alinhamentos e camadas, bloqueio de lotes com contorno aberto; registro acima do saldo bloqueado, registro pendente, aprovação, persistência após recarga e atualização do saldo de recursos. Teste transacional no banco confirma gravação do proprietário, isolamento entre usuários, bloqueio de revisão obsoleta e negação de acesso anônimo; transação revertida sem dados de teste permanentes.
+62 testes automatizados de regras, cálculo, topologia viária, edição e importação. Verificação em navegador: prévias LandXML/DXF, seleção de alinhamentos e camadas, bloqueio de lotes com contorno aberto; registro acima do saldo bloqueado, registro pendente, aprovação, persistência após recarga e atualização do saldo de recursos. Teste transacional no banco confirma gravação do proprietário, isolamento entre usuários, bloqueio de revisão obsoleta e negação de acesso anônimo; transação revertida sem dados de teste permanentes.
 
 
 ## Trechos e ajuste manual
@@ -82,4 +82,6 @@ Trechos automáticos recebem **1 un, quantidade a conferir** como marcador pende
 
 **Desenhar manualmente** cria um traçado por cliques. **Ajustar traçado** move, insere e remove vértices; setas e Shift+setas também movem pontos. Salvar mantém identificador, medições, recursos, quantidades previstas e custos; cancelar descarta as alterações. O ajuste não recalcula a quantidade do serviço nem altera o DWG/RVT original.
 
-Repetir a geração evita duplicatas geométricas exatas na mesma disciplina e respeita intervalos já gerados, inclusive após ajuste manual. Trechos manuais parcialmente sobrepostos precisam ser conferidos. Até 2.000 segmentos de linha na rede e 1.000 trechos no projeto.
+Repetir a geração evita duplicatas geométricas exatas na mesma disciplina e respeita intervalos já gerados, inclusive após ajuste manual. Trechos manuais parcialmente sobrepostos precisam ser conferidos. Até 100.000 segmentos de linha na rede e 1.000 trechos no projeto.
+
+A geração usa uma árvore espacial e executa em worker cancelável, preservando os vértices e comprimentos de origem. Há limites de 30 segundos e 2 milhões de pares espacialmente próximos para bases excessivamente concentradas; nesses casos confira as camadas de eixos ou divida a obra por setor.

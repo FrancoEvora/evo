@@ -1,3 +1,4 @@
+import {nearbyEdgePairs} from './roadSpatialIndex.js';
 import {uid, disciplines} from './model.js';
 const EPS = 1e-7;
 export const distance = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -45,8 +46,10 @@ export function generateSections(data,{discipline='Drenagem',maxLength=0}={}){
  const roads=projectRoads(data).map(r=>({...r,points:cleanLine(r.points)})).filter(r=>{const k=`${r.level||0}|${geometryKey(r.points)}`;if(seen.has(k)){duplicates++;return false;}seen.add(k);return true;}).map(r=>{let lengths=[0];if(r.chainageMeters&&mpu>0){if(r.chainageMeters.length!==r.points.length||r.chainageMeters[0]!==0||r.chainageMeters.some((v,i)=>!Number.isFinite(v)||(i>0&&v<=r.chainageMeters[i-1])))throw Error('Distâncias do eixo inválidas. Reimporte a base.');lengths=r.chainageMeters.map(d=>d/mpu);}else for(let i=1;i<r.points.length;i++)lengths.push(lengths.at(-1)+distance(r.points[i-1],r.points[i]));return {...r,lengths,cuts:[0,lengths.at(-1)]};});
  if(!roads.length)throw Error('Não há eixos viários disponíveis para gerar trechos.');
  const edges=roads.flatMap((r,ri)=>r.points.slice(1).map((b,i)=>({ri,i,a:r.points[i],b})));
- if(edges.length>2000)throw Error('Simplifique os eixos para até 2.000 segmentos de linha antes de gerar.');
- for(let i=0;i<edges.length;i++)for(let j=i+1;j<edges.length;j++){
+ if(edges.length>100000)throw Error('Esta base excede 100.000 segmentos. Separe a obra em projetos por setor.');
+ let comparisons=0;
+ for(const [i,j] of nearbyEdgePairs(edges)){
+  if(++comparisons>2000000)throw Error('Há muitos segmentos concentrados ou sobrepostos. Confira se somente as camadas de eixos viários foram selecionadas.');
   const a=edges[i],b=edges[j];if((roads[a.ri].level||0)!==(roads[b.ri].level||0))continue;
   if(a.ri===b.ri&&(Math.abs(a.i-b.i)===1||(a.i===0&&b.i===roads[a.ri].points.length-2&&distance(a.a,b.b)<EPS)))continue;
   if(Math.max(a.a[0],a.b[0])+EPS<Math.min(b.a[0],b.b[0])||Math.max(b.a[0],b.b[0])+EPS<Math.min(a.a[0],a.b[0])||Math.max(a.a[1],a.b[1])+EPS<Math.min(b.a[1],b.b[1])||Math.max(b.a[1],b.b[1])+EPS<Math.min(a.a[1],a.b[1]))continue;
