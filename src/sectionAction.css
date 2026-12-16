@@ -1,0 +1,12 @@
+.sa-form fieldset{border:0;padding:0;margin:0;min-width:0}
+.sa-form .field,.sa-form .check{color:#2a4356;line-height:1.4}
+.sa-form .check input{flex:none;align-self:flex-start;margin-top:1px}
+.sa-form .check strong{white-space:nowrap}
+.sa-form .form-hint{color:#556d7c;margin:10px 0}
+.sa-form .text-button,.sa-form .btn{white-space:normal;overflow-wrap:anywhere;min-height:40px}
+.sa-form .modal-actions{flex-wrap:wrap}
+.sa-summary{display:grid;gap:5px;border-radius:8px;background:#eff6f6;color:#476575;font-size:13px;line-height:1.45;padding:13px 15px;margin-bottom:16px;overflow-wrap:anywhere}
+.sa-summary strong{color:#14384a;font-size:14px}
+.sa-fields{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:12px}
+.sa-fields .field{margin-bottom:0;min-width:0}
+.sa-form .sa-measure{width:100%;margin-bottom:16px;color:#08614e}

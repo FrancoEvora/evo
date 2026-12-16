@@ -4,7 +4,7 @@ import {
   CircleCheck, Clock3, Download, HardHat, Map as MapIcon, Pencil, Plus, Trash2
 } from 'lucide-react';
 import {Field, Modal} from './Forms.jsx';
-import {download, num, today} from './model.js';
+import {download, quantityText as num, today} from './model.js';
 import {
   dayCount, removeCommitment, saveCommitment, scheduleAllowance,
   scheduleCSV, shiftDay, weeklySchedule

@@ -6,6 +6,7 @@ export const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sa
 export const money = n => Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
 export const exactMoney = n => Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:2});
 export const num = n => Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
+export const quantityText = n => Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:3});
 export function numeric(value,label='Valor',positive=false){const n=Number(value);if(value===''||!Number.isFinite(n)||n<0||(positive&&n<=0)||n>1e12)throw Error(`${label}: informe um número ${positive?'maior que zero':'não negativo'}.`);return n;}
 export function sectionMetrics(data,s){
  const entries=data.entries.filter(e=>e.sectionId===s.id&&e.state!=='rejected');

@@ -1,6 +1,14 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 2.1 para gestão por trecho. O painel apresenta avanço, produção semanal, custos, bloqueios e medições pendentes. A demonstração usa dados fictícios. Obras salvas na conta são privadas e o uso de Autodesk Platform Services (APS) exige ativação separada.
+Versão 2.2 para gestão por trecho. O painel apresenta avanço, produção semanal, custos, bloqueios e medições pendentes. A demonstração usa dados fictícios. Obras salvas na conta são privadas e o uso de Autodesk Platform Services (APS) exige ativação separada.
+
+## Trechos e metas de execução
+
+- Na **Planta da obra**, toque no traçado ou procure o trecho pelo código, via ou nome. Os códigos T01, T02 e seguintes acompanham a ordem do cadastro em cada obra. As cores indicam a situação. Os marcadores mantêm o tamanho durante a aproximação. Use **Localizar** para enquadrar apenas a seleção ou **Ver trechos** para enquadrar todos os traçados da disciplina. Em um cruzamento, escolha o serviço desejado.
+- A via sugerida vem de um contorno viário nomeado que abrange pelo menos 70% do traçado sem concorrência relevante com outro contorno. Valide em **Renomear trecho** antes de adotar o nome da via. O aplicativo preserva os nomes cadastrados e os dados do desenho. Na geração, candidatos com extensão inferior a 1 m começam desmarcados para revisão. A prévia usa a ordem dos candidatos. Os códigos definitivos seguem a ordem dos trechos gravados.
+- Em **Definir meta de execução**, informe quantidade e unidade ou use a extensão métrica conferida do traçado. Programe a execução e acompanhe os valores aprovados, em conferência e ainda por informar. Renomear mantém o mesmo identificador interno, medições, custos, recursos e compromissos.
+- Em **Quantitativos**, o lápis permite dar um nome de obra a cada objeto, preservando o identificador CAD. Marque os objetos de uma camada e escolha **Usar como meta de execução**. Informe o nome e a disciplina para criar um trecho, ou escolha um existente. Confira o total da seleção, a unidade e as eventuais conversões. A gravação exige confirmação. Em um novo trecho de área, os polígonos aparecem separados na planta, sem criar linhas entre eles.
+- Use **Conferir meta no projeto** para voltar à camada e **Revisar objetos da meta** para recuperar a seleção e as dimensões. A meta de um levantamento permanece vinculada à memória de cálculo. O Manny protege metas com execução pendente ou aprovada e verifica compromissos, reservas e sobreposição antes de gravar. A área é a projeção horizontal bruta dos contornos inteiros. Confira recortes e ilhas internas.
 
 ## Empreendimentos e projetos
 

@@ -1,4 +1,6 @@
 import React,{useEffect,useState,useMemo} from 'react';
+import {axisReview} from './axisReview.js';
+import {mapLabels} from './sectionMap.js';
 import {roadSources} from './roadSources.js';
 import {Modal} from './Forms';
 import Plan from './Plan';
@@ -6,11 +8,13 @@ import {disciplines,num} from './model';
 import {applyGenerated,updateSectionGeometry,projectRoads,lineLength} from './roads';
 
 export function AutoSections({data,onSave,onClose,onImport}){
- const [discipline,setDiscipline]=useState('Drenagem'),[max,setMax]=useState(''),[excluded,setExcluded]=useState(new Set()),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [discipline,setDiscipline]=useState('Drenagem'),[max,setMax]=useState(''),[omitted,setExcluded]=useState(null),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [calculation,setCalculation]=useState(null);
  const groups=useMemo(()=>roadSources(data),[data]);
  const [selectedSource,setSelectedSource]=useState(()=>groups[0]?.id||'');
  const axes=useMemo(()=>groups.find(g=>g.id===selectedSource)?.roads||projectRoads(data),[groups,selectedSource,data]);
+ const {warnings}=useMemo(()=>axisReview(data,axes),[data,axes]);
+ const [focusRequest,locate]=useState(null);
  const linkedElsewhere=selectedSource&&groups.some(g=>g.id!==selectedSource&&g.linked);
  useEffect(()=>{
   let worker,timer,active=true;
@@ -26,9 +30,14 @@ export function AutoSections({data,onSave,onClose,onImport}){
  },[data,discipline,max,axes]);
  const calculating=!calculation||calculation.axes!==axes||calculation.data!==data||calculation.discipline!==discipline||calculation.max!==max;
  const result=calculating?{candidates:[]}:calculation.result;
- const candidates=result.candidates,chosen=candidates.filter(c=>!excluded.has(c.key));
- const preview={...data,sections:candidates.map(c=>({...c,id:c.key,target:1,unit:'un'})),entries:[],resources:[],expenses:[]};
- function change(fn){fn();setExcluded(new Set());setSelected(null);setError('');}
+ const candidates=result.candidates;
+ const fragments=candidates.filter(c=>c.lengthMeters>0&&c.lengthMeters<1);
+ const excluded=omitted||new Set(fragments.map(c=>c.key));
+ const chosen=candidates.filter(c=>!excluded.has(c.key));
+ const preview=useMemo(()=>({...data,sections:candidates.map(c=>({...c,id:c.key,target:1,unit:'un',needsQuantityReview:true})),entries:[],resources:[],expenses:[]}),[data,candidates]);
+ const labels=useMemo(()=>mapLabels(preview),[preview]);
+ function highlight(id){setSelected(id);locate({id});}
+ function change(fn){fn();setExcluded(null);locate(null);setSelected(null);setError('');}
  return <Modal wide title="Gerar trechos pelas vias" subtitle="Confira a divisão por encontros em planta, extremidades e comprimento máximo." onClose={()=>!busy&&onClose()}>
  {!projectRoads(data).length?<><div className="info-box">Importe alinhamentos de um LandXML ou indique camadas de eixos em um DWG ou DXF. Linhas importadas apenas como referência não geram trechos. A criação manual permanece disponível.</div><button className="btn primary" onClick={onImport}>Importar projetos</button></>:<>
  {groups.length>1&&<>
@@ -42,10 +51,10 @@ export function AutoSections({data,onSave,onClose,onImport}){
   {linkedElsewhere&&<p className="cad-warnings">Já há trechos ligados a outra base. Confira se existe sobreposição antes de adicionar novos trechos.</p>}
  </>}
  <div className="form-grid"><label className="field"><span>Disciplina dos novos trechos</span><select value={discipline} onChange={e=>change(()=>setDiscipline(e.target.value))}>{disciplines.map(d=><option key={d}>{d}</option>)}</select></label><label className="field"><span>Comprimento máximo (m) • opcional</span><input type="number" min="1" step="any" disabled={!data.mapReference?.metersPerUnit} placeholder={data.mapReference?.metersPerUnit?'Somente cruzamentos':'Base sem escala métrica'} value={max} onChange={e=>change(()=>setMax(e.target.value))}/></label></div>
- {axes.some(a=>a.source?.sourceLengthMeters<1)&&<p className="cad-warnings">Há fragmentos de eixo menores que 1 m. Confira a seleção antes de criar trechos.</p>}
+ {warnings.length>0&&<div className="cad-warnings">{warnings.map(message=><p key={message}>{message}</p>)}</div>}
  <p className="form-hint">A divisão considera encontros em planta (XY). Desmarque cruzamentos em desnível e confira os limites. Curvas são aproximadas para localizar encontros; comprimentos dos eixos importados usam suas distâncias de origem. Não são calculados volumes nem custos.</p>
  {calculating?<p className="info-box" role="status">Calculando encontros e trechos… Você pode cancelar ou alterar a configuração.</p>:result.error?<div className="form-error" role="alert">{result.error}</div>:<><div className="generation-summary"><b>{chosen.length} de {candidates.length} novos trechos selecionados</b><span>{result.skipped} já existentes • {result.duplicates} eixos duplicados ignorados</span></div>
- {!!candidates.length&&<><div className="generation-preview"><Plan compact data={preview} selected={selected} onSelect={setSelected}/></div><div className="generation-selection"><button className="text-button" onClick={()=>setExcluded(new Set())}>Selecionar todos</button><button className="text-button" onClick={()=>setExcluded(new Set(candidates.map(c=>c.key)))}>Desmarcar todos</button></div><div className="generation-list">{candidates.map(c=><label key={c.key} className={selected===c.key?'active':''}><input type="checkbox" checked={!excluded.has(c.key)} onChange={e=>{const next=new Set(excluded);e.target.checked?next.delete(c.key):next.add(c.key);setExcluded(next);setSelected(c.key);}}/><span>{c.name}<small>{c.lengthMeters!==null?`${num(c.lengthMeters)} m de eixo`:'Comprimento métrico não definido'}</small></span><button type="button" className="text-button" onClick={()=>setSelected(c.key)}>Ver</button></label>)}</div></>}
+ {!!candidates.length&&<><div className="generation-preview"><Plan compact data={preview} selected={selected} onSelect={setSelected} focusRequest={focusRequest} labels={labels}/></div>{!!fragments.length&&<p className="form-hint">Trechos com menos de 1 m começam desmarcados. Confira antes de incluir.</p>}<div className="generation-selection"><button className="text-button" onClick={()=>setExcluded(new Set())}>Selecionar todos</button><button className="text-button" onClick={()=>setExcluded(new Set(candidates.map(c=>c.key)))}>Desmarcar todos</button></div><div className="generation-list">{candidates.map(c=><label key={c.key} className={selected===c.key?'active':''}><input type="checkbox" checked={!excluded.has(c.key)} onChange={e=>{const next=new Set(excluded);e.target.checked?next.delete(c.key):next.add(c.key);setExcluded(next);setSelected(c.key);}}/><span>{labels.get(c.key).code} · {labels.get(c.key).name}<small>{labels.get(c.key).suggestion?'Via sugerida · ':''}{c.lengthMeters!==null?`${num(c.lengthMeters)} m de eixo`:'Comprimento métrico não definido'}{c.lengthMeters>0&&c.lengthMeters<1?' · Conferir fragmento':''}</small></span><button type="button" className="text-button" onClick={()=>highlight(c.key)}>Ver</button></label>)}</div></>}
  {!candidates.length&&<p className="info-box">Não há novos trechos nesta configuração. Os existentes continuam disponíveis para ajuste na planta.</p>}
  <p className="form-hint">Os trechos serão adicionados, preservando medições e custos existentes. Confira a quantidade e a unidade de cada serviço antes de registrar execução. Verifique sobreposições com trechos manuais.</p></>}
  {error&&<div className="form-error" role="alert">{error}</div>}<div className="modal-actions"><button className="btn secondary" disabled={busy} onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy||calculating||!chosen.length||!!result.error} onClick={async()=>{setBusy(true);setError('');try{await onSave(applyGenerated(data,chosen),`${chosen.length} trechos gerados a partir do sistema viário`);onClose();}catch(e){setError(e.message);}finally{setBusy(false);}}}>{busy?'Salvando…':calculating?'Calculando…':`Criar ${chosen.length} trechos`}</button></div></>}

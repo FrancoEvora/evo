@@ -1,6 +1,6 @@
 import React,{useMemo,useState} from 'react';
 import {ArrowUpRight,ChevronRight,ChevronLeft,Activity,ClipboardCheck,Wallet,CalendarClock,AlertTriangle,Clock3,FileStack,ClipboardList,HardHat,Package,Check,Map as MapIcon,ArrowRight} from 'lucide-react';
-import {today,money,num} from './model.js';
+import {today,money,quantityText as num} from './model.js';
 import {shiftDay,weeklySchedule} from './schedule.js';
 import {productionSummary} from './operations.js';
 import Plan from './Plan.jsx';
