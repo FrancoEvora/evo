@@ -16,8 +16,9 @@ const Shape=memo(function Shape({item,active,select,editing,scale}){
     const {points,area}=shapes[i],point=points.length===1;
     const width=point?7:active?4:2.6;
     return <g key={i}>
+      {area&&<path data-interior={id} d={d} fill={color} fillOpacity={active ? .29 : .12}/>}
       <path {...stroke} d={d} stroke="white" strokeWidth={width+(active?3:2)} opacity=".87"/>
-      <path {...stroke} d={d} stroke={color} fill={area?color:'none'} fillOpacity={active ? .29 : .12}
+      <path {...stroke} d={d} stroke={color}
         strokeWidth={width} strokeDasharray={status==='Previsto'&&!active&&!point?'5 5':undefined} className="section-stroke"/>
       {active&&!area&&!point&&shapes.length===1&&[points[0],points.at(-1)].map(([x,y],j)=>
         <circle key={j} cx={x} cy={y} r={3.8/scale} fill={color} stroke="white" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>)}

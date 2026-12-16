@@ -1,3 +1,4 @@
+import {activeSections} from './areaSchema.js';
 // Proximity between the imported XY representation and a management section.
 // A shared corridor is a review hint, never an allocation of project quantities.
 export const infrastructure = {
@@ -14,7 +15,7 @@ function locator(data) {
   let objects;
   return section=>{
     const area=areas.get(section?.areaId);
-    const selection=area?.selection;
+    const selection=area?area.selection:section?.takeoff;
     if(selection){
       objects??=new Map(['roads','lots','cadDetails'].flatMap(key=>(data[key]||[]).map(item=>[item.id,item])));
       const parts=[];
@@ -114,7 +115,7 @@ export function nearbyInfrastructure(data, section, radiusMeters, candidates) {
   const limit = radiusMeters/scale;
   const selected=prepare(parts),others=[];
   const visited=new Set([section.areaId]);
-  for(const s of data.sections){
+  for(const s of activeSections(data)){
     if(s.id===section.id || (s.areaId && visited.has(s.areaId))) continue;
     if(s.areaId) visited.add(s.areaId);
     const other=locate(s);

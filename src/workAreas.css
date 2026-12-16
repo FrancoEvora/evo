@@ -101,3 +101,12 @@
  .wa-form .modal-actions .btn{flex:1;min-width:94px;padding-inline:8px}
 }
 @media(max-width:400px){.wa-bar .btn{width:100%}.wa-service .wa-links{display:grid;grid-template-columns:1fr 1fr}.wa-service .wa-links .wa-link{justify-content:flex-start}.wa-detail{--wa-pad:13px}}
+.wa-planning{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:10px;margin-top:14px}
+.wa-planning>div,.wa-planning>button{display:flex;align-items:flex-start;justify-content:space-between;flex-direction:column;gap:8px;border:1px solid #dfe7eb;border-radius:10px;font:inherit;color:#153e4c;background:white;padding:10px;text-align:left;min-height:80px;overflow-wrap:anywhere}
+.wa-planning>button:hover{border-color:#78aaa3;background:#f9fdfc}
+.wa-planning small{display:flex;align-items:center;gap:4px;font-size:11px;color:#4e697d}
+.wa-planning strong{font-size:13px;color:#086355}
+.wa-inactive{font-size:12px;color:#536779;line-height:1.65;margin-top:16px;overflow-wrap:anywhere}
+.wa-inactive summary{cursor:pointer;font-weight:600}
+.wa-inactive ul{max-height:190px;overflow:auto}
+@media(pointer:coarse){.wa-planning{grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr))}}

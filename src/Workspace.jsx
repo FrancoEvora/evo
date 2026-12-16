@@ -1,5 +1,5 @@
 import React from 'react';
-import {LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, Save, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
+import {Calculator, LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, Save, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
 import {today} from './model.js';
 import {dateLabel} from './projectStore.js';
 
@@ -18,13 +18,14 @@ const groups=[
     ['sections','Trechos e execução',HardHat],
   ]],
   ['Controle',[
+    ['budget','Orçamento',Calculator],
     ['resources','Recursos',Package],
     ['costs','Custos e despesas',Wallet],
     ['autodesk','Autodesk APS',Unplug]
   ]]
 ];
 const labels=Object.fromEntries(groups.flatMap(([,pages])=>pages.map(([id,name])=>[id,name])));
-labels.define='Definir trecho na planta';
+labels.define='Quantitativos · Definir trecho';
 export function Sidebar({data,view,go,menu,setMenu,user,auth}){
  const pending=data.entries.filter(e=>e.state==='pending').length;
  return <>
@@ -35,7 +36,7 @@ export function Sidebar({data,view,go,menu,setMenu,user,auth}){
     </a><button className="collapse-nav" onClick={()=>setMenu(false)} aria-label="Fechar menu"><X size={20}/></button></div>
     <nav>{groups.map(([title,pages])=><React.Fragment key={title}>
       <div className="nav-heading">{title}</div>
-      {pages.map(([id,label,Icon])=><button key={id} className={(view==='define'?'sections':view)===id?'active':''} aria-current={(view==='define'?'sections':view)===id?'page':undefined} onClick={()=>go(id)}>
+      {pages.map(([id,label,Icon])=><button key={id} className={(view==='define'?'takeoff':view)===id?'active':''} aria-current={(view==='define'?'takeoff':view)===id?'page':undefined} onClick={()=>go(id)}>
         <Icon size={18} strokeWidth={1.75}/>{label}{id==='diary'&&pending>0&&<b className="nav-count">{pending}</b>}
       </button>)}
     </React.Fragment>)}</nav>
@@ -47,7 +48,7 @@ export function Sidebar({data,view,go,menu,setMenu,user,auth}){
   {menu&&<div className="mobile-backdrop" onClick={()=>setMenu(false)}/>}
  </>;
 }
-export function Topbar({row,view,projectList,openProject,toggle,auth,user,saving,create,loading,onSave,error}){
+export function Topbar({row,pending,view,projectList,openProject,toggle,auth,user,saving,create,loading,onSave,error}){
  const nameCounts=new globalThis.Map();
  for(const p of projectList)nameCounts.set(p.name,(nameCounts.get(p.name)||0)+1);
  return <header className="topbar">
@@ -63,7 +64,7 @@ export function Topbar({row,view,projectList,openProject,toggle,auth,user,saving
   </div>
   <div className="topbar-right">
     {(saving||row)&&<span className={'save-status'+(error?' failed':'')} aria-live="polite">
-      {saving?<><Loader2 size={15} className="spin"/>Salvando…</>:error?'Falha ao salvar':<><Cloud size={16}/>Salvo · {dateLabel(row.updated_at)}</>}
+      {saving?<><Loader2 size={15} className="spin"/>Salvando…</>:error?'Falha ao salvar':pending?'Alterações sem salvar':<><Cloud size={16}/>Salvo · {dateLabel(row.updated_at)}</>}
     </span>}
     {row&&<button className={'save-now'+(error?' bad':'')} aria-label="Salvar obra" disabled={saving||loading} onClick={onSave}><Save size={15}/><span>Salvar</span></button>}
     {!row&&!loading&&!['projects','directory'].includes(view)&&<button className="new-project" onClick={create}><Plus size={16}/>Novo empreendimento</button>}
@@ -79,6 +80,7 @@ export function Heading({view,go,data,create,register,exportReport,addSection,im
   <div className="heading-actions">
     {view==='overview'&&!!data.sections.length&&<button className="btn secondary" onClick={()=>go('order')}><FileCheck2 size={16}/>Ordem do dia</button>}
     {view==='overview'&&!data.sections.length&&<><button className="btn secondary" onClick={addSection}><PanelsTopLeft size={16}/>Definir trecho</button><button className="btn primary" onClick={importDrawings}><Plus size={16}/>Importar projetos</button></>}
+    {['resources','costs'].includes(view)&&<button className="btn secondary" onClick={()=>go('budget')}><Calculator size={16}/>Orçamento por trecho</button>}
     {['resources','costs','sections'].includes(view)&&<button className="btn secondary" onClick={exportReport}><Download size={16}/>Exportar custos</button>}
     {['directory','projects'].includes(view)&&<button className="btn primary" onClick={create}><Plus size={17}/>Novo empreendimento</button>}
     {canLog&&<button className="btn primary" onClick={register}><Plus size={17}/>Registrar execução</button>}
@@ -89,7 +91,7 @@ export function Heading({view,go,data,create,register,exportReport,addSection,im
 export function FieldNav({view,go,menu}){
  const shortcuts=[['overview','Painel',LayoutDashboard],['schedule','Planejar',CalendarDays],['order','Hoje',FileCheck2],['map','Planta',Map]];
  return <nav className="field-nav" aria-label="Atalhos de campo">
-  {shortcuts.map(([id,title,Icon])=><button key={id} aria-current={(view==='define'?'sections':view)===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/>{title}</button>)}
+  {shortcuts.map(([id,title,Icon])=><button key={id} aria-current={(view==='define'?'takeoff':view)===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/>{title}</button>)}
   <button onClick={menu}><Menu size={19}/>Mais</button>
  </nav>;
 }

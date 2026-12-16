@@ -128,7 +128,7 @@
   .qty-item button:last-child {grid-column:3}
   .qty-forward button {max-width:100%;padding-inline:7px}
 }
-.qty-defining .qty-filters {grid-template-columns:minmax(0,1fr) minmax(160px,28%) auto;align-items:center}
+.qty-defining .qty-filters {display:flex;align-items:end;flex-wrap:wrap}
 .qty-instructions {display:flex;align-items:center;gap:12px;font-size:14px;font-weight:650}
 .qty-instructions svg {flex:none;color:var(--qty-accent)}
 .qty-instructions small,.qty-service-check small {font-weight:450;margin-top:3px}
@@ -142,7 +142,7 @@
   .qty-drawing button {position:static;margin:0 10px 6px auto;display:flex;font-size:12px}
 }
 @container (max-width:880px){
-  .qty-defining .qty-filters {grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}
+  .qty-defining .qty-filters {gap:10px}
   .qty-instructions {grid-column:1/-1;font-size:13px}
 }
 @container (max-width:560px){
@@ -152,4 +152,30 @@
   .qty-defining .qty-filters {padding:12px}
   .qty-defining .qty-layers {padding:12px;gap:8px}
   .qty-defining .qty-drawing svg[role=img] {height:clamp(230px,33vh,325px)}
+}
+.qty-defining .qty-filters label {flex:1 1 140px}
+.qty-defining .qty-filters label:has([name=areaTarget]),.qty-defining .qty-filters label:has([name=goalTarget]) {flex:1.3 1 180px}
+.qty-defining .qty-filters label select {width:100%;text-overflow:ellipsis}
+.qty-defining .qty-instructions {padding:2px 8px}
+.qty-summary,.qty-inspect {scroll-margin-top:90px}
+.qty-summary {padding:14px 16px;display:grid;gap:12px;border-top:3px solid var(--qty-accent)}
+.qty-identity,.qty-actions {display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.qty-identity>span:first-child,.qty-base-badge {font-size:12px;font-weight:700;padding:5px 8px;color:#6848a7;background:#f2eefb;border-radius:5px}
+.qty-identity>div:first-of-type {flex:1 1 185px}
+.qty-identity>strong {font-size:19px;color:var(--qty-accent);font-weight:700}
+.qty-summary .qty-saved {color:var(--qty-accent);font-weight:650}
+.qty-actions {gap:7px}
+.qty-actions button {flex:1 1 auto}
+.qty-actions button svg,.qty-refs button svg {flex:none}
+.qty-item.qty-in-area:not(.marked):not(.focused) {background:#f6f4fc;box-shadow:inset 3px 0 #7253b7}
+.qty-key span.qty-base-key::before {border-color:#7253b7}
+.qty-refs {display:grid;gap:6px;max-height:400px;overflow:auto}
+.qty-refs button {justify-content:space-between;text-align:left;gap:8px}
+.qty-result .qty-trace select {margin-top:4px}
+@container (max-width:670px){
+ .qty-defining .qty-filters {display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .qty-defining .qty-filters label:not(:last-of-type) {grid-column:1/-1}
+ .qty-summary {padding:12px}
+ .qty-actions {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .qty-actions button {font-size:12px;padding:6px}
 }

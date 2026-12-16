@@ -1,6 +1,7 @@
 import { normalizeLayer } from './cadIntelligence.js';
 import { canLocateSection, nearbyInfrastructure } from './cadLinks.js';
-import { emptyProject, numeric, validateData } from './model.js';
+import {areaRows,baseSelection,moveAreaReferences} from './areaSchema.js';
+import { uid, emptyProject, numeric, validateData } from './model.js';
 
 const dist = ([x,y],[u,v]) => Math.hypot(x-u,y-v);
 const cross = ([x,y],[u,v],[s,t]) => (u-x)*(t-y)-(v-y)*(s-x);
@@ -260,7 +261,7 @@ export function takeoffLock(data,section) {
 export function reservations(data,sectionId,rows) {
   const ids=new Map(),shapes=new Map(),held=new Map();
   const areas=data.workAreas||[];
-  const areaId=data.sections.find(s=>s.id===sectionId)?.areaId;
+  const areaId=data.sections.find(s=>s.id===sectionId)?.areaId||sectionId;
   const ownArea=areaId&&areas.find(a=>a.id===areaId);
   function reserve(owner,selection){
     if(!Array.isArray(selection?.items)) return;
@@ -347,7 +348,21 @@ export function adoptTakeoff(data,input) {
   const plans=(data.schedule||[]).filter(p=>p.sectionId===section.id);
   if(plans.some(p=>p.unit!==takeoff.unit) || plans.reduce((sum,p)=>sum+p.quantity,0)>takeoff.target+epsilon)
     throw Error('A nova meta é incompatível com os compromissos planejados. Confira o planejamento semanal.');
-  return validateData({...data,sections:data.sections.map(s=>s===section?{...s,target:takeoff.target,unit:takeoff.unit,needsQuantityReview:false,takeoff}:s)});
+  let updated={...section,target:takeoff.target,unit:takeoff.unit,needsQuantityReview:false,takeoff};
+  const area=data.workAreas?.find(a=>a.id===section.areaId);
+  // The first confirmed selection replaces the axis as the visible location.
+  // Later measurements may use another drawing without changing this outline.
+  if(area&&!area.selection){
+    data={...data,workAreas:data.workAreas.map(a=>a===area?{...a,selection:baseSelection(takeoff)}:a)};
+  }else if(!area&&!data.demo&&section.discipline){
+    const row=areaRows(data).find(a=>a.id===section.id);
+    if(!row)throw Error('Defina o trecho em Quantitativos antes de medir o serviço.');
+    const physical={id:uid(),name:row.name,number:row.number,street:row.street,anchorSectionId:section.id,
+      createdAt:new Date().toISOString(),selection:baseSelection(section.takeoff||takeoff)};
+    updated={...updated,areaId:physical.id,service:section.service||'',street:physical.street,customName:true};
+    data={...moveAreaReferences(data,row.id,physical.id),workAreas:[...(data.workAreas||[]),physical]};
+  }
+  return validateData({...data,sections:data.sections.map(s=>s===section?updated:s)});
 }
 
 // Standalone training model. It has its own sections and local coordinate frame,

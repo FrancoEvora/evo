@@ -1,9 +1,10 @@
+import {areaRows,baseSelection,moveAreaReferences} from './areaSchema.js';
+export {areaRows} from './areaSchema.js';
 import {uid,disciplines,units,validateData} from './model.js';
 import {reviewSelection,takeoffChanged,takeoffInventory} from './takeoff.js';
 import {parseTarget} from './sectionAction.js';
 
 const clean=value=>typeof value==='string'?value.trim().replace(/\s+/g,' '):'';
-const code=n=>'T'+String(n).padStart(2,'0');
 const assignment=(a)=>({areaId:a.id,name:a.name,street:a.street,customName:true});
 function title(values){
   const name=clean(values.name),street=clean(values.street);
@@ -12,21 +13,6 @@ function title(values){
   return {name,street};
 }
 
-// Read older projects without rewriting them. An existing service becomes an
-// explicit shared location only when another service is added to that stretch.
-export function areaRows(data){
-  const rows=(data.workAreas||[]).map(a=>({...a,code:code(a.number),services:[],legacy:false}));
-  const byId=new Map(rows.map(a=>[a.id,a])),used=new Set(rows.map(a=>a.number));
-  let next=1;
-  for(const s of data.sections){
-    if(s.areaId){byId.get(s.areaId)?.services.push(s);continue;}
-    while(used.has(next))next++;
-    rows.push({id:s.id,number:next,code:code(next),name:s.name,street:s.street||'',
-      anchorSectionId:s.id,selection:s.takeoff||null,services:[s],legacy:true});
-    next++;
-  }
-  return rows.sort((a,b)=>a.number-b.number);
-}
 function resolve(data,id){
   const a=areaRows(data).find(row=>row.id===id);
   if(!a)throw Error('Trecho não encontrado nesta obra.');
@@ -42,12 +28,6 @@ function serviceFor(area,values){
   return {id:uid(),...assignment(area),discipline,service,responsible,deadline,
     origin:'area',points:[],needsQuantityReview:false,blocked:false,notes:''};
 }
-function baseSelection(t){
-  // A conversion belongs to the service, never to the physical perimeter.
-  const base={...t,unit:t.baseUnit,target:Number(t.base.toFixed(3)),width:null,thickness:null,factor:null};
-  if(!(base.target>0))throw Error('A quantidade do trecho é muito pequena para a unidade escolhida.');
-  return base;
-}
 const measured=(service,t)=>({...service,unit:t.unit,target:t.target,takeoff:t});
 export function createWorkArea(data,details,selection){
   const identity=title(details);
@@ -55,7 +35,7 @@ export function createWorkArea(data,details,selection){
   if((data.workAreas?.length||0)>=1000)throw Error('A obra atingiu o limite de trechos.');
   const t=reviewSelection(data,{ids:selection.ids,reviewed:true,...(details.withService===true?
     {width:selection.width,thickness:selection.thickness,factor:selection.factor}:{})});
-  const area={id:uid(),...identity,number:(areaRows(data).at(-1)?.number||0)+1,
+  const area={id:uid(),...identity,number:areaRows(data).reduce((n,a)=>Math.max(n,a.number),0)+1,
     createdAt:new Date().toISOString(),selection:baseSelection(t)};
   const next={...data,workAreas:[...(data.workAreas||[]),area]};
   if(details.withService===true){
@@ -81,6 +61,7 @@ export function addAreaService(data,id,values){
     const s=row.services[0];
     area={id:uid(),number:row.number,name:s.name,street:s.street||'',anchorSectionId:s.id,
       selection:s.takeoff?baseSelection(s.takeoff):null,createdAt:new Date().toISOString()};
+    data=moveAreaReferences(data,row.id,area.id);
     workAreas=[...workAreas,area];
     sections=sections.map(item=>item===s?{...s,...assignment(area),service:s.service||''}:item);
   }

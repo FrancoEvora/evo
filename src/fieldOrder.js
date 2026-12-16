@@ -1,5 +1,6 @@
 import {today} from './model.js';
 import {weeklySchedule} from './schedule.js';
+import {areaRows} from './workAreas.js';
 
 const EPS = 1e-7;
 const onDay = (row, day) => row.start <= day && day <= row.end;
@@ -32,12 +33,24 @@ function orderState(row) {
 
 export function fieldOrder(data, date=today(), asOf=today(), responsible='') {
   const {days,rows} = weeklySchedule(data,asOf,date);
+  // A date belongs to the area, even before any service or crew is assigned.
+  // It never contributes to order counts, reported quantities or stock.
+  const catalog = areaRows(data);
+  const areas = catalog.filter(area=>area.date===date);
+  const positions = new Map(), areaCounts = new Map();
+  catalog.forEach((area,index)=>{
+    if (area.date) areaCounts.set(area.date,(areaCounts.get(area.date)||0)+1);
+    for (const service of area.services) positions.set(service.id,index);
+  });
+  const position = row=>positions.get(row.sectionId)??catalog.length;
   const owners = new Map();
   for (const row of rows) owners.set(normalized(row.responsible),row.responsible.trim());
   const people = [...owners.values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const selected = rows.filter(r=>!responsible || normalized(r.responsible)===normalized(responsible));
-  const week = days.map(day=>({day,total:selected.filter(row=>onDay(row,day)).length}));
-  const plans = selected.filter(row=>onDay(row,date));
+  const week = days.map(day=>({
+    day,areaCount:areaCounts.get(day)||0,total:selected.filter(row=>onDay(row,day)).length
+  }));
+  const plans = selected.filter(row=>onDay(row,date)).sort((a,b)=>position(a)-position(b));
   const active = new Map(), dayReported = new Map();
   for (const plan of plans) {
     if (plan.blocked || plan.remaining<=EPS) continue;
@@ -66,5 +79,5 @@ export function fieldOrder(data, date=today(), asOf=today(), responsible='') {
       needsAttention:resources.filter(r=>r.gap>EPS || r.warning).length
     };
   });
-  return {date,asOf,people,week,orders};
+  return {date,asOf,people,week,areas,orders};
 }

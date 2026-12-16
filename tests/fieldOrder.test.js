@@ -106,3 +106,53 @@ test('a ordem não libera medição quando o trecho já foi consumido fora do pe
   assert.equal(a.state,'replan');
   assert.ok(a.alerts.some(t=>t.includes('saldo')));
 });
+
+test('a data do trecho entra no dia exato, na sequência escolhida, inclusive sem serviço ou compromisso',()=>{
+  const data=emptyProject('Obra');
+  data.workAreas=['norte','leste','oeste','sul'].map((id,i)=>({
+    id,number:i+1,name:id,street:'',selection:{base:100+i,baseUnit:'m²'}
+  }));
+  data.areaPlan={leste:{date:now},oeste:{date:'2026-12-17'},sul:{date:now}};
+  data.areaOrder=['sul','oeste','leste','norte'];
+  const snapshot=structuredClone(data);
+  const {people,week,areas,orders}=fieldOrder(data,now,now);
+  assert.deepEqual(areas.map(a=>[a.id,a.position,a.code,a.services.length]),[
+    ['sul',1,'T04',0],['leste',3,'T02',0]
+  ]);
+  assert.deepEqual(people,[]);
+  assert.deepEqual(orders,[]);
+  assert.deepEqual(week.map(d=>d.areaCount),[0,0,2,1,0,0,0]);
+  assert.ok(week.every(d=>d.total===0));
+  assert.deepEqual(fieldOrder(data,'2026-12-17',now).areas.map(a=>a.id),['oeste']);
+  assert.deepEqual(fieldOrder(data,'2026-12-18',now).areas,[]);
+  assert.deepEqual(data,snapshot);
+});
+
+test('a ordem dos trechos organiza compromissos existentes sem mudar datas, medições ou filtro de responsável',()=>{
+  const data=sample();
+  data.areaPlan={b:{date:now},a:{date:'2026-12-17'}};
+  data.areaOrder=['b','a'];
+  const snapshot=structuredClone(data);
+  const result=fieldOrder(data,now,now);
+  assert.deepEqual(result.areas.map(a=>a.id),['b']);
+  assert.deepEqual(result.orders.map(row=>[row.id,row.reportedToday]),[['B',130],['A',31]]);
+  const filtered=fieldOrder(data,now,now,'Equipe A');
+  assert.deepEqual(filtered.orders.map(row=>row.id),['A']);
+  assert.deepEqual(filtered.areas.map(a=>a.id),['b']);
+  assert.equal(filtered.week[2].areaCount,1);
+  assert.equal(filtered.week[2].total,1);
+  assert.deepEqual(data,snapshot);
+});
+
+test('dois serviços do mesmo trecho deixam uma única marcação física e preservam as duas frentes',()=>{
+  const data=sample();
+  data.workAreas=[{id:'local',number:1,name:'Travessia',street:'',anchorSectionId:'a'}];
+  data.sections=data.sections.map(s=>({...s,areaId:'local',name:'Travessia',service:s.name}));
+  data.areaPlan={local:{date:now}};
+  const {areas,week,orders}=fieldOrder(data,now,now);
+  assert.equal(areas.length,1);
+  assert.equal(areas[0].services.length,2);
+  assert.equal(week[2].areaCount,1);
+  assert.equal(week[2].total,2);
+  assert.deepEqual(new Set(orders.map(o=>o.sectionId)),new Set(['a','b']));
+});

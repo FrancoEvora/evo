@@ -168,3 +168,119 @@
   .sc-facts {grid-template-columns:repeat(2,minmax(0,1fr))}
   .sc-details .btn,.sc-editor .btn {font-size:12px;padding-inline:10px}
 }
+
+/* Project sequence and dates remain independent of weekly commitments. */
+.sc-calendar-panel,.sc-areas {
+  min-width:0;border:1px solid var(--sc-border);border-radius:12px;background:#fff;
+  box-shadow:0 2px 3px #19374f04;overflow:hidden
+}
+.sc-calendar-panel {
+  --area-cols:118px minmax(0,1fr) minmax(126px,.42fr) 194px 130px;
+  --area-gap:14px;
+  --area-pad:18px
+}
+.sc-calendar-heading,.sc-area-head,.sc-area-tools,.sc-reference,.sc-calendar-order,.sc-calendar-date,.sc-calendar-links {
+  display:flex;align-items:center;gap:8px;min-width:0
+}
+.sc-calendar-heading,.sc-area-head {justify-content:space-between;flex-wrap:wrap;gap:14px;padding:15px 18px}
+.sc-calendar-heading h2,.sc-week-heading {display:flex;align-items:center;gap:8px;font-size:18px;line-height:1.3;margin:0}
+.sc-calendar-heading h2 svg,.sc-reference svg {color:var(--sc-teal);flex:none}
+.sc-calendar-heading p {margin:5px 0 0;font-size:12px;line-height:1.45;color:var(--sc-muted)}
+.sc-calendar-heading .btn,.sc-calendar-heading .text-button,.sc-area-tools button,.sc-service button {min-height:40px}
+.sc-calendar-panel button:disabled {opacity:.48}
+.sc-calendar-panel>p {margin:0 16px 12px}
+.sc-calendar-columns,.sc-calendar-row {
+  display:grid;grid-template-columns:var(--area-cols);align-items:center;
+  gap:var(--area-gap);padding:10px var(--area-pad);border-top:1px solid var(--sc-border)
+}
+.sc-calendar-columns {background:var(--sc-subtle);color:var(--sc-muted);font-size:11.5px;font-weight:600}
+.sc-calendar-list {padding:0;margin:0;min-width:0;border:none;max-height:min(54vh,540px);overflow-y:auto}
+.sc-calendar-row {font-size:13px;line-height:1.4}
+.sc-calendar-row.is-selected {background:#f0faf7;box-shadow:inset 3px 0 var(--sc-teal)}
+.sc-calendar-order>b {min-width:24px;text-align:center;color:var(--sc-muted);font-size:13px}
+.sc-calendar-name {
+  display:grid;align-content:center;justify-items:start;gap:3px;
+  min-width:0;min-height:42px;text-align:left;font:inherit;color:inherit;padding:0;
+  border:0;background:none;overflow-wrap:anywhere;line-height:1.45
+}
+.sc-calendar-name b {font-weight:630}
+.sc-calendar-name b span {display:inline-block;padding:1px 5px;border-radius:4px;background:#e6f3ef;color:var(--sc-teal);font-size:11px;margin-right:3px}
+.sc-calendar-name:hover b {color:var(--sc-teal);text-decoration:underline}
+.sc-calendar-name small,.sc-reference,.sc-services small,.sc-services p {font-size:12px;color:var(--sc-muted);overflow-wrap:anywhere}
+.sc-calendar-base {font-weight:600;overflow-wrap:anywhere}
+.sc-calendar-date,.sc-calendar-links {gap:5px}
+.sc-calendar-date input {width:100%;min-width:0;min-height:40px;padding:8px;color:var(--sc-text);font:inherit;border-color:var(--sc-border);background:#fff}
+/* Preserve the native picker and localize its resting value even on English devices. */
+.sc-date-input {position:relative;display:block;flex:1;min-width:0}
+.sc-date-input>span {position:absolute;inset:0 28px 0 9px;display:flex;align-items:center;pointer-events:none;color:var(--sc-text);white-space:nowrap}
+.sc-date-input:focus-within>span {display:none}
+.sc-date-input:not(:focus-within) input {color:transparent}
+.sc-date-input:not(:focus-within) input::-webkit-datetime-edit {color:transparent}
+.sc-date-input input[value=""]+span {color:var(--sc-muted)}
+.sc-calendar-date.is-edited input {border-color:var(--sc-teal);background:#f0faf7}
+.sc-calendar-panel .sc-icon {height:40px;width:40px;color:var(--sc-teal)}
+.sc-calendar-date .sc-icon {border-color:transparent;background:transparent;color:var(--sc-muted)}
+.sc-week-heading {margin:6px 0 0}
+.sc .sc-area-select {min-width:0;max-width:100%;margin:0}
+.sc-area-head .sc-area-select {flex:1 1 235px}
+.sc-area-select select {width:100%;min-width:0;min-height:42px;text-overflow:ellipsis;font-size:13px;border-color:var(--sc-border);color:var(--sc-text)}
+.sc-area-tools {flex-wrap:wrap;gap:6px 15px}
+.sc-reference {flex:1 1 205px;flex-direction:column;align-items:flex-start;gap:4px;line-height:1.45}
+.sc-reference b {color:var(--sc-text);font-weight:600}
+.sc-reference span svg {vertical-align:-2px;margin-right:4px}
+.sc-services {border-top:1px solid var(--sc-border);max-height:270px;overflow-y:auto;background:var(--sc-subtle)}
+.sc-services p {margin:0;padding:14px 18px}
+.sc-service {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 18px;font-size:13px;line-height:1.45}
+.sc-service+.sc-service {border-top:1px solid var(--sc-border)}
+.sc-service>span {display:grid;gap:1px;overflow-wrap:anywhere}
+.sc-service b {font-weight:600}
+.sc-ident strong {white-space:normal;overflow-wrap:anywhere}
+.sc .sc-editor h3,.sc .modal-heading h2 {overflow-wrap:anywhere}
+@container (max-width:900px) {
+  .sc-calendar-panel {--area-cols:120px minmax(0,1fr) 112px 180px 130px;--area-gap:9px;--area-pad:12px}
+  .sc-calendar-heading,.sc-area-head {padding:13px 12px}
+  .sc-calendar-row {font-size:12px}
+  .sc-area-tools {justify-content:flex-start}
+}
+@container (max-width:745px) {
+  .sc-calendar-columns {display:none}
+  .sc-calendar-row {grid-template-columns:120px minmax(0,1fr) 179px;gap:4px 10px}
+  .sc-calendar-name {grid-area:1/2/2/3}
+  .sc-calendar-base {grid-area:2/2/3/3}
+  .sc-calendar-base::before {content:"Base · ";color:var(--sc-muted);font-weight:400}
+  .sc-calendar-date {grid-area:1/3/2/4;width:100%;max-width:210px}
+  .sc-calendar-links {grid-area:2/3/3/4;justify-content:flex-end}
+  .sc-area-head {gap:10px}
+  .sc-area-tools {width:100%;gap:4px 12px}
+  .sc-service {padding-inline:12px}
+}
+@container (max-width:535px) {
+  .sc-calendar-heading {gap:10px}
+  .sc-calendar-heading .sc-buttons {width:100%;justify-content:space-between;gap:5px}
+  .sc-calendar-heading .btn,.sc-calendar-heading .text-button {font-size:12px;padding-inline:9px}
+  .sc-calendar-row {grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .sc-calendar-name {grid-area:1/1/2/2}
+  .sc-calendar-order {grid-area:1/2/2/3;justify-content:flex-end;gap:3px}
+  .sc-calendar-order>b {min-width:17px}
+  .sc-calendar-base {grid-area:2/1/3/3}
+  .sc-calendar-date {grid-area:3/1/4/2}
+  .sc-calendar-links {grid-area:3/2/4/3;justify-content:flex-end}
+  .sc-calendar-date input {font-size:12px;padding-inline:5px}
+  .sc-calendar-links .sc-icon {width:38px}
+  .sc-area-head .sc-area-select {flex-basis:100%}
+  .sc-service {grid-template-columns:minmax(0,1fr) auto;gap:4px}
+  .sc-service>span:first-child {grid-column:1/-1}
+  .sc-service button {font-size:12px}
+  .sc-service b {font-size:12px}
+  .sc-area-tools button {font-size:12px}
+}
+@container (max-width:350px) {
+  .sc-calendar-order {grid-area:1/1/2/2;justify-content:flex-start}
+  .sc-calendar-links {grid-area:1/2/2/3}
+  .sc-calendar-name {grid-area:2/1/3/3}
+  .sc-calendar-base {grid-area:3/1/4/3}
+  .sc-calendar-date {grid-area:4/1/5/3;max-width:none}
+  .sc-dates {gap:2px}
+  .sc-calendar {font-size:12px}
+  .sc-command .btn {font-size:12px;padding-inline:8px}
+}

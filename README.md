@@ -1,6 +1,6 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 2.3 para gestão por trecho e serviço. O painel apresenta avanço, produção semanal, custos, bloqueios e medições pendentes. A demonstração usa dados fictícios. Obras salvas na conta são privadas e o uso de Autodesk Platform Services (APS) exige ativação separada.
+Versão 2.4 para definição de trechos em Quantitativos, orçamento e cronograma. O painel apresenta avanço, produção semanal, custos, bloqueios e medições pendentes. A demonstração usa dados fictícios. Obras salvas na conta são privadas e o uso de Autodesk Platform Services (APS) exige ativação separada.
 
 ## Trechos e metas de execução
 
@@ -8,13 +8,30 @@ O **trecho** identifica o local da obra. Cada **serviço** nesse local tem sua p
 
 ### Definir o trecho na planta
 
-1. Abra **Trechos e execução → Definir trecho na planta**. A seleção funciona como em **Quantitativos**. Se a obra estiver vazia, use **Importar projeto** e confira as camadas.
+1. Abra **Quantitativos → Novo trecho**. O atalho **Trechos e execução → Definir trecho na planta** usa o mesmo cadastro. Se a obra estiver vazia, use **Importar projeto** e confira as camadas.
 2. Em **Projeto de origem**, escolha o arquivo e confira a revisão. Busque a camada ou o tipo do objeto. Trabalhe com um arquivo, uma camada e um tipo por seleção.
 3. Toque nos polígonos, linhas ou pontos disponíveis na planta ou marque os itens na lista. Use **Enquadrar seleção** para verificar os limites. O lápis renomeia o objeto só nesta obra e conserva o identificador CAD.
 4. Em **Conferir trecho**, informe o **Nome do trecho** e, se quiser, a **Rua ou setor**. Confira a quantidade de objetos, a área em m², a extensão em m ou a contagem em unidades. O cálculo considera cada objeto inteiro. Contornos separados mantêm seus limites.
 5. Para cadastrar apenas o local, deixe **Incluir o primeiro serviço** desmarcado. Para começar com uma meta, marque essa opção, escolha a disciplina e confira a quantidade e as conversões. Marque a caixa de confirmação e use **Salvar trecho**.
 
 Por exemplo, marque dois polígonos da camada `POLIGONO-RUAS` e salve o conjunto como **Acesso principal**. A ficha registra os objetos, a camada, o arquivo, a revisão e a quantidade original. Objetos reservados por outro trecho ficam identificados na lista. O Manny verifica duplicidade, sobreposição de extensões e contornos sobrepostos ou aninhados antes de salvar.
+
+### Ordenar e marcar as datas
+
+O trecho salvo em **Quantitativos** aparece na planta, no orçamento e no cronograma mesmo antes de receber um serviço. Use as setas para subir ou descer uma posição. Toque no número entre as setas para ir diretamente a outra posição. O código identifica o trecho. Assim, T02 pode ser o primeiro a executar e continua sendo T02.
+
+Em **Planejamento → Cronograma por trecho**, preencha somente a data prevista de cada linha e use **Salvar datas**. A sequência acompanha a ordem que a equipe escolheu. Ao mover um trecho, sua data continua vinculada a ele. Para retirar uma data, use o X da linha e salve as datas. A exportação CSV inclui a ordem, o código, o nome, a quantidade, a unidade, a camada e a data gravada.
+
+O painel resume as datas previstas. Em **Ordem do dia** aparecem os trechos marcados para a data em consulta. A programação semanal detalhada é opcional. Definir uma data mantém os compromissos e as medições independentes.
+
+### Estimar o orçamento
+
+Em **Quantitativos**, abra o trecho e clique em **Orçar trecho**, ou escolha **Orçamento** no menu. Há duas formas de estimar o custo.
+
+- **Pelo quantitativo** multiplica a medida original do trecho pelo preço unitário informado, com a fonte da cotação opcional.
+- **Por serviço** usa a meta e a unidade de cada serviço. Havendo um preço unitário, a estimativa usa esse preço. Sem tarifa, o sistema usa os recursos orçados do serviço, quando disponíveis.
+
+Apenas o método escolhido entra no total de cada trecho. Os preços de outra unidade ficam fora da conta. Itens sem cotação ou com orçamento incompleto deixam a estimativa parcial. A exportação CSV considera o que está salvo. Nenhuma estimativa registra consumo, medição, pagamento ou despesa.
 
 ### Adicionar serviços e acompanhar o avanço
 
@@ -27,11 +44,11 @@ Por exemplo, marque dois polígonos da camada `POLIGONO-RUAS` e salve o conjunto
 
 Busque por código, nome, via ou serviço e filtre por disciplina. **Localizar na planta** enquadra o trecho. **Renomear trecho → Salvar nome** atualiza o nome e a rua ou setor de todos os serviços vinculados. A geometria, os identificadores, as metas, os compromissos, as medições e os custos permanecem registrados.
 
-Ao abrir uma obra de versão anterior, os trechos existentes continuam disponíveis com seus lançamentos. É possível renomeá-los e incluir novos serviços sem redesenhar o trecho. Quando aparecer um aviso de quantidade a conferir, use **Definir meta** e confirme quantidade e unidade antes de planejar ou registrar a execução.
+Ao abrir uma obra de versão anterior, os trechos existentes continuam disponíveis com seus lançamentos. Sugestões automáticas sem uso ficam preservadas em **Eixos antigos sem uso**. A seleção de Quantitativos tem prioridade sobre o eixo antigo na planta. Medir um serviço em outro desenho preserva os limites físicos já definidos. É possível renomeá-los e incluir novos serviços sem redesenhar o trecho. Quando aparecer um aviso de quantidade a conferir, use **Definir meta** e confirme quantidade e unidade antes de planejar ou registrar a execução.
 
 ### Desenho manual
 
-Na **Planta da obra**, use **Desenhar manualmente**, marque pelo menos dois pontos e escolha **Concluir**. Preencha os dados do trecho e salve. Para corrigir uma linha cadastrada, use **Ajustar traçado**. Arraste os vértices, insira pontos ou remova o ponto selecionado. As setas e Shift + setas também movem os pontos. Salvar atualiza o traçado de gestão e sua extensão quando há escala. O desenho original, a meta e os lançamentos são preservados. Confira se a nova extensão exige revisão da meta.
+Na **Planta da obra**, use **Desenhar outro trecho**, marque pelo menos dois pontos e escolha **Concluir**. Preencha os dados do trecho e salve. Para corrigir uma linha cadastrada, use **Ajustar traçado**. Arraste os vértices, insira pontos ou remova o ponto selecionado. As setas e Shift + setas também movem os pontos. Salvar atualiza o traçado de gestão e sua extensão quando há escala. O desenho original, a meta e os lançamentos são preservados. Confira se a nova extensão exige revisão da meta.
 
 ## Empreendimentos e projetos
 
@@ -54,8 +71,8 @@ Evite editar a obra em versões antigas que desconheçam o cadastro compartilhad
 ## Rotina de campo
 
 1. Em **Projetos e arquivos**, importe a base e revise os avisos de cada desenho. No celular ou tablet, **Mais** abre o menu completo.
-2. Em **Trechos e execução**, defina o local, confira os objetos de origem e adicione os serviços com suas metas. Use o CSV de **Quantitativos** para conferência.
-3. Em **Planejamento**, cadastre datas, meta, responsável e capacidade por dia. Informe o pré-requisito ou o motivo de um impedimento. O calendário considera dias corridos. Uma reprogramação preserva a meta encerrada e o motivo da transferência do saldo.
+2. Em **Quantitativos**, confira os objetos, salve cada trecho e ordene a sequência de execução. Use o CSV de **Quantitativos** para conferência.
+3. Em **Planejamento**, informe as datas previstas no cronograma. Se desejar detalhar os serviços, crie um compromisso semanal com meta, responsável e capacidade por dia. Informe o pré-requisito ou o motivo de um impedimento. O calendário considera dias corridos. Uma reprogramação preserva a meta encerrada e o motivo da transferência do saldo.
 4. Em **Ordem do dia**, escolha a data e a equipe. Confira conflitos de agenda, materiais e equipamentos. Imprima em A4 ou salve em PDF pelo navegador. Confira o saldo reservado de cada serviço do trecho.
 5. Registre a execução e aprove ou rejeite as medições no **Diário de obra**. O PPC é o percentual de compromissos cumpridos entre os que terminaram na semana antes de hoje. O cálculo usa a data de execução e a quantidade aprovada. As pendências consomem saldo sem gerar avanço aprovado.
 6. Use **Recursos** para manter o consumo e o estoque. O planejamento estima a demanda proporcional à meta por executar, considerando primeiro os compromissos anteriores em aberto. Em **Custos e despesas**, acompanhe o incorrido e a previsão final.
@@ -82,7 +99,7 @@ A medida de tubos representados por duas linhas paralelas compatíveis usa um ei
 - Classificação de objetos CAD na importação, com justificativas, ajustes manuais e escolhas reutilizáveis por projeto.
 - Alertas de quantitativos pendentes, serviços sem recursos e cadastros incompletos.
 - Despesas incorridas, pagamentos e saldo a pagar sem duplicação de custo.
-- Orçamento atual, custo incorrido, estimativa para concluir e previsão final.
+- Orçamento estimado por trecho, recursos orçados, custo incorrido, estimativa para concluir e previsão final.
 - Filtros por rua e trecho, relatório CSV e cópia de segurança em JSON.
 - Login por e-mail/senha, projetos privados em Supabase e originais DWG de até 50 MB e outros arquivos de até 10 MB.
 - Layout responsivo e manifesto para adição à tela inicial.
@@ -91,12 +108,12 @@ A medida de tubos representados por duas linhas paralelas compatíveis usa um ei
 
 A demonstração `Jardins de Évora` contém dados e planta fictícios e fica apenas no navegador. Projetos reais começam vazios, vinculados à conta autenticada. Os arquivos de produção não acompanham este repositório.
 
-Orçamento atual = soma de quantidade planejada × preço unitário.
+Recursos orçados = soma de quantidade planejada × preço unitário de cada recurso.
 Custo para concluir = soma de max(0, quantidade planejada − utilizada) × preço unitário.
 Previsão final = despesas incorridas + custo para concluir.
 O estoque reduz a necessidade de compra sem alterar o custo de execução restante. Atualizar consumo e despesas é necessário para uma previsão coerente. Não há previsão de fluxo de caixa nesta versão. Os preços são informados pelo usuário.
 
-O avanço global é ponderado pelo orçamento atual dos serviços com quantidade conferida e peso positivo. O painel informa a cobertura quando parcial. Unidades físicas diferentes são mantidas separadas. Só medições aprovadas alteram o avanço. Registros acima da quantidade prevista são rejeitados.
+O avanço global é ponderado pelos recursos orçados dos serviços com quantidade conferida e peso positivo. O painel informa a cobertura quando parcial. Unidades físicas diferentes são mantidas separadas. Só medições aprovadas alteram o avanço. Registros acima da quantidade prevista são rejeitados.
 
 ## Importar e revisar projetos
 

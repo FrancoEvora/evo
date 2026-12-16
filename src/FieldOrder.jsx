@@ -104,11 +104,40 @@ function Order({row,onAction}) {
   </article>;
 }
 
+function DayAreas({areas,day,owner,onAction}) {
+  return <section className="fo-areas" aria-label="Trechos do cronograma">
+    <div className="fo-area-heading">
+      <h2>Trechos de {fullDate(day)} · {areas.length}</h2>
+      {owner && <span>O filtro de responsável se aplica às frentes de serviço.</span>}
+    </div>
+    <ol>
+      {areas.map(a=><li key={a.id} value={a.position}>
+        <span className="fo-position" aria-label={'Posição '+a.position}>{a.position}º</span>
+        <div>
+          <strong>{a.code} · {a.name}</strong>
+          <small>{[a.street && a.street!==a.name && a.street,
+            a.selection && qty(a.selection.base,a.selection.baseUnit),
+            a.services.length ? a.services.length+(a.services.length===1?' serviço':' serviços') : 'Sem serviço cadastrado'
+          ].filter(Boolean).join(' · ')}</small>
+        </div>
+        <div className="fo-area-actions">
+          <button className="fo-link" aria-label={'Localizar '+a.name+' na planta'} onClick={()=>onAction({type:'areaMap',id:a.id})}>
+            <MapPinned size={15}/>Planta
+          </button>
+          <button className="fo-link" aria-label={'Abrir serviços de '+a.name} onClick={()=>onAction({type:'sections',id:a.id})}>
+            {a.services.length?'Serviços':'Abrir trecho'}<ArrowUpRight size={15}/>
+          </button>
+        </div>
+      </li>)}
+    </ol>
+  </section>;
+}
+
 export default function FieldOrder({data,onAction,date,onDateChange}) {
   const [owner,setOwner] = useState('');
   const now = today(), day = date || now;
-  const {people,week,orders} = useMemo(()=>fieldOrder(data,day,now,owner),[data,day,now,owner]);
-  const goPlan = ()=>onAction({type:'schedule'});
+  const {people,week,areas,orders} = useMemo(()=>fieldOrder(data,day,now,owner),[data,day,now,owner]);
+  const goPlan = ()=>onAction({type:'schedule',day,areaId:areas[0]?.id});
   return <div className="field-order">
     <div className="fo-controls">
       <div className="fo-toolbar">
@@ -123,30 +152,33 @@ export default function FieldOrder({data,onAction,date,onDateChange}) {
           {owner && !people.includes(owner) && <option value={owner}>{owner}</option>}
           {people.map(name=><option key={name}>{name}</option>)}
         </select>
-        <button className="fo-btn fo-primary" disabled={!orders.length} onClick={()=>window.print()}>
+        <button className="fo-btn fo-primary" disabled={!orders.length&&!areas.length} onClick={()=>window.print()}>
           <Printer size={16}/>Imprimir / PDF
         </button>
       </div>
-      <div className="fo-week" aria-label="Frentes por dia">
-        {week.map(({day:d,total},i)=><button key={d} onClick={()=>onDateChange(d)} aria-pressed={d===day}
-          aria-label={days[i]+' '+fullDate(d)+' · '+total+' '+(total===1?'frente':'frentes')}>
+      <div className="fo-week" aria-label="Trechos e frentes por dia">
+        {week.map(({day:d,total,areaCount},i)=><button key={d} onClick={()=>onDateChange(d)} aria-pressed={d===day}
+          aria-label={days[i]+' '+fullDate(d)+' · '+areaCount+(areaCount===1?' trecho':' trechos')+' · '+total+' '+(total===1?'frente':'frentes')}>
           <span>{days[i]} <b>{d.slice(-2)}</b></span>
-          <small>{total}<span>{total===1?' frente':' frentes'}</span></small>
+          <small>{areaCount} {areaCount===1?'trecho':'trechos'}</small>
+          <small>{total} {total===1?'frente':'frentes'}</small>
         </button>)}
       </div>
     </div>
     <div className="fo-print fo-title"><strong><img src="/icon.svg" alt="" width="24" height="24"/>Manny Obras · Ordem do dia</strong><strong>{fullDate(day)}</strong>
-      <span>{data.name}{data.demo?' · Demonstração':''}</span><span>{owner || 'Todos os responsáveis'}</span>
+      <span>{data.name}{data.demo?' · Demonstração':''}</span>{orders.length>0 && <span>{owner || 'Todos os responsáveis'}</span>}
     </div>
+    {areas.length>0 && <DayAreas {...{areas,day,owner,onAction}}/>}
     {orders.length ? <>
       <div className="fo-caption" role="status">
         <b>{orders.length} {orders.length===1?'frente programada':'frentes programadas'} em {fullDate(day)}</b>
         <p>Posição de {fullDate(now)}. A produção informada inclui medições pendentes. O saldo do serviço desconta o consumo. A quantidade a cobrir desconta também o estoque reservado.</p>
       </div>
       {orders.map(row=><Order key={row.id} row={row} onAction={onAction}/>)}
-    </> : <div className="fo-empty">
-      <ListChecks size={30}/><h2>Sem frentes para {fullDate(day)}</h2>
-      <p>{owner?'Troque o responsável ou consulte a programação da semana.':'Crie um compromisso no planejamento para gerar a ordem de campo.'}</p>
+    </> : <div className={'fo-empty'+(areas.length?' fo-no-orders':'')}>
+      {!areas.length && <ListChecks size={30}/>}
+      <h2>{owner?'Sem frentes para este responsável':areas.length?'Sem compromissos de serviço neste dia':'Sem frentes para '+fullDate(day)}</h2>
+      {!areas.length && <p>{owner?'Troque o responsável ou consulte a programação da semana.':'Crie um compromisso no planejamento para gerar a ordem de campo.'}</p>}
       {owner && <button className="fo-btn" onClick={()=>setOwner('')}>Mostrar todos</button>}
       <button className="fo-btn fo-primary" onClick={goPlan}><CalendarDays size={16}/>Abrir planejamento</button>
     </div>}

@@ -21,9 +21,14 @@ function fieldText(value,label,required=true) {
 // Renaming intentionally does not pass through the form that confirms a target.
 export function renameSection(data,{sectionId,name,street}) {
   const section=findSection(data,sectionId);
-  return update(data,section,{
+  const fields={
     name:fieldText(name,'um nome para o trecho'),customName:true,
     ...(street===undefined?{}:{street:fieldText(street,'a rua ou setor',false)})
+  };
+  if(!section.areaId)return update(data,section,fields);
+  return validateData({...data,
+    sections:data.sections.map(s=>s.areaId===section.areaId?{...s,...fields}:s),
+    workAreas:data.workAreas.map(a=>a.id===section.areaId?{...a,name:fields.name,street:fields.street??a.street}:a)
   });
 }
 

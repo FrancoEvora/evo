@@ -54,3 +54,48 @@
 
 .map-service{display:grid;gap:5px;min-width:0;font-size:12px;font-weight:600;color:#52697a;margin:12px 0 4px}
 .map-service select{width:100%;min-width:0;min-height:42px;color:#143b44;border:1px solid #c6d9d7;border-radius:8px;background:#f6fbfa;padding:7px;font-size:13px;text-overflow:ellipsis}
+
+/* The selected CAD objects and the service target are independent quantities. */
+.work-selection{background:#ecf6f3;color:#18554f;border-radius:9px;padding:10px 13px 13px;margin:7px 0 14px;font-size:12px;line-height:1.45}
+.work-selection>button{border:0;padding:0;display:flex;align-items:center;gap:6px;background:none;color:var(--green);font-size:13px;font-weight:660;min-height:30px;width:100%}
+.work-selection>button:hover{text-decoration:underline;text-underline-offset:2px}
+.work-selection>button svg:last-child{margin-left:auto}
+.work-selection strong{font-size:20px;line-height:1.4;letter-spacing:-.03em;color:#114d47}
+.work-selection details{font-size:11.5px;color:#47655f}
+.work-selection summary{cursor:pointer;padding-block:5px;font-weight:570}
+.work-selection ul{margin:5px 0;padding-left:16px;max-height:120px;overflow:auto}
+.work-selection li{margin:3px 0}
+.work-selection [role=status]{background:#fff6e8;color:#80561a;border-radius:5px;margin-top:6px;padding:8px 10px}
+.work-sequence{border-top:1px solid #d2e6e0;margin-top:5px;padding-top:9px;color:#42635d;flex-wrap:wrap}
+.work-sequence time{font-weight:650;color:#194f47}
+.work-selection.work-manual{background:#f3f7f8}
+.work-manual .work-sequence{border-top:0;padding-top:0}
+.work-shortcuts{margin-top:9px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);gap:6px}
+.work-shortcuts .btn{min-width:0;padding:7px 5px;gap:5px;color:#165449;border-color:#cedfdc}
+.work-no-service{display:grid;gap:12px;font-size:13px;color:var(--muted);line-height:1.5}
+.work-section .work-service-name{font-size:13px;color:#234052;font-weight:630}
+.work-locator select,.work-section .map-service select{background-color:white;background-image:url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%234b6d71' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-position:right 6px center;background-repeat:no-repeat;padding-right:25px}
+.work-locator select{height:38px}
+.work-locator button[aria-pressed=true]{border-color:#91bbaf;background:#e3f3ed}
+.work-locator button:focus-visible,.work-selection button:focus-visible{outline-offset:1px}
+.work-map .map-card{container-type:inline-size}
+.work-map .map-legend{width:max-content;max-width:calc(100% - 20px);flex-wrap:wrap;justify-content:center}
+@container(max-width:590px){
+ .work-locator label{flex:1 1 100%}
+ .work-locator button{flex:1 1 auto;justify-content:center;min-height:38px}
+ .work-map .map-legend{bottom:22px;gap:6px 9px;font-size:10px;padding:8px 10px}
+ .work-map .map-controls{bottom:84px}
+}
+@container(max-width:369px){
+ .work-locator{display:grid;grid-template-columns:1fr 1fr;padding:7px 10px;gap:5px}
+ .work-locator label,.work-locator button:nth-last-child(3){grid-column:1/-1}
+ .work-locator button{min-width:0;padding-inline:4px}
+}
+@media(min-width:1001px){.work-map .work-section{max-height:max(895px,90dvh);overflow:auto;scrollbar-width:thin}}
+@media(max-width:1000px){
+ .work-map .work-section{min-width:0}
+ .work-map .work-links button,.work-map .work-link,.work-section .btn,.work-locator button{min-height:42px}
+ .work-selection>button,.work-selection summary{min-height:34px}
+ .work-selection summary{padding-block:9px}
+ .work-map .work-links{gap:0 7px}
+}

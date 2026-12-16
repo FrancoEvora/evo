@@ -8,6 +8,9 @@ import {disciplines,units,exactMoney,quantityText,sectionMetrics} from './model.
 import {parseTarget} from './sectionAction.js';
 import {areaRows,addAreaService,renameWorkArea} from './workAreas.js';
 import './workAreas.css';
+import {areaCount} from './areaSchema.js';
+import OrderButtons from './OrderButtons.jsx';
+import {estimateAreas} from './areaBudget.js';
 
 const fmt=(quantity,unit)=>quantityText(quantity)+' '+unit;
 const targetFormat=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:9});
@@ -71,7 +74,7 @@ function Service({section:s,metrics:m,onAction,located}){
       {pending&&<p className="wa-pending">{goalText(m.pending,s.unit)} em conferência</p>}
     </>}
     <div className="wa-balance">
-      <span>Orçado <b>{exactMoney(m.budget)}</b></span>
+      <span>Recursos orçados <b>{exactMoney(m.budget)}</b></span>
       <span>Custo incorrido <b>{exactMoney(m.actual)}</b></span>
     </div>
     <div className="wa-primary">
@@ -90,7 +93,7 @@ function Service({section:s,metrics:m,onAction,located}){
   </article>;
 }
 
-function AreaDetails({area,data,onAction}){
+function AreaDetails({area,data,onAction,onSave,estimate}){
   const services=useMemo(()=>area.services.map(section=>({section,metrics:sectionMetrics(data,section)})),[data,area]);
   const act=type=>()=>onAction({type,id:area.id});
   const located=hasDrawing(area);
@@ -107,6 +110,20 @@ function AreaDetails({area,data,onAction}){
       <h2>{area.name}</h2>
       {address&&<p className="wa-address"><MapPin size={14}/>{address}</p>}
       <AreaSources {...{area,data}}/>
+      <div className="wa-planning">
+        <div><small>Ordem de execução</small>
+          {areaCount(data)===1?<strong>1º</strong>:<OrderButtons data={data} area={area} onSave={onSave}/>}
+        </div>
+        <button type="button" onClick={()=>onAction({type:'schedule',areaId:area.id})}>
+          <small><CalendarDays size={14}/>Cronograma</small><strong>{area.date?due(area.date):'Definir data'}</strong>
+        </button>
+        <button type="button" onClick={()=>onAction({type:'budget',areaId:area.id})}>
+          <small><Wallet size={14}/>Orçamento estimado</small><strong>{estimate?.amount==null?'Orçar trecho':exactMoney(estimate.amount)+(estimate.complete?'':' · parcial')}</strong>
+        </button>
+        <button type="button" onClick={()=>onAction({type:'takeoff',areaId:area.id})}>
+          <small><Ruler size={14}/>Quantitativos</small><strong>{area.selection?'Ver seleção':'Medir no projeto'}</strong>
+        </button>
+      </div>
     </div>
     <div className="wa-row wa-heading">
       <h3>Serviços · {services.length}</h3>
@@ -118,20 +135,23 @@ function AreaDetails({area,data,onAction}){
     {services.length>1&&<div className="wa-total">
       <strong>Total do trecho</strong>
       <div className="wa-balance">
-        <span>Orçado <b>{exactMoney(services.reduce((sum,r)=>sum+r.metrics.budget,0))}</b></span>
+        <span>Recursos orçados <b>{exactMoney(services.reduce((sum,r)=>sum+r.metrics.budget,0))}</b></span>
         <span>Custo incorrido <b>{exactMoney(services.reduce((sum,r)=>sum+r.metrics.actual,0))}</b></span>
       </div>
     </div>}
   </section>;
 }
 
-export default function WorkAreas({data,onAction,focusId,labels,initialDiscipline='Todas'}){
+export default function WorkAreas({data,onAction,onSave,focusId,labels,initialDiscipline='Todas'}){
   const rows=useMemo(()=>areaRows(data).map(area=>{
     const first=area.services[0];
     const label=area.legacy&&first?.origin==='automatic'&&!first.customName?labels?.get(first.id):null;
     if(!label)return area;
     return {...area,name:label.name,street:label.street};
   }),[data,labels]);
+  const estimates=useMemo(()=>estimateAreas(data).rows,[data]);
+  const services=rows.flatMap(a=>a.services);
+  const inactive=data.sections.length-services.length;
   const choices=[...new Set(rows.flatMap(a=>a.services.map(s=>s.discipline)).filter(Boolean))];
   const initialFilter=choices.includes(initialDiscipline)?initialDiscipline:'';
   const [selected,select]=useState(focusId),[query,search]=useState(''),[discipline,limit]=useState(initialFilter);
@@ -155,7 +175,7 @@ export default function WorkAreas({data,onAction,focusId,labels,initialDisciplin
   },[current?.id,visible.length]);
   return <div className="wa">
     <div className="wa-row wa-bar">
-      <div><strong>{count(rows.length,'trecho','trechos')}</strong> · {count(data.sections.length,'serviço','serviços')}</div>
+      <div><strong>{count(rows.length,'trecho','trechos')}</strong> · {count(services.length,'serviço','serviços')}</div>
       <button className="btn primary" type="button" onClick={()=>onAction({type:'define'})}><Shapes size={17}/>Definir trecho na planta</button>
     </div>
     {!rows.length?<div className="wa-panel wa-empty">
@@ -173,14 +193,18 @@ export default function WorkAreas({data,onAction,focusId,labels,initialDisciplin
         <div className="wa-list">
           {visible.map(a=><button key={a.id} type="button" aria-pressed={a===current} ref={a===current?currentButton:null} onClick={()=>select(a.id)}>
             <span className="wa-code">{a.code}</span>
-            <span><b>{a.name}</b><small>{[a.selection&&baseText(a.selection),count(a.services.length,'serviço','serviços')].filter(Boolean).join(' · ')}</small></span>
+            <span><b>{a.position}º · {a.name}</b><small>{[a.selection&&baseText(a.selection),count(a.services.length,'serviço','serviços')].filter(Boolean).join(' · ')}</small></span>
             <ChevronRight size={16}/>
           </button>)}
         </div>
         {!current&&<div className="wa-empty"><p>Nenhum trecho neste filtro.</p><button type="button" className="wa-link" onClick={()=>{search('');limit('');}}>Limpar filtros</button></div>}
       </section>
-      {current&&<AreaDetails area={current} {...{data,onAction}}/>}
+      {current&&<AreaDetails area={current} estimate={estimates.find(e=>e.area.id===current.id)} {...{data,onAction}} onSave={async(next,action)=>{await onSave(next,action);select(current.id);}}/>}
     </div>}
+    {inactive>0&&<details className="wa-inactive"><summary>Eixos antigos sem uso ({inactive})</summary>
+      <p>Estas sugestões foram preservadas no histórico da obra e ficam fora do planejamento e da sobreposição. Para usar uma delas, selecione os objetos em Quantitativos.</p>
+      <ul>{data.sections.filter(s=>!services.includes(s)).map(s=><li key={s.id}>{s.name}</li>)}</ul>
+    </details>}
   </div>;
 }
 

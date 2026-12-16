@@ -5,7 +5,7 @@ import {Modal,EditForm} from './Forms';import {cloud} from './cloud';import {dem
 import {uid,today,money,exactMoney,num,quantityText,numeric,disciplines,sectionMetrics,totals,addEntry,validateData,emptyProject,download,csvCell} from './model';
 import {GeometryEditor} from './RoadTools';
 import WorkAreas,{AreaDialog} from './WorkAreas.jsx';
-import {areaRows} from './workAreas.js';
+import {activeSections,areaRows} from './areaSchema.js';
 import {serviceLabel} from './serviceLabel.js';
 import {AutodeskInfo,NativeFileForm,ImportGuide} from './AutodeskTools';
 import {NATIVE_ACCEPT,inspectNativeFile,nativeSourceMetadata,nativeFormat,validateDwgHeader,MAX_NATIVE_BYTES} from './autodesk';
@@ -25,8 +25,9 @@ import {Sidebar,Topbar,Heading,FieldNav} from './Workspace.jsx';
 import Operations from './Operations.jsx';
 import Connection,{useConnection} from './Connection.jsx';
 import {seedSchedule} from './schedule.js';
-import Schedule from './Schedule.jsx';
+const Schedule=React.lazy(()=>import('./Schedule.jsx'));
 import FieldOrder from './FieldOrder.jsx';
+const AreaBudget=React.lazy(()=>import('./AreaBudget.jsx'));
 const Takeoff=React.lazy(()=>import('./Takeoff.jsx'));
 import './console.css';
 import Projects from './Projects.jsx';
@@ -51,6 +52,23 @@ function App(){
  const [data,setData]=useState(loadDemo),[view,setView]=useState('overview'),[selected,setSelected]=useState('D01'),[discipline,setDiscipline]=useState('Todas'),[technical,setTechnical]=useState(false),[menu,setMenu]=useState(false),[dialog,setDialog]=useState(null),[user,setUser]=useState(null),[projects,setProjects]=useState([]),[row,setRow]=useState(null),[saving,setSaving]=useState(false),[toast,setToast]=useState(null),[background,setBackground]=useState(null),[scope,setScope]=useState('Todos'),[diaryFilter,setDiaryFilter]=useState('Todos'),[drawRequest,setDrawRequest]=useState(0);const uploadRef=useRef(null),uploadRole=useRef('roads'),cadRef=useRef(null),backupRef=useRef(null),lock=useRef(false);
  const [scheduleFilter,filterPlan]=useState('Todos'),[scheduleDay,openDay]=useState(),[focusId,focus]=useState(null),[workDay,setWorkDay]=useState(today),[diarySection,setDiarySection]=useState(null);
  const connection=useConnection(user);
+ const [pendingDates,setPendingDates]=useState(false),[pendingPrices,setPendingPrices]=useState(false);
+ const hasDrafts=pendingDates||pendingPrices;
+ useEffect(()=>{
+   if(!pendingPrices)return;
+   const warn=e=>{e.preventDefault();e.returnValue='';};
+   window.addEventListener('beforeunload',warn);
+   return ()=>window.removeEventListener('beforeunload',warn);
+ },[pendingPrices]);
+ function keepDrafts(){
+   if(!hasDrafts)return false;
+   setMenu(false);
+   notify(pendingDates?'Salve ou descarte as datas do cronograma antes de sair.':'Salve ou descarte as alterações do orçamento antes de sair.',true);
+   return true;
+ }
+ function navigate(v){
+   if(!keepDrafts())go(v);
+ }
  const auth=()=>{setMenu(false);setDialog({type:'auth'});};
  useEffect(()=>{focus(null);filterPlan('Todos');openDay(undefined);setDiarySection(null);setDiaryFilter('Todos');setWorkDay(today());},[row?.id]);
  useEffect(()=>{if(!menu)return;const close=e=>{if(e.key==='Escape')setMenu(false);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[menu]);
@@ -112,10 +130,12 @@ function App(){
    checkUser();
    remember(user.id,r.id);
    setProjects(items=>mergeProject(items,r));setData(r.data);setRow(r);
-   setSelected(r.data.sections[0]?.id||r.data.workAreas?.[0]?.id||null);setScope('Todos');setDiscipline('Todas');
+   const first=areaRows(r.data)[0];
+   setSelected(first?.services[0]?.id||first?.id||null);setScope('Todos');setDiscipline('Todas');
    setDialog(null);setSaveError('');
  }
  async function openProject(id,destination){
+   if(keepDrafts())return;
    if(lock.current||saving)return;
    if(!id){openDemo();go('overview');return;}
    const current=++request.current;
@@ -160,6 +180,10 @@ function App(){
  }
  async function manualSave(){
    if(!row||dialog)return;
+   if(hasDrafts){
+     document.getElementById(pendingDates?'save-area-dates':'save-area-prices')?.click();
+     return;
+   }
    try{await save(data,'Gravação manual da obra');notify('Empreendimento e projetos salvos na nuvem.');}
    catch(err){notify(err.message,true);}
  }
@@ -207,35 +231,40 @@ function App(){
      notify(restore?'Empreendimento restaurado.':'Empreendimento movido para a lixeira.');
    });
  }
- const labels=useMemo(()=>mapLabels(data),[data.sections,data.cadDetails,data.workAreas]);
- const areas=useMemo(()=>areaRows(data),[data.sections,data.workAreas]);
- const shown=discipline==='Todas'?data.sections:data.sections.filter(s=>s.discipline===discipline);
- const filtered=scope==='Todos'?shown:shown.filter(s=>s.id===scope||'street:'+s.street===scope||'area:'+(s.areaId||s.id)===scope);const t=['resources','costs'].includes(view)?totals(data,filtered):null,s=data.sections.find(s=>s.id===selected);
+ const areas=useMemo(()=>areaRows(data),[data]);
+ const services=useMemo(()=>areas.flatMap(a=>a.services),[areas]);
+ // A presentation-only view. All writes and backups use the complete project.
+ const active=useMemo(()=>({...data,sections:activeSections(data)}),[data]);
+ const labels=useMemo(()=>mapLabels(data),[data]);
+ const shown=discipline==='Todas'?services:services.filter(s=>s.discipline===discipline);
+ const filtered=scope==='Todos'?shown:shown.filter(s=>s.id===scope||'street:'+s.street===scope||'area:'+(s.areaId||s.id)===scope);const t=['resources','costs'].includes(view)?totals(data,filtered):null,s=services.find(s=>s.id===selected);
  function openRecord(type,id=selected){
-   const service=data.sections.find(item=>item.id===id);
+   const service=services.find(item=>item.id===id);
    const area=!service&&areas.find(a=>a.id===id);
    if(area&&!area.services.length)return setDialog({type:'addService',id:area.id});
-   const sectionId=service?.id||area?.services[0]?.id||data.sections[0]?.id;
+   const sectionId=service?.id||area?.services[0]?.id||services[0]?.id;
    if(sectionId)return setDialog({type,sectionId});
    go(areas.length?'sections':'define');
    notify(areas.length?'Adicione um serviço ao trecho antes de lançar.':'Defina um trecho e adicione o serviço a executar.');
  }
  const newEntry=()=>openRecord('entry');
  function openCreateProject(batch){
+   if(keepDrafts())return;
    const draft={type:'project',id:uid(),batch:batch?.steps?batch:null};
    if(user)setDialog(draft);
    else{intent.current=draft;setDialog({type:'auth'});}
  }
  function go(v,refresh=true){if(refresh&&v==='directory'&&user&&!lock.current)loadProjects();focus(null);filterPlan('Todos');openDay(undefined);setDrawRequest(0);setView(v);setMenu(false);setScope('Todos');setDiscipline('Todas');setDiarySection(null);setDiaryFilter('Todos');setWorkDay(today());window.scrollTo(0,0);}
- function onAction({type,id,sectionId,filter,team,day,discipline:category,objectName}){
+ function onAction({type,id,sectionId,areaId,filter,team,day,discipline:category,objectName}){
+   if(keepDrafts())return;
    if(type==='areaSaved'){
-     go('sections');focus(id);setSelected(sectionId||id);return;
+     setSelected(sectionId||id);return;
    }
    if(type==='define')return go('define');
    if(type==='renameArea'||type==='addService')return setDialog({type,id});
-   const section=data.sections.find(s=>s.id===(sectionId||id));
+   const section=services.find(s=>s.id===(sectionId||id));
    if(type==='areaMap'||(type==='map'&&!section&&(sectionId||id))){
-     const area=areas.find(a=>a.id===(sectionId||id));
+     const area=areas.find(a=>a.id===(areaId||sectionId||id));
      if(area){
        const target=area.services[0]?.id||area.id;
        go('map');setSelected(target);focus(target);return;
@@ -245,7 +274,7 @@ function App(){
    if(section)setSelected(section.id);
    if(type==='renameCad')return setDialog({type,id,objectName});
    if(section&&['rename','goal'].includes(type))return setDialog({type,sectionId:section.id,suggestedStreet:labels.get(section.id)?.suggestion?.name});
-   if(type==='trace')return section&&!section.areaId?setDialog({type,id:section.id}):undefined;
+   if(type==='trace')return section&&!section.areaId&&!section.takeoff?setDialog({type,id:section.id}):undefined;
    if(type==='import')return chooseCadFile();
    if(type==='section')return section?setDialog({type,id:section.id}):go('define');
    if(type==='entry')return section?setDialog({type,sectionId:section.id,team}):newEntry();
@@ -258,7 +287,7 @@ function App(){
    if(type==='costs'&&section)setScope(section.id);
    if(category)setDiscipline(category);
    if(type==='schedule'){if(filter)filterPlan(filter);openDay(day);}
-   if(type==='schedule'||type==='takeoff'||type==='map')focus(id||sectionId||null);
+   if(['schedule','takeoff','budget','map','sections'].includes(type))focus(areaId||id||sectionId||null);
    if(type==='diary'){setDiaryFilter(filter||'Todos');setDiarySection(sectionId||null);}
  }
  const onSave=async(next,action)=>{await save(next,action);notify('Alterações salvas.');};
@@ -343,38 +372,43 @@ function App(){
  const scopeControl=<select aria-label="Filtrar por trecho ou rua" value={scope} onChange={e=>setScope(e.target.value)}>
    <option>Todos</option>
    <optgroup label="Trechos">{areas.filter(a=>a.services.length).map(a=><option key={a.id} value={'area:'+a.id}>{a.code} · {a.name}</option>)}</optgroup>
-   <optgroup label="Serviços">{data.sections.map(s=><option key={s.id} value={s.id}>{labels.get(s.id).code} · {serviceLabel(s)}</option>)}</optgroup>
-   <optgroup label="Ruas / setores">{[...new Set(data.sections.map(s=>s.street).filter(Boolean))].map(st=><option key={st} value={'street:'+st}>{st}</option>)}</optgroup>
+   <optgroup label="Serviços">{services.map(s=><option key={s.id} value={s.id}>{labels.get(s.id).code} · {serviceLabel(s)}</option>)}</optgroup>
+   <optgroup label="Ruas / setores">{[...new Set(services.map(s=>s.street).filter(Boolean))].map(st=><option key={st} value={'street:'+st}>{st}</option>)}</optgroup>
  </select>;
 
  return <div className="app-shell">
-  <Sidebar {...{data,view,go,menu,setMenu,user,auth}}/>
+  <Sidebar {...{data,view,menu,setMenu,user,auth}} go={navigate}/>
  <div className="main-shell">
-   <Topbar {...{row,view,openProject,user,saving,auth}} create={openCreateProject} projectList={activeProjects} loading={loading} error={saveError} onSave={manualSave} toggle={()=>setMenu(!menu)}/>
+   <Topbar pending={hasDrafts} {...{row,view,openProject,user,saving,auth}} create={openCreateProject} projectList={activeProjects} loading={loading} error={saveError} onSave={manualSave} toggle={()=>setMenu(!menu)}/>
  <main aria-busy={loading} inert={loading||undefined}>
   {saveError&&row&&<div className="danger-save" role="alert"><span>{saveError}</span><button className="btn secondary" disabled={saving||loading} onClick={()=>openProject(row.id)}>Reabrir versão salva</button></div>}
   {loading&&<div className="project-info" role="status">Carregando empreendimentos…</div>}
-  <Heading {...{view,go,data,exportReport}} register={()=>newEntry()} create={openCreateProject} addSection={()=>go('define')} importDrawings={chooseCadFile}/>
+  <Heading data={active} {...{view,go,exportReport}} register={()=>newEntry()} create={openCreateProject} addSection={()=>go('define')} importDrawings={chooseCadFile}/>
   {view==='directory'&&<Projects projects={projects} activeId={row?.id} user={user} busy={loading||saving}
     onOpen={id=>openProject(id,'projects')} onCreate={openCreateProject} onLogin={auth}
     onTrash={project=>setDialog({type:'trash',project})} onRestore={project=>setDialog({type:'trash',project,restore:true})}
     onReload={()=>loadProjects()} error={listError}/>}
-  {view==='overview'&&<Operations key={row?.id||'demo'} {...{data,onAction,background}}/>}
-  {view==='schedule'&&<Schedule key={row?.id||'demo'} {...viewProps} initialFilter={scheduleFilter} initialDay={scheduleDay}/>}
+  {view==='overview'&&<Operations key={row?.id||'demo'} data={active} {...{onAction,background}}/>}
+  {view==='schedule'&&<React.Suspense fallback={<div className="project-info" role="status">Abrindo o cronograma…</div>}>
+    <Schedule onDatesPending={setPendingDates} key={row?.id||'demo'} {...viewProps} initialFilter={scheduleFilter} initialDay={scheduleDay}/>
+  </React.Suspense>}
   {(view==='takeoff'||view==='define')&&<React.Suspense fallback={<div className="project-info" role="status">Abrindo a seleção de objetos…</div>}>
     <Takeoff defining={view==='define'} key={view+'-'+(row?.id||'demo')} {...viewProps}/>
   </React.Suspense>}
-  {view==='order'&&<FieldOrder key={row?.id||'demo'} data={data} date={workDay} onDateChange={setWorkDay} onAction={onAction}/>}
+  {view==='budget'&&<React.Suspense fallback={<div className="project-info" role="status">Calculando estimativas…</div>}>
+    <AreaBudget onPricesPending={setPendingPrices} key={row?.id||'demo'} {...viewProps}/>
+  </React.Suspense>}
+  {view==='order'&&<FieldOrder key={row?.id||'demo'} data={active} date={workDay} onDateChange={setWorkDay} onAction={onAction}/>}
   {view==='autodesk'&&<Connection key={user?.id} connection={connection} user={user} login={auth} files={()=>go('projects')}/>}
 
- {(view==='costs'||view==='resources')&&<div className="metrics"><Metric label="Orçamento atual" value={money(t.budget)} detail="Quantidade prevista × preço" icon={Wallet}/><Metric label="Custo incorrido" value={money(t.actual)} detail="Despesas registradas" icon={Receipt}/><Metric label="Para concluir" value={money(t.remaining)} detail="Saldo dos recursos × preço" icon={Package}/><Metric label="Previsão final" value={money(t.forecast)} detail={t.forecast>t.budget?`${money(t.forecast-t.budget)} acima do orçamento`:'Incorrido + custo para concluir'} icon={TrendingUp} accent/></div>}
- {view==='resources'&&<PlanningAssistant data={data} sections={filtered} onAction={n=>{setSelected(n.sectionId);setDialog(n.dialog);}}/>}
+ {(view==='costs'||view==='resources')&&<div className="metrics"><Metric label="Recursos orçados" value={money(t.budget)} detail="Quantidade prevista × preço" icon={Wallet}/><Metric label="Custo incorrido" value={money(t.actual)} detail="Despesas registradas" icon={Receipt}/><Metric label="Para concluir" value={money(t.remaining)} detail="Saldo dos recursos × preço" icon={Package}/><Metric label="Previsão final" value={money(t.forecast)} detail={t.forecast>t.budget?`${money(t.forecast-t.budget)} acima do orçamento`:'Incorrido + custo para concluir'} icon={TrendingUp} accent/></div>}
+ {view==='resources'&&<PlanningAssistant data={active} sections={filtered} onAction={n=>{setSelected(n.sectionId);setDialog(n.dialog);}}/>}
 
- {view==='map'&&<div className="road-toolbar"><button className="btn primary" onClick={()=>go('define')}><Shapes size={16}/>Definir trecho na planta</button><button className="btn secondary" onClick={()=>{go('map');setSelected(null);setDrawRequest(v=>v+1);}}><PenLine size={16}/>Desenhar manualmente</button><button className="text-button" onClick={chooseCadFile}><Upload size={16}/>Importar projetos</button><p className="form-hint">{areas.length} {areas.length===1?'trecho definido':'trechos definidos'} · {data.sections.length} {data.sections.length===1?'serviço':'serviços'}</p></div>}
- {view==='map'&&<><div className="toolbar"><div className="chips"><button className={!technical?'active':''} onClick={()=>setTechnical(false)}><Layers size={16}/>Humanizada</button><button className={technical?'active':''} onClick={()=>setTechnical(true)}>Técnica</button></div><select aria-label="Disciplina da planta" value={discipline} onChange={e=>{const filter=e.target.value;setDiscipline(filter);if(filter!=='Todas'&&s?.discipline!==filter)setSelected(data.sections.find(t=>t.discipline===filter)?.id||null);}}><option value="Todas">Todas as disciplinas</option>{disciplines.map(d=><option key={d}>{d}</option>)}</select><button className="btn secondary" onClick={()=>go('sections')}>Trechos e execução</button></div><SectionWorkspace key={row?.id||'demo'} {...{data,selected,discipline,technical,background,onAction,drawRequest}} initialFocus={focusId} onDrawingEnd={()=>setDrawRequest(0)} onSelect={setSelected} onDraw={points=>setDialog({type:'section',id:s&&!s.areaId&&!s.points.length&&!s.takeoff?s.id:undefined,points})}/></>}
+ {view==='map'&&<div className="road-toolbar"><button className="btn primary" onClick={()=>go('define')}><Shapes size={16}/>Definir trecho na planta</button><button className="btn secondary" onClick={()=>{go('map');setSelected(null);setDrawRequest(v=>v+1);}}><PenLine size={16}/>Desenhar outro trecho</button><button className="text-button" onClick={chooseCadFile}><Upload size={16}/>Importar projetos</button><p className="form-hint">{areas.length} {areas.length===1?'trecho definido':'trechos definidos'} · {services.length} {services.length===1?'serviço':'serviços'}</p></div>}
+ {view==='map'&&<><div className="toolbar"><div className="chips"><button className={!technical?'active':''} onClick={()=>setTechnical(false)}><Layers size={16}/>Humanizada</button><button className={technical?'active':''} onClick={()=>setTechnical(true)}>Técnica</button></div><select aria-label="Disciplina da planta" value={discipline} onChange={e=>{const filter=e.target.value;setDiscipline(filter);if(filter!=='Todas'&&s?.discipline!==filter)setSelected(services.find(t=>t.discipline===filter)?.id||null);}}><option value="Todas">Todas as disciplinas</option>{disciplines.map(d=><option key={d}>{d}</option>)}</select><button className="btn secondary" onClick={()=>go('sections')}>Trechos e execução</button></div><SectionWorkspace key={row?.id||'demo'} {...{data,selected,discipline,technical,background,onAction,drawRequest}} initialFocus={focusId} onDrawingEnd={()=>setDrawRequest(0)} onSelect={setSelected} onDraw={points=>setDialog({type:'section',id:s&&!s.areaId&&!s.points.length&&!s.takeoff?s.id:undefined,points})}/></>}
  {view==='sections'&&<WorkAreas initialDiscipline={discipline} key={row?.id||'demo'} {...viewProps} labels={labels}/>}
  {view==='resources'&&<><div className="toolbar"><div className="scope"><SlidersHorizontal size={17}/>{scopeControl}</div><button className="btn primary" onClick={()=>openRecord('resource',scope==='Todos'?selected:filtered[0]?.id)}><Plus size={16}/>Adicionar recurso</button></div><section className="card"><div className="card-heading"><div><h2>Planejamento de recursos</h2><span>Materiais, equipes, equipamentos e custos indiretos</span></div><Package size={21} className="muted"/></div><div className="table-scroll"><table><thead><tr><th>Recurso / trecho</th><th>Previsto</th><th>Utilizado</th><th>Em estoque</th><th>A comprar¹</th><th>Preço unitário</th><th>Orçamento</th><th/></tr></thead><tbody>{data.resources.filter(r=>filtered.some(s=>s.id===r.sectionId)).map(r=><tr key={r.id}><td><b>{r.name}</b><small>{serviceLabel(data.sections.find(s=>s.id===r.sectionId))} • {r.category}</small><small>{r.stage&&`${r.stage} • `}{r.source}</small></td><td>{num(r.quantity)} {r.unit}</td><td>{num(r.used)} {r.unit}</td><td>{r.category==='Material'?`${num(r.stock)} ${r.unit}`:'—'}</td><td>{r.category==='Material'?<span className={r.quantity-r.used-r.stock>0?'text-amber':''}>{num(Math.max(0,r.quantity-r.used-r.stock))} {r.unit}</span>:'—'}</td><td>{exactMoney(r.price)}</td><td className="strong">{exactMoney(r.quantity*r.price)}</td><td><button className="icon-button" aria-label={`Editar recurso ${r.name}`} onClick={()=>setDialog({type:'resource',id:r.id})}><PenLine size={16}/></button></td></tr>)}</tbody></table>{!data.resources.filter(r=>filtered.some(s=>s.id===r.sectionId)).length&&<Empty title="Recursos ainda não planejados" body="Adicione materiais, equipes e equipamentos para estimar os custos."/>}</div><div className="card-footnote">¹ A comprar = previsto − utilizado − estoque reservado, limitado a zero. Recursos compartilhados devem ser rateados por trecho.</div></section></>}
- {view==='costs'&&<><div className="toolbar"><div className="scope"><SlidersHorizontal size={17}/>{scopeControl}</div><button className="btn primary" onClick={()=>openRecord('expense',scope==='Todos'?selected:filtered[0]?.id)}><Plus size={16}/>Registrar despesa</button></div><div className="cost-summary"><div><span>Já pago</span><strong>{money(t.paid)}</strong></div><div><span>Incorrido, ainda a pagar</span><strong>{money(t.payable)}</strong></div><div><span>Variação prevista</span><strong>{money(t.forecast-t.budget)}</strong><small>Previsão final − orçamento atual</small></div></div><section className="card"><div className="card-heading"><div><h2>Despesas por trecho</h2><span>O custo é reconhecido uma vez; o pagamento é acompanhado separadamente.</span></div></div><div className="table-scroll"><table><thead><tr><th>Descrição / trecho</th><th>Fornecedor</th><th>Data</th><th>Valor</th><th>Pagamento</th><th/></tr></thead><tbody>{data.expenses.filter(e=>filtered.some(s=>s.id===e.sectionId)).map(e=><tr key={e.id}><td><b>{e.description}</b><small>{serviceLabel(data.sections.find(s=>s.id===e.sectionId))}</small></td><td>{e.supplier||'—'}</td><td>{e.date.split('-').reverse().join('/')}</td><td className="strong">{exactMoney(e.amount)}</td><td><span className={`badge ${e.paid?'green':'amber'}`}>{e.paid?'Pago':'A pagar'}</span></td><td><button className="text-button" disabled={saving} onClick={async()=>{try{await save({...data,expenses:data.expenses.map(x=>x.id===e.id?{...x,paid:!x.paid}:x)},`Pagamento ${e.paid?'reaberto':'confirmado'}: ${e.description}`);notify('Pagamento atualizado.');}catch(e){notify(e.message,true);}}}>{e.paid?'Reabrir':'Marcar pago'}</button></td></tr>)}</tbody></table>{!data.expenses.filter(e=>filtered.some(s=>s.id===e.sectionId)).length&&<Empty title="Nenhuma despesa neste filtro" body="Registre os custos de serviços executados e materiais consumidos."/>}</div></section><section className="card methodology"><ShieldCheck size={22}/><div><h3>Estimativa com origem clara</h3><p>O orçamento soma os recursos planejados. O custo para concluir soma as quantidades ainda não utilizadas × os preços cadastrados, incluindo reservas. Atualize o consumo de recursos junto com a execução para que a previsão permaneça coerente.</p></div></section></>}
+ {view==='costs'&&<><div className="toolbar"><div className="scope"><SlidersHorizontal size={17}/>{scopeControl}</div><button className="btn primary" onClick={()=>openRecord('expense',scope==='Todos'?selected:filtered[0]?.id)}><Plus size={16}/>Registrar despesa</button></div><div className="cost-summary"><div><span>Já pago</span><strong>{money(t.paid)}</strong></div><div><span>Incorrido, ainda a pagar</span><strong>{money(t.payable)}</strong></div><div><span>Variação prevista</span><strong>{money(t.forecast-t.budget)}</strong><small>Previsão final − orçamento atual</small></div></div><section className="card"><div className="card-heading"><div><h2>Despesas por trecho</h2><span>O custo é reconhecido uma vez; o pagamento é acompanhado separadamente.</span></div></div><div className="table-scroll"><table><thead><tr><th>Descrição / trecho</th><th>Fornecedor</th><th>Data</th><th>Valor</th><th>Pagamento</th><th/></tr></thead><tbody>{data.expenses.filter(e=>filtered.some(s=>s.id===e.sectionId)).map(e=><tr key={e.id}><td><b>{e.description}</b><small>{serviceLabel(data.sections.find(s=>s.id===e.sectionId))}</small></td><td>{e.supplier||'—'}</td><td>{e.date.split('-').reverse().join('/')}</td><td className="strong">{exactMoney(e.amount)}</td><td><span className={`badge ${e.paid?'green':'amber'}`}>{e.paid?'Pago':'A pagar'}</span></td><td><button className="text-button" disabled={saving} onClick={async()=>{try{await save({...data,expenses:data.expenses.map(x=>x.id===e.id?{...x,paid:!x.paid}:x)},`Pagamento ${e.paid?'reaberto':'confirmado'}: ${e.description}`);notify('Pagamento atualizado.');}catch(e){notify(e.message,true);}}}>{e.paid?'Reabrir':'Marcar pago'}</button></td></tr>)}</tbody></table>{!data.expenses.filter(e=>filtered.some(s=>s.id===e.sectionId)).length&&<Empty title="Nenhuma despesa neste filtro" body="Registre os custos de serviços executados e materiais consumidos."/>}</div></section><section className="card methodology"><ShieldCheck size={22}/><div><h3>Estimativa com origem clara</h3><p>Esta previsão considera os recursos planejados. Consulte Orçamento para estimar pelos quantitativos. O custo para concluir soma as quantidades ainda não utilizadas × os preços cadastrados, incluindo reservas. Atualize o consumo de recursos junto com a execução para que a previsão permaneça coerente.</p></div></section></>}
  {view==='diary'&&<>{diarySection&&<button className="btn secondary" onClick={()=>setDiarySection(null)}>{serviceLabel(data.sections.find(s=>s.id===diarySection))} <X size={15}/></button>}<div className="toolbar"><div className="chips">{['Todos','Aguardando','Aprovados','Rejeitados'].map(f=><button key={f} className={diaryFilter===f?'active':''} onClick={()=>setDiaryFilter(f)}>{f}</button>)}</div><span className="muted">{diaryRows.length} registros</span></div><div className="diary-list">{diaryRows.map(e=>{const sec=data.sections.find(s=>s.id===e.sectionId);return <article className="card diary-entry" key={e.id}><div className="diary-date"><b>{e.date.split('-')[2]}</b><span>{new Date(e.date+'T12:00:00').toLocaleDateString('pt-BR',{month:'short'})}</span></div><div className="diary-body"><div className="between"><h3>{serviceLabel(sec)}</h3><Badge>{e.state}</Badge></div><p>{e.note}</p><div className="entry-meta"><span><HardHat size={15}/>{e.team||'Equipe não informada'}</span><span><CheckCircle2 size={15}/>{quantityText(e.quantity)} {sec?.unit} informados</span></div>{e.state==='pending'&&<div className="entry-actions"><button className="btn small primary" disabled={saving} onClick={()=>review(e.id,'approved')}><Check size={16}/>Aprovar medição</button><button className="btn small secondary" disabled={saving} onClick={()=>setDialog({type:'reject',id:e.id})}>Rejeitar</button></div>}{e.reviewedAt&&<small className="muted">Conferido em {new Date(e.reviewedAt).toLocaleDateString('pt-BR')}</small>}</div></article>;})}{!diaryRows.length&&!!data.entries.length&&<Empty title="Nenhuma medição neste filtro" body="Altere a situação ou o trecho selecionado."/>}{!data.entries.length&&<Empty title="O diário da obra começa aqui" body="Registre a primeira execução para acompanhar o avanço." action={<button className="btn primary" onClick={()=>newEntry()}>Registrar execução</button>}/>}</div></>}
  {view==='projects'&&<ProjectHub key={row?.id||'demo'} data={data} connection={connection} canEdit={!!row&&!!user}
    row={row} busy={saving||loading} onSave={manualSave} onEdit={()=>setDialog({type:'project',edit:true})}
@@ -385,9 +419,9 @@ function App(){
    restore={()=>backupRef.current.click()} guide={()=>setDialog({type:'cad-guide'})}
    read={doc=>useOriginal(doc,true)} download={doc=>useOriginal(doc)} aps={file=>setDialog({type:'aps',file})}
    define={()=>go('define')} openMap={()=>go('map')} measure={()=>go('takeoff')}/>}
- <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 2.3</span></footer>
+ <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 2.4</span></footer>
  </main></div>
- <FieldNav view={view} go={go} menu={()=>setMenu(true)}/>
+ <FieldNav view={view} go={navigate} menu={()=>setMenu(true)}/>
  <input type="file" ref={cadRef} className="hidden" multiple accept=".dwg,.xml,.landxml,.dxf" onChange={e=>importFile(e,'cad')}/>
  <React.Suspense fallback={<Modal title="Abrindo projetos" onClose={()=>setDialog(null)}><Loader2 className="spin"/></Modal>}>
  {dialog?.type==='aps'&&row&&<ApsDialog file={dialog.file} data={data} onSetup={()=>{setDialog(null);go('autodesk');}} projectId={row.id} onClose={()=>setDialog(null)}/>}
@@ -404,13 +438,14 @@ function App(){
     if(dialog.type==='addService'){
       const service=next.sections.at(-1);
       setSelected(service.id);
-      if(view==='sections')focus(service.areaId);
+      if(['sections','schedule','budget'].includes(view))focus(service.areaId);
+      if(['define','takeoff'].includes(view))focus(service.id);
       if(view==='map')setDiscipline('Todas');
     }
   }} onClose={()=>setDialog(null)}/>}
  {['rename','goal','renameCad'].includes(dialog?.type)&&<SectionAction key={dialog.type+(dialog.sectionId||dialog.id)} {...{data,dialog,onSave,onAction}} onClose={()=>setDialog(null)}/>}
  {dialog?.type==='trash'&&<TrashConfirm data={data} dialog={dialog} onSubmit={moveToTrash} busy={saving||loading} onClose={()=>setDialog(null)}/>}
- {['section','entry','resource','expense'].includes(dialog?.type)&&<Modal title={({section:dialog.id?(data.sections.find(s=>s.id===dialog.id)?.areaId?'Editar serviço':'Editar trecho'):'Novo trecho',entry:'Registrar execução',resource:dialog.id?'Atualizar recurso':'Adicionar recurso',expense:'Registrar despesa'})[dialog.type]} subtitle="Manny Obras • Évora Urbanismo" onClose={()=>!saving&&setDialog(null)} wide><EditForm key={`${dialog.type}-${dialog.id||'new'}`} type={dialog.type} sections={data.sections} resources={data.resources} initial={dialog.type==='section'?{...(data.sections.find(s=>s.id===dialog.id)||{}),points:dialog.points||data.sections.find(s=>s.id===dialog.id)?.points||[]}:dialog.type==='resource'?{sectionId:dialog.sectionId||selected,...(data.resources.find(r=>r.id===dialog.id)||{})}:{sectionId:dialog.sectionId||selected,team:dialog.team}} onSubmit={submit} onClose={()=>setDialog(null)}/></Modal>}
+ {['section','entry','resource','expense'].includes(dialog?.type)&&<Modal title={({section:dialog.id?(data.sections.find(s=>s.id===dialog.id)?.areaId?'Editar serviço':'Editar trecho'):'Novo trecho',entry:'Registrar execução',resource:dialog.id?'Atualizar recurso':'Adicionar recurso',expense:'Registrar despesa'})[dialog.type]} subtitle="Manny Obras • Évora Urbanismo" onClose={()=>!saving&&setDialog(null)} wide><EditForm key={`${dialog.type}-${dialog.id||'new'}`} type={dialog.type} sections={services} resources={data.resources} initial={dialog.type==='section'?{...(data.sections.find(s=>s.id===dialog.id)||{}),points:dialog.points||data.sections.find(s=>s.id===dialog.id)?.points||[]}:dialog.type==='resource'?{sectionId:dialog.sectionId||selected,...(data.resources.find(r=>r.id===dialog.id)||{})}:{sectionId:dialog.sectionId||selected,team:dialog.team}} onSubmit={submit} onClose={()=>setDialog(null)}/></Modal>}
  {dialog?.type==='reject'&&<Modal title="Rejeitar medição?" subtitle="O registro permanecerá no histórico e deixará de compor a quantidade informada." onClose={()=>setDialog(null)}><div className="modal-actions"><button className="btn secondary" onClick={()=>setDialog(null)}>Voltar</button><button className="btn danger" disabled={saving} onClick={async()=>{await review(dialog.id,'rejected');setDialog(null);}}>Confirmar rejeição</button></div></Modal>}
 
  {dialog?.type==='trace'&&data.sections.find(x=>x.id===dialog.id)&&<GeometryEditor data={data} section={data.sections.find(x=>x.id===dialog.id)} background={background} onSave={async(next,action)=>{await save(next,action);notify('Traçado salvo. Medições, recursos e custos preservados.');}} onClose={()=>setDialog(null)}/>}

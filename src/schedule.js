@@ -151,11 +151,16 @@ export function weeklySchedule(data, asOf=today(), weekOf=asOf) {
   const days = weekDays(weekOf), start = days[0], end = days[6];
   const ctx = context(data, asOf);
   const rows = (data.schedule||[]).filter(r=>overlaps(r,{start,end})).sort(byDate).map(r=>describe(ctx,r));
+  return {start,end,days,rows,...scheduleSummary(rows,asOf,end)};
+}
+
+// Reuse exactly the same PPC cut-off when the agenda has active filters.
+export function scheduleSummary(rows, asOf, end) {
   const count = key=>rows.filter(r=>r[key]).length;
   // Multi-week commitments are evaluated once, in the week of their due date.
   const closed = rows.filter(r=>r.end<asOf && r.end<=end);
   const met = closed.filter(r=>r.complete).length;
-  return {start,end,days,rows,total:rows.length,completed:count('complete'),blocked:count('blocked'),
+  return {total:rows.length,completed:count('complete'),blocked:count('blocked'),
     late:count('late'),dueToday:count('dueToday'),closed:closed.length,met,
     ppc:closed.length ? Math.round(100*met/closed.length) : null};
 }
@@ -232,11 +237,11 @@ export function removeCommitment(data, id, asOf=today()) {
   return validateSchedule({...data,schedule:data.schedule.filter(p=>p.id!==id)});
 }
 
-export function scheduleCSV(rows) {
+export function scheduleCSV(rows, areasBySection) {
   const hasServices = rows.some(r=>r.section.areaId);
-  const columns = ['Trecho','Rua ou setor','Disciplina',...(hasServices?['Serviço']:[]),'Responsável','Início','Fim','Unidade','Meta','Aprovado','A conferir','Falta executar','Capacidade por dia','Ritmo necessário por dia','Atrasado','Impedimento','Pré-requisito','Material com déficit estimado','Observação'];
+  const columns = [...(areasBySection?['Código do trecho']:[]),'Trecho','Rua ou setor','Disciplina',...(hasServices?['Serviço']:[]),'Responsável','Início','Fim','Unidade','Meta','Aprovado','A conferir','Falta executar','Capacidade por dia','Ritmo necessário por dia','Atrasado','Impedimento','Pré-requisito','Material com déficit estimado','Observação'];
   return '\uFEFF'+[columns,...rows.map(r=>[
-    r.section.name,r.section.street,r.section.discipline,...(hasServices?[r.section.service||'']:[]),r.responsible,r.start,r.end,r.unit,
+    ...(areasBySection?[areasBySection.get(r.sectionId)?.code||'']:[]),r.section.name,r.section.street,r.section.discipline,...(hasServices?[r.section.service||'']:[]),r.responsible,r.start,r.end,r.unit,
     num(r.quantity),num(r.approved),num(r.pending),num(r.remaining),r.capacity?num(r.capacity):'',r.pace!=null?num(r.pace):'',
     r.late?'Sim':'Não',r.reason,serviceLabel(r.predecessor),
     r.materials.filter(m=>m.missing>EPS).map(m=>m.name+' ('+num(m.missing)+' '+m.unit+')').join(', '),r.note

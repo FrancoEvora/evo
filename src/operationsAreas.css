@@ -1,0 +1,46 @@
+.op-agenda-line {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:4px;
+  padding:0 10px;
+}
+.op-agenda-line+.op-agenda-line { border-top:1px solid #edf1f4 }
+.op-agenda-line>.op-open { width:40px; min-height:42px; border-radius:6px }
+.op-agenda-slot {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:12px;
+  text-align:left;
+  background:transparent;
+  border:0;
+  border-radius:6px;
+  padding:8px;
+  font-size:13px;
+  color:var(--ink);
+}
+.op-agenda-slot:hover,.op-agenda-line>.op-open:hover { background:#edf6f4 }
+.op-agenda-slot b { font-weight:650; overflow-wrap:anywhere }
+.op-agenda-slot small { display:block; margin-top:3px; color:var(--muted); font-size:11.5px }
+.op-sequence,.op-agenda-slot>:last-child { font-size:12px; font-weight:650; color:var(--green); font-variant-numeric:tabular-nums }
+.op-estimate {
+  display:grid;
+  gap:5px;
+  align-content:center;
+  flex:1;
+  padding:16px 18px;
+  color:var(--muted);
+  line-height:1.4;
+  font-size:12px;
+}
+.op-estimate strong { color:var(--ink); font:760 clamp(22px,2vw,32px)/1.25 Manrope,Inter,sans-serif; letter-spacing:-.04em; overflow-wrap:anywhere }
+.op-area-budget .op-title svg { color:var(--green) }
+.op-area-overview .op-title { padding-block:10px }
+.op-area-overview .op-base button,.op-area-overview .op-title button { min-height:34px }
+@media (max-width:540px) {
+  .op-agenda-line { padding-inline:5px }
+  .op-agenda-slot { gap:7px; font-size:12px; padding-inline:6px }
+  .op-sequence,.op-agenda-slot>:last-child { font-size:11px }
+  .op-estimate { padding:12px }
+}

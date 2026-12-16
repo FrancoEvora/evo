@@ -70,7 +70,11 @@ function CadInfo({entry,close,alias}) {
 export default function Plan({data:source,selected,onSelect,discipline='Todas',technical=false,compact=false,onDraw,background,editPoints,onEditPoints,editVertex,onEditVertex,drawRequest=0,onDrawingEnd,labels:providedLabels,shapes:providedShapes,focusRequest,showCodes=true}){
  const data=useMemo(()=>compact?mapView(source,discipline,selected):source,[compact,source,discipline,selected]);
  const [zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0}),[drawing,setDrawing]=useState(false),[points,setPoints]=useState([]),[lot,setLot]=useState(null);const svg=useRef(null),drag=useRef(null);
- useEffect(()=>{if(drawRequest){setDrawing(true);setPoints([]);}},[drawRequest]);
+ const canDraw=!!onDraw;
+ useEffect(()=>{
+   if(!canDraw&&drawing){setDrawing(false);setPoints([]);onDrawingEnd?.();}
+   else if(canDraw&&drawRequest){setDrawing(true);setPoints([]);}
+ },[drawRequest,canDraw]);
  const editing=!!onEditPoints;
  const [layersOpen,setLayersOpen]=useState(false),[hidden,setHidden]=useState(()=>new Set()),[inspection,setInspection]=useState(null);
  const cad=useMemo(()=>data.demo?null:planCatalog(data.roads,data.lots,data.cadDetails),[data.demo,data.roads,data.lots,data.cadDetails]);
@@ -146,7 +150,9 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
    pointers.current.delete(e.pointerId);
    const gesture=drag.current;drag.current=null;
    if(drawing||editing||gesture?.kind!=='pan'||gesture.moved||Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>5)return;
-   if(gesture.badge){select(gesture.badge);return;}
+   // A direct hit inside the saved polygon wins over a nearby line's
+   // touch tolerance. Strokes and intersections still use distance.
+   if(gesture.badge||gesture.interior){select(gesture.badge||gesture.interior);return;}
    const tolerance=e.pointerType==='touch'?13:6;
    const hits=nearestSections(items,gesture.start,scale,tolerance);
    if(hits.length>1){inspect(null);setChoices(hits);return;}
@@ -179,6 +185,7 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
     drag.current={kind:'pinch',start:pinch(),zoom,pan};return;
   }
   drag.current={kind:'pan',entry:visible[e.target.closest('[data-cad]')?.dataset.cad],
+    interior:e.target.dataset.interior,
     section:e.target.closest('[data-section]')?.dataset.section,badge:e.target.closest('[data-badge]')?.dataset.badge,
     start:coords(e),x:e.clientX,y:e.clientY,px:pan.x,py:pan.y};
  }
@@ -235,7 +242,7 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
  {drawing&&<><polyline vectorEffect="non-scaling-stroke" points={points.map(p=>p.join(',')).join(' ')} fill="none" stroke="#244f41" strokeWidth="5"/>{points.map((p,i)=><circle key={i} cx={p[0]} cy={p[1]} r={5/scale} fill="#bc9855" stroke="white" strokeWidth="2"/>)}</>}
  </g>
  </svg>
- {!data.demo&&!data.sections.length&&!background&&!data.lots?.length&&!projectRoads(data).length&&!data.cadDetails?.length&&<div className="map-empty"><Layers size={32}/><h3>Sua próxima obra começa aqui</h3><p>Importe uma planta ou desenhe o primeiro trecho.</p></div>}
+ {!data.demo&&!data.sections.length&&!background&&!data.lots?.length&&!projectRoads(data).length&&!data.cadDetails?.length&&<div className="map-empty"><Layers size={32}/><h3>Sua próxima obra começa aqui</h3><p>Importe a planta e defina o primeiro trecho em Quantitativos.</p></div>}
  <div className="map-top"><span className="map-label"><span className="live-dot"/>{technical?'Planta técnica':'Planta humanizada'}</span><div className="cad-tools">
    {hasCad&&!editing&&!drawing&&<button type="button" className="cad-toggle" aria-expanded={layersOpen} onClick={()=>{setInspection(null);setChoices([]);setLayersOpen(!layersOpen);}}><Layers size={16}/>Camadas{hidden.size?' •':''}</button>}
    <span className="north"><Compass size={20}/>N</span>

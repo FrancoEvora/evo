@@ -2,19 +2,19 @@ import {visibleBounds} from './planCad.js';
 import {sectionLabels} from './sectionLabels.js';
 import {streetMatches} from './streetMatch.js';
 import {takeoffInventory,takeoffChanged} from './takeoff.js';
-import {areaRows} from './workAreas.js';
+import {areaRows,activeSections} from './areaSchema.js';
 
 // Display one outline per physical location. Never insert the view into the
 // ledger. A saved perimeter can be located before any service has a goal.
 export function mapView(source,discipline='Todas',selected){
-  if(!source.workAreas?.length)return source;
   const sections=[];
   for(const a of areaRows(source)){
     const eligible=a.services.filter(s=>discipline==='Todas'||s.discipline===discipline);
     const current=eligible.find(s=>s.id===selected)||eligible[0];
     if(current){
       const anchor=a.services.find(s=>s.id===a.anchorSectionId);
-      sections.push({...current,displayCode:a.code,points:anchor?.points||current.points});
+      const shape=a.selection?{points:[],lengthMeters:null}:{points:anchor?.points||current.points};
+      sections.push({...current,displayCode:a.code,...shape});
     }else if(!a.services.length&&discipline==='Todas'){
       sections.push({id:a.id,areaId:a.id,displayCode:a.code,name:a.name,street:a.street,
         definitionOnly:true,points:[],discipline:'Sem serviço',customName:true});
@@ -25,10 +25,10 @@ export function mapView(source,discipline='Todas',selected){
 
 export function mapLabels(data){
   const codes=new Map();
-  if(data.workAreas?.length&&!data.sections[0]?.displayCode)
+  if(!data.sections[0]?.displayCode)
     for(const a of areaRows(data))for(const s of a.services)codes.set(s.id,a.code);
   const labels=sectionLabels(data.sections);
-  const missing=data.sections.filter(s=>s.points.length>=2&&!labels.get(s.id).street&&s.origin!=='takeoff');
+  const missing=data.sections.filter(s=>!s.takeoff&&s.points.length>=2&&!labels.get(s.id).street&&s.origin!=='takeoff');
   const matches=missing.length?streetMatches(missing,data.cadDetails):new Map();
   for(const s of data.sections){
     const label=labels.get(s.id);
@@ -38,10 +38,10 @@ export function mapLabels(data){
       label.suggestion=match;
       if(!s.customName && /^Trecho \d+$/.test(label.name))label.name=match.name;
     }
-    if(s.customName||s.origin==='takeoff')label.name=s.name;
+    if(s.customName||s.takeoff||s.origin==='takeoff')label.name=s.name;
     if(s.areaId&&!s.definitionOnly){
       label.subtitle=[s.discipline,s.service!==s.discipline&&s.service,formatTarget(s)].filter(Boolean).join(' · ');
-    }else if(!s.lengthMeters&&s.takeoff)label.subtitle=[s.discipline,formatTarget(s)].filter(Boolean).join(' · ');
+    }else if(s.takeoff)label.subtitle=[s.discipline,formatTarget(s)].filter(Boolean).join(' · ');
   }
   return labels;
 }
@@ -54,13 +54,13 @@ export function sectionShapes(data){
   const areas=new Map((data.workAreas||[]).map(a=>[a.id,a]));
   const services=new Map(data.sections.map(s=>[s.id,s]));
   const fromCAD=[];
-  for(const s of data.sections){
+  for(const s of activeSections(data)){
     const area=areas.get(s.areaId);
     const anchor=services.get(area?.anchorSectionId);
     const points=anchor?.points||s.points;
     const selection=area?area.selection:s.takeoff;
-    if(points.length)shapes.set(s.id,[{points}]);
-    else if(selection)fromCAD.push(area?{id:s.id,takeoff:selection,unit:selection.unit,target:selection.target}:s);
+    if(selection)fromCAD.push(area?{id:s.id,takeoff:selection,unit:selection.unit,target:selection.target}:s);
+    else if(points.length)shapes.set(s.id,[{points}]);
   }
   if(!fromCAD.length)return shapes;
   const {rows}=takeoffInventory(data);
