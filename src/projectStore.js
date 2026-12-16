@@ -1,3 +1,4 @@
+import {areaCount} from './areaSchema.js';
 import {validateData, uid} from './model.js';
 import {originalParts,uploadOriginal} from './cadFiles.js';
 
@@ -30,7 +31,7 @@ export function lastProject(rows,owner,storage){
 }
 export function summary(row){
  const {data,...rest}=row;
- return {...rest,location:data.location||'',deleted_at:data.deletedAt||null,file_count:data.files.length,section_count:data.sections.length};
+ return {...rest,location:data.location||'',deleted_at:data.deletedAt||null,file_count:data.files.length,section_count:areaCount(data)};
 }
 export function mergeProject(rows,row){
  return [summary(row),...rows.filter(p=>p.id!==row.id)].sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
@@ -76,7 +77,7 @@ export function withAudit(data,action,user){
 function prepare(data,user,action){
  validateData(data);
  return withAudit({...data,...projectIdentity(data.name,data.location),demo:false,
-   summary:{files:data.files.length,sections:data.sections.length}},action,user);
+   summary:{files:data.files.length,sections:areaCount(data)}},action,user);
 }
 export async function createProject(client,user,id,data,action='Empreendimento criado'){
  assertOwner(user);

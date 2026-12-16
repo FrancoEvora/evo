@@ -32,7 +32,6 @@ export function importGeoJSON(raw,{coordinateMode='unscaled',reference=null}={})
   else{const line=cleanLine(points),name=String(p.rua||p.name||p.nome||`Via ${roads.length+1}`),level=Number(p.nivel??p.layer??0);
    if(!Number.isInteger(level)||Math.abs(level)>20)throw Error('O nível da via deve ser um inteiro entre -20 e 20.');
    roads.push({id:uid(),name,points:line,level});
-   sections.push({id:uid(),name:String(p.name||p.nome||`Trecho ${sections.length+1}`),street:String(p.rua||'A classificar'),discipline:['Drenagem','Pavimentação','Energia','Terraplenagem','Paisagismo'].includes(p.disciplina)?p.disciplina:'Drenagem',target:Number(p.quantidade)>0?Number(p.quantidade):1,unit:p.unidade||'un',points:line,responsible:'A definir',deadline:'',blocked:false,notes:'Geometria importada. Conferir disciplina, quantidade, unidade e referência espacial.'});
   }
  }
  return {lots,sections,roads,mapReference,ignored,extent:[minX,minY,maxX,maxY],note:'Confira os quantitativos e a referência espacial antes de utilizar o projeto para medições.'};

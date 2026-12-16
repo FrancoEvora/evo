@@ -6,7 +6,8 @@ import {parseDXF} from '../src/dxf.js';
 import {arc,bulgeArc,clothoid,dist} from '../src/cadGeometry.js';
 import {prepareCadImport,applyCadImport} from '../src/cadImport.js';
 import {emptyProject,validateData} from '../src/model.js';
-import {generateSections,applyGenerated,updateSectionGeometry} from '../src/roads.js';
+import {updateSectionGeometry} from '../src/roads.js';
+import {withLegacySection} from './legacySection.js';
 const fixture=fs.readFileSync(new URL('../public/examples/viario-exemplo.xml',import.meta.url),'utf8');
 const xml=(body,unit='meter')=>`<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2"><Units><Metric linearUnit="${unit}"/></Units>${body}</LandXML>`;
 const alignment=(geo,name='Rua')=>`<Alignments><Alignment name="${name}" staStart="50"><CoordGeom>${geo}</CoordGeom></Alignment></Alignments>`;
@@ -52,10 +53,16 @@ test('clothoid matches independent high-resolution integration and rejects incon
  const land=xml(alignment(`<Spiral spiType="clothoid" rot="ccw" radiusStart="INF" radiusEnd="100" length="30"><Start>0 0</Start><End>${y} ${x}</End></Spiral>`));assert.equal(parseLandXML(land).features[0].length,30);
  assert.throws(()=>clothoid([0,0],[99,99],L,Infinity,R,false),/inconsistente/);
 });
-test('generated curved sections conserve source length, provenance and prevent repeats',()=>{
- const d=imported();const generated=generateSections(d,{maxLength:30});assert.ok(generated.candidates.length>5);assert.ok(generated.candidates.every(c=>c.lengthMeters<=30+1e-9));assert.ok(Math.abs(generated.candidates.reduce((sum,c)=>sum+c.lengthMeters,0)-(350+25*Math.PI))<1e-7);
- const next=applyGenerated(d,generated.candidates);validateData(next);assert.equal(next.sections[0].source.sha256,'testhash');assert.equal(generateSections(next).candidates.length,0);
- const edited=updateSectionGeometry(next,next.sections[0].id,[[60,60],[80,80]]);assert.equal(generateSections(edited).candidates.length,0);assert.deepEqual(edited.sections[0].source,next.sections[0].source);
+test('CAD imports retain lengths without creating sections and preserve legacy links on edit',()=>{
+ const d=imported();
+ assert.deepEqual(d.sections,[]);
+ assert.ok(Math.abs(d.roads.reduce((sum,r)=>sum+r.source.sourceLengthMeters,0)-(350+25*Math.PI))<1e-7);
+ const next=withLegacySection(d);
+ validateData(next);
+ assert.equal(next.sections[0].source.sha256,'testhash');
+ const edited=updateSectionGeometry(next,next.sections[0].id,[[60,60],[80,80]]);
+ assert.equal(edited.sections.length,1);
+ assert.deepEqual(edited.sections[0].source,next.sections[0].source);
 });
 test('repeated geometry import is skipped and adding files reuses reference',()=>{
  const p=parseLandXML(fixture),d=imported(p);const next=prepareCadImport(d,p,{selected:p.features.map(f=>f.id),confirmedReference:true,source});assert.equal(next.skipped,4);assert.equal(next.roads.length,0);assert.strictEqual(next.mapReference,d.mapReference);assert.throws(()=>applyCadImport(d,next,source),/já estão/);
@@ -91,10 +98,10 @@ test('binary/truncated DXF rejects and ignored entities are reported',()=>{
  const p=parseDXF(dxf(dline('A','EIXOS',0,0,10,0)+'0\nHATCH\n8\nFILL\n'));assert.ok(p.warnings.some(w=>w.includes('HATCH')));
 });
 test('read-only reference imports cannot generate sections',()=>{
- const p=parseDXF(dxf(dline('A','EIXOS',0,0,10,0))),d=emptyProject('Teste');const out=applyCadImport(d,prepareCadImport(d,p),{...source,name:'test.dxf'});assert.equal(out.roads.length,0);assert.throws(()=>generateSections(out),/Não há eixos/);validateData(out);
+ const p=parseDXF(dxf(dline('A','EIXOS',0,0,10,0))),d=emptyProject('Teste');const out=applyCadImport(d,prepareCadImport(d,p),{...source,name:'test.dxf'});assert.equal(out.roads.length,0);assert.deepEqual(out.sections,[]);validateData(out);
 });
 test('CAD import preserves section IDs, costs, entries and resources',()=>{
- let d=imported();d=applyGenerated(d,generateSections(d).candidates);d.resources=[{id:'r',sectionId:d.sections[0].id,quantity:10,used:0,price:20,stock:0}];const second=parseDXF(dxf(dline('A','DETALHES',1000,1020,1250,1020)));
+ const d=withLegacySection(imported());d.resources=[{id:'r',sectionId:d.sections[0].id,quantity:10,used:0,price:20,stock:0}];const second=parseDXF(dxf(dline('A','DETALHES',1000,1020,1250,1020)));
  const next=applyCadImport(d,prepareCadImport(d,second,{confirmedReference:true,source:{name:'details.dxf',sha256:'two'}}),{name:'details.dxf',sha256:'two'});assert.strictEqual(next.sections,d.sections);assert.strictEqual(next.resources,d.resources);assert.strictEqual(next.entries,d.entries);validateData(next);
 });
 test('closed DXF contour with explicit repeated endpoint is accepted',()=>{

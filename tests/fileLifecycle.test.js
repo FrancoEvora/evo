@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyProject,validateData} from '../src/model.js';
 import {stageDrawing} from '../src/cadStage.js';
-import {applyGenerated,generateSections,updateSectionGeometry} from '../src/roads.js';
+import {updateSectionGeometry} from '../src/roads.js';
+import {withLegacySection} from './legacySection.js';
 import {assertNotTrashed,fileRemovalInfo,trashFile,restoreFile} from '../src/fileLifecycle.js';
 
 const persist=data=>validateData(JSON.parse(JSON.stringify(data)));
@@ -22,7 +23,7 @@ function stage(data=blank(),{hash='base',name='Base.dwg',replaceId,offset=0,mode
 }
 function linked(){
   const base=stage().next;
-  const data=applyGenerated(base,generateSections(base).candidates);
+  const data=withLegacySection(base);
   const s=data.sections[0];
   Object.assign(s,{target:100,unit:'m',needsQuantityReview:false,responsible:'Equipe 1'});
   data.entries=[{id:'med',sectionId:s.id,state:'approved',quantity:8,date:'2026-12-14'}];

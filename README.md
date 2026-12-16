@@ -1,14 +1,37 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 2.2 para gestão por trecho. O painel apresenta avanço, produção semanal, custos, bloqueios e medições pendentes. A demonstração usa dados fictícios. Obras salvas na conta são privadas e o uso de Autodesk Platform Services (APS) exige ativação separada.
+Versão 2.3 para gestão por trecho e serviço. O painel apresenta avanço, produção semanal, custos, bloqueios e medições pendentes. A demonstração usa dados fictícios. Obras salvas na conta são privadas e o uso de Autodesk Platform Services (APS) exige ativação separada.
 
 ## Trechos e metas de execução
 
-- Na **Planta da obra**, toque no traçado ou procure o trecho pelo código, via ou nome. Os códigos T01, T02 e seguintes acompanham a ordem do cadastro em cada obra. As cores indicam a situação. Os marcadores mantêm o tamanho durante a aproximação. Use **Localizar** para enquadrar apenas a seleção ou **Ver trechos** para enquadrar todos os traçados da disciplina. Em um cruzamento, escolha o serviço desejado.
-- A via sugerida vem de um contorno viário nomeado que abrange pelo menos 70% do traçado sem concorrência relevante com outro contorno. Valide em **Renomear trecho** antes de adotar o nome da via. O aplicativo preserva os nomes cadastrados e os dados do desenho. Na geração, candidatos com extensão inferior a 1 m começam desmarcados para revisão. A prévia usa a ordem dos candidatos. Os códigos definitivos seguem a ordem dos trechos gravados.
-- Em **Definir meta de execução**, informe quantidade e unidade ou use a extensão métrica conferida do traçado. Programe a execução e acompanhe os valores aprovados, em conferência e ainda por informar. Renomear mantém o mesmo identificador interno, medições, custos, recursos e compromissos.
-- Em **Quantitativos**, o lápis permite dar um nome de obra a cada objeto, preservando o identificador CAD. Marque os objetos de uma camada e escolha **Usar como meta de execução**. Informe o nome e a disciplina para criar um trecho, ou escolha um existente. Confira o total da seleção, a unidade e as eventuais conversões. A gravação exige confirmação. Em um novo trecho de área, os polígonos aparecem separados na planta, sem criar linhas entre eles.
-- Use **Conferir meta no projeto** para voltar à camada e **Revisar objetos da meta** para recuperar a seleção e as dimensões. A meta de um levantamento permanece vinculada à memória de cálculo. O Manny protege metas com execução pendente ou aprovada e verifica compromissos, reservas e sobreposição antes de gravar. A área é a projeção horizontal bruta dos contornos inteiros. Confira recortes e ilhas internas.
+O **trecho** identifica o local da obra. Cada **serviço** nesse local tem sua própria meta, unidade, equipe, prazo, medições e custos. A importação de desenhos disponibiliza os objetos na planta. Só a equipe define e salva os trechos. Eixos, cruzamentos e nomes de camadas não criam trechos.
+
+### Definir o trecho na planta
+
+1. Abra **Trechos e execução → Definir trecho na planta**. A seleção funciona como em **Quantitativos**. Se a obra estiver vazia, use **Importar projeto** e confira as camadas.
+2. Em **Projeto de origem**, escolha o arquivo e confira a revisão. Busque a camada ou o tipo do objeto. Trabalhe com um arquivo, uma camada e um tipo por seleção.
+3. Toque nos polígonos, linhas ou pontos disponíveis na planta ou marque os itens na lista. Use **Enquadrar seleção** para verificar os limites. O lápis renomeia o objeto só nesta obra e conserva o identificador CAD.
+4. Em **Conferir trecho**, informe o **Nome do trecho** e, se quiser, a **Rua ou setor**. Confira a quantidade de objetos, a área em m², a extensão em m ou a contagem em unidades. O cálculo considera cada objeto inteiro. Contornos separados mantêm seus limites.
+5. Para cadastrar apenas o local, deixe **Incluir o primeiro serviço** desmarcado. Para começar com uma meta, marque essa opção, escolha a disciplina e confira a quantidade e as conversões. Marque a caixa de confirmação e use **Salvar trecho**.
+
+Por exemplo, marque dois polígonos da camada `POLIGONO-RUAS` e salve o conjunto como **Acesso principal**. A ficha registra os objetos, a camada, o arquivo, a revisão e a quantidade original. Objetos reservados por outro trecho ficam identificados na lista. O Manny verifica duplicidade, sobreposição de extensões e contornos sobrepostos ou aninhados antes de salvar.
+
+### Adicionar serviços e acompanhar o avanço
+
+- Selecione o trecho e use **Adicionar serviço**. Escolha a disciplina e, quando houver mais de uma etapa na mesma disciplina, dê um nome diferente a cada uma. Informe o responsável e o prazo, se disponíveis.
+- Para aproveitar a medida original, marque **Usar a quantidade da seleção**. Para uma meta distinta, informe a quantidade e a unidade. Confira a meta e escolha **Salvar serviço**. No mesmo trecho, a pavimentação pode usar a área selecionada em m² e a drenagem pode ter uma meta própria em metros.
+- Use **Medir no projeto** para vincular um levantamento ao serviço. Em **Quantitativos**, confira o destino, os objetos e as dimensões. Em **Conferir meta → Revisar objetos da meta**, consulte a memória de cálculo. A substituição de uma meta vinculada fica bloqueada com execução aprovada ou em conferência e precisa respeitar os compromissos planejados.
+- Em cada serviço, use **Planejar execução**, **Registrar execução**, **Diário**, **Recursos** e **Custos**. A ficha separa o avanço aprovado das quantidades em conferência. Com vários serviços, mostra também o orçamento e o custo incorrido do trecho inteiro.
+
+### Encontrar, renomear e preservar trechos
+
+Busque por código, nome, via ou serviço e filtre por disciplina. **Localizar na planta** enquadra o trecho. **Renomear trecho → Salvar nome** atualiza o nome e a rua ou setor de todos os serviços vinculados. A geometria, os identificadores, as metas, os compromissos, as medições e os custos permanecem registrados.
+
+Ao abrir uma obra de versão anterior, os trechos existentes continuam disponíveis com seus lançamentos. É possível renomeá-los e incluir novos serviços sem redesenhar o trecho. Quando aparecer um aviso de quantidade a conferir, use **Definir meta** e confirme quantidade e unidade antes de planejar ou registrar a execução.
+
+### Desenho manual
+
+Na **Planta da obra**, use **Desenhar manualmente**, marque pelo menos dois pontos e escolha **Concluir**. Preencha os dados do trecho e salve. Para corrigir uma linha cadastrada, use **Ajustar traçado**. Arraste os vértices, insira pontos ou remova o ponto selecionado. As setas e Shift + setas também movem os pontos. Salvar atualiza o traçado de gestão e sua extensão quando há escala. O desenho original, a meta e os lançamentos são preservados. Confira se a nova extensão exige revisão da meta.
 
 ## Empreendimentos e projetos
 
@@ -16,17 +39,25 @@ Versão 2.2 para gestão por trecho. O painel apresenta avanço, produção sema
 2. A última obra ativa aberta fica selecionada neste navegador e endereço por usuário. Em outro endereço ou aparelho, o Manny abre a obra ativa gravada mais recentemente. Selecione **Jardins de Évora · Demo** para voltar aos dados ilustrativos.
 3. Em **Projetos e arquivos**, use **Editar cadastro** para nome e localização. A importação só é gravada depois da conferência e da confirmação. Uma prévia iniciada na demonstração permite entrar na conta e criar uma obra com os desenhos selecionados. A obra começa sem os trechos e medições fictícios.
 4. As operações confirmadas são gravadas na nuvem. **Salvar** e **Salvar projetos** solicitam uma nova gravação da obra aberta. Aguarde a confirmação antes de fechar. Se a conexão cair, atualize a lista antes de repetir uma inclusão. Se outra sessão gravar primeiro, reabra a versão salva e confira os dados antes de refazer sua alteração.
-5. Para excluir uma obra inteira, abra **Empreendimentos**. Para recuperar, use **Lixeira → Restaurar**. Para retirar apenas um desenho e suas revisões, abra **Projetos e arquivos** e use **Excluir** no desenho atual. A opção **Lixeira de projetos → Restaurar** recupera o conjunto. Trechos permanecem com seus registros. Os vínculos voltam se os traçados continuarem compatíveis. Desenhos usados em quantitativos adotados ficam protegidos.
+5. Para retirar uma obra inteira da lista ativa, use **Excluir empreendimento**. Em **Empreendimentos → Lixeira → Restaurar**, recupere a obra com seus registros.
 
-Ambas as lixeiras são reversíveis e preservam os originais privados. Não há limpeza física de arquivos. O envio de originais e a gravação do cadastro são operações separadas. Uma falha entre as duas pode deixar arquivos privados sem vínculo. Tente novamente na mesma janela para aproveitar partes já enviadas. A versão 2.1 reutiliza a tabela e as permissões existentes, sem migração dos registros anteriores. Evite editar em versões anteriores, que não reconhecem as lixeiras.
+### Desenhos, vínculos e lixeira
+
+Em **Projetos e arquivos**, **Excluir** envia o desenho e suas revisões para a **Lixeira de projetos**. Use **Restaurar** para recuperar o conjunto. As duas lixeiras preservam os originais privados. Nenhuma dessas ações apaga fisicamente os arquivos.
+
+- O desenho que define um trecho por seleção fica protegido contra exclusão e substituição, mesmo sem serviços. Para comparar outra revisão, mantenha o original e importe o novo desenho com outro nome.
+- Um desenho usado em um quantitativo adotado também fica protegido contra exclusão. A revisão é bloqueada se alterar ou remover objetos usados no levantamento.
+- Quando o desenho tiver apenas vínculos antigos com eixos, confira a solicitação de desvinculação antes de excluir. Os traçados e registros permanecem na obra. Na restauração, os vínculos só retornam se os traçados continuarem compatíveis.
+
+Evite editar a obra em versões antigas que desconheçam o cadastro compartilhado de trechos ou as lixeiras.
 
 ## Rotina de campo
 
 1. Em **Projetos e arquivos**, importe a base e revise os avisos de cada desenho. No celular ou tablet, **Mais** abre o menu completo.
-2. Na **Planta da obra**, escolha os eixos e gere os trechos. Em **Quantitativos**, filtre por desenho e camada. Selecione objetos inteiros e confira as dimensões antes de adotar a meta. A memória preserva a revisão do original e a seleção. O CSV é para conferência.
+2. Em **Trechos e execução**, defina o local, confira os objetos de origem e adicione os serviços com suas metas. Use o CSV de **Quantitativos** para conferência.
 3. Em **Planejamento**, cadastre datas, meta, responsável e capacidade por dia. Informe o pré-requisito ou o motivo de um impedimento. O calendário considera dias corridos. Uma reprogramação preserva a meta encerrada e o motivo da transferência do saldo.
-4. Em **Ordem do dia**, escolha a data e a equipe. Confira conflitos de agenda, materiais e equipamentos. Imprima em A4 ou salve em PDF pelo navegador. O saldo reservado é por trecho e reflete a posição atual.
-5. Registre a execução e aprove ou rejeite as medições no **Diário de obra**. O PPC é o percentual de compromissos cumpridos entre os que terminaram na semana antes de hoje. Atribuição pela data de execução, com quantidade aprovada. As pendências consomem saldo sem gerar avanço aprovado.
+4. Em **Ordem do dia**, escolha a data e a equipe. Confira conflitos de agenda, materiais e equipamentos. Imprima em A4 ou salve em PDF pelo navegador. Confira o saldo reservado de cada serviço do trecho.
+5. Registre a execução e aprove ou rejeite as medições no **Diário de obra**. O PPC é o percentual de compromissos cumpridos entre os que terminaram na semana antes de hoje. O cálculo usa a data de execução e a quantidade aprovada. As pendências consomem saldo sem gerar avanço aprovado.
 6. Use **Recursos** para manter o consumo e o estoque. O planejamento estima a demanda proporcional à meta por executar, considerando primeiro os compromissos anteriores em aberto. Em **Custos e despesas**, acompanhe o incorrido e a previsão final.
 
 Projetos sem programação continuam válidos. A agenda e as memórias ficam no documento da obra, com a mesma verificação de revisão. A demonstração de quantitativos é isolada da obra e descartada ao sair. Os dados de projetos reais não são migrados nem reclassificados automaticamente.
@@ -35,24 +66,24 @@ Projetos sem programação continuam válidos. A agenda e as memórias ficam no 
 
 A leitura local de DWG aceita contornos REGION simples e horizontais de uma face, sem furos, com retas ou arcos compatíveis. Usa os textos para sugerir identificações e a contenção em planta para sugerir quadras. As áreas públicas e os elementos sem identificação exigem conferência. A geometria dos objetos proprietários do Civil 3D pode estar ausente.
 
-Linhas paralelas de tubos com pareamento compatível geram um eixo horizontal **estimado**. A proximidade de um trecho não recorta as geometrias. O cálculo considera o objeto todo. Conversões para área ou volume dependem da largura, espessura e fator informados pelo usuário. Há proteção contra adoção duplicada, substituição de elementos vinculados e troca da meta CAD de trechos já medidos.
+A medida de tubos representados por duas linhas paralelas compatíveis usa um eixo horizontal **estimado**. A proximidade de um trecho não recorta as geometrias. O cálculo considera o objeto todo. Conversões para área ou volume dependem da largura, espessura e fator informados pelo usuário. A área é a projeção horizontal bruta dos contornos. Confira recortes e ilhas internas. Serviços do mesmo trecho podem compartilhar a seleção original.
 
 **Autodesk APS** verifica a configuração do servidor e testa a autenticação sem enviar desenhos. O envio de DWG ou ZIP é uma ação separada por arquivo. A consulta retorna vistas e propriedades, com correspondência por identificador quando disponível. Não há garantia de reconstrução dos objetos de autoria do Civil 3D. Veja [configuração, limites e testes](docs/aps.md).
 
 ## Funcionalidades
 
 - Planta SVG humanizada de demonstração, seleção de trechos e lotes, zoom, arraste e visualização técnica.
-- Desenho, ajuste manual e geração automática de trechos a partir de vias importadas em DWG, LandXML e DXF.
+- Definição manual de trechos por objetos selecionados na planta, com identificação compartilhada entre serviços.
 - Leitura local de geometria 2D em DWG, histórico de revisões, originais privados e consulta opcional de propriedades pela Autodesk.
-- Cadastro de trechos, responsáveis, prazos e impedimentos.
+- Desenho manual e ajuste de traçados, cadastro de serviços, responsáveis, prazos e impedimentos.
 - Diário com execução informada, aprovação/rejeição e histórico.
 - Materiais, mão de obra, equipamentos, serviços, custos indiretos e reservas por trecho.
 - Recursos planejados, utilizados, estoque reservado e saldo a comprar.
-- Seleção automática e explicável de elementos CAD, com ajustes manuais e classificações reutilizáveis por projeto.
-- Próximos passos do planejamento: quantitativos pendentes, trechos sem recursos e cadastros incompletos.
+- Classificação de objetos CAD na importação, com justificativas, ajustes manuais e escolhas reutilizáveis por projeto.
+- Alertas de quantitativos pendentes, serviços sem recursos e cadastros incompletos.
 - Despesas incorridas, pagamentos e saldo a pagar sem duplicação de custo.
 - Orçamento atual, custo incorrido, estimativa para concluir e previsão final.
-- Filtros por rua e trecho; relatório CSV e cópia/restauração JSON.
+- Filtros por rua e trecho, relatório CSV e cópia de segurança em JSON.
 - Login por e-mail/senha, projetos privados em Supabase e originais DWG de até 50 MB e outros arquivos de até 10 MB.
 - Layout responsivo e manifesto para adição à tela inicial.
 
@@ -63,18 +94,18 @@ A demonstração `Jardins de Évora` contém dados e planta fictícios e fica ap
 Orçamento atual = soma de quantidade planejada × preço unitário.
 Custo para concluir = soma de max(0, quantidade planejada − utilizada) × preço unitário.
 Previsão final = despesas incorridas + custo para concluir.
-O estoque não reduz o custo de execução restante; ele reduz a necessidade de compra. Atualizar consumo e despesas é necessário para uma previsão coerente. Não há previsão de fluxo de caixa nesta versão. Preços são informados pelo usuário; não há pesquisa automática de mercado.
+O estoque reduz a necessidade de compra sem alterar o custo de execução restante. Atualizar consumo e despesas é necessário para uma previsão coerente. Não há previsão de fluxo de caixa nesta versão. Os preços são informados pelo usuário.
 
-O avanço global é ponderado pelo orçamento atual dos trechos com quantidade conferida e peso positivo. O painel informa a cobertura quando parcial. Unidades físicas diferentes são mantidas separadas. Só medições aprovadas alteram o avanço. Registros acima da quantidade prevista são rejeitados.
+O avanço global é ponderado pelo orçamento atual dos serviços com quantidade conferida e peso positivo. O painel informa a cobertura quando parcial. Unidades físicas diferentes são mantidas separadas. Só medições aprovadas alteram o avanço. Registros acima da quantidade prevista são rejeitados.
 
 ## Importar e revisar projetos
 
 1. Abra uma obra em **Projetos e arquivos → Importar projetos**. Selecione um ou mais desenhos da mesma obra. A demonstração permite conferência local sem gravar dados.
 2. Revise a ordem e a disciplina sugeridas pelo nome do arquivo e pelas camadas. A fila prioriza o urbanístico e depois o sistema viário. A primeira seleção aceita fixa o referencial métrico. A leitura local acontece em um arquivo por vez, em segundo plano.
-3. Confira a unidade, as dimensões, os avisos e a posição da geometria. Examine a lista por camada e ajuste os objetos individuais. As referências são visíveis na planta. Apenas os eixos podem gerar trechos.
+3. Confira a unidade, as dimensões, os avisos e a posição da geometria. Examine a lista por camada e ajuste os objetos individuais. Confira quais objetos serão exibidos como referências, lotes ou eixos.
 4. Use **Próximo arquivo** para sobrepor outra disciplina. A prévia usa a transformação da base. Desenhos com referência declarada incompatível ou sem interseção entre as extensões são bloqueados. Não há rotação, translação corretiva ou reprojeção automática. O sistema não certifica o alinhamento. Se o arquivo não declarar projeção, confirme-a na fonte.
 5. Use **Revisar conjunto → Salvar na obra**. Somente essa confirmação grava os originais privados e depois atualiza o projeto em uma transação de revisão otimista. O upload dos arquivos é separado da gravação do projeto. Em caso de falha, arquivos privados podem permanecer sem vínculo. Na mesma janela, o reenvio pula as partes já confirmadas.
-6. Se houver mais de uma fonte de eixos, escolha uma antes de gerar trechos. A sugestão considera primeiro os eixos vinculados, depois os alinhamentos ou projetos viários e a extensão. Combine arquivos apenas ao confirmar que os eixos são complementares. Sobreposições colineares parciais exigem revisão.
+6. Abra **Trechos e execução → Definir trecho na planta** e confira a origem dos objetos antes de marcar a seleção. Quando houver várias disciplinas sobrepostas, filtre pelo arquivo e pela camada.
 7. Em **Planta da obra → Camadas**, filtre por arquivo, categoria ou camada. Toque numa geometria para ver sua origem e propriedades. Em **Infraestrutura próxima**, ajuste o raio de busca em planta e confira conflitos entre trechos. Os vínculos sugeridos não alteram quantidades, custos ou medições.
 
 ### Formatos e limites
@@ -88,64 +119,53 @@ O avanço global é ponderado pelo orçamento atual dos trechos com quantidade c
 
 ### Revisões e histórico
 
-No campo **Tratamento do arquivo**, selecione a revisão anterior para comparar. Geometrias ausentes na nova seleção deixam de aparecer na planta após confirmação. O original anterior permanece arquivado. Se um eixo que sustenta um trecho desaparecer ou mudar de traçado, sentido ou estaqueamento, a revisão é bloqueada. As fichas de execução e seus vínculos financeiros não são recriados. Ao reabrir o mesmo DWG pelo botão **Ler outras camadas**, só se acrescentam elementos à seleção existente.
+No campo **Tratamento do arquivo**, selecione a revisão anterior para comparar. Geometrias ausentes na nova seleção deixam de aparecer na planta após confirmação. O original anterior permanece arquivado. Respeite as [proteções dos desenhos vinculados](#desenhos-vínculos-e-lixeira). Em obras anteriores, a revisão também é bloqueada se um eixo vinculado a um trecho desaparecer ou mudar de traçado, sentido ou estaqueamento. As fichas de execução e seus vínculos financeiros não são recriados. Use **Ler outras camadas** para acrescentar elementos do mesmo DWG. A importação é bloqueada se a nova leitura alterar a seleção que define um trecho.
 
 Os objetos privados maiores que 10 MB são guardados em partes de até 6 MiB. O download recompõe os bytes e confere a assinatura SHA-256 do arquivo original. Não há migração de banco nessa atualização. A cópia JSON preserva a gestão, mas não transporta os arquivos originais.
 
 ## Desenvolvimento
 
-Node.js 24. `npm ci`, configure `.env.local` a partir de `.env.example`, `npm run dev`.
+Com Node.js 24, execute `npm ci`, configure `.env.local` a partir de `.env.example` e execute `npm run dev`.
 
-- `npm test`: testes de cálculo, medição, importação e exportação.
-- `npm run build`: produção Vite em `dist/`.
+- `npm test` verifica cálculos, medições, importação e exportação.
+- `npm run build` compila a versão de produção com Vite em `dist/`.
 
 `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` são valores públicos de cliente. Não usar chaves secretas ou service_role no frontend.
 
 ## Banco de dados e publicação
 
-Supabase: tabela isolada `public.manny_projects`, RLS por proprietário, controle de revisão otimista; bucket privado `manny-files`. Aplicar `db/schema.sql` e, em seguida, `db/storage-guards.sql` para isolar também os anexos quando houver políticas de armazenamento de outros aplicativos. Banco de gestão Évora reaproveitado, sem alterações às tabelas preexistentes.
+O Supabase usa a tabela isolada `public.manny_projects`, RLS por proprietário, controle de revisão otimista e o bucket privado `manny-files`. Aplique `db/schema.sql` e, em seguida, `db/storage-guards.sql` para isolar também os anexos quando houver políticas de armazenamento de outros aplicativos. Banco de gestão Évora reaproveitado, sem alterações às tabelas preexistentes.
 
-Vercel: projeto `manny-obras`, build `npm run build`, saída `dist`. Configure as duas variáveis públicas para cada ambiente. Proteção de implantação da conta preservada.
+Na Vercel, o projeto `manny-obras` usa `npm run build` com saída em `dist`. Configure as duas variáveis públicas para cada ambiente. Proteção de implantação da conta preservada.
 
-Endereço da primeira versão: https://manny-obras.vercel.app. Repositório: https://github.com/FrancoEvora/evo. O conteúdo anterior do EVO foi preservado na branch `backup/evo-antes-manny-2026-12-07`, antes da substituição autorizada pelo Manny Obras. O histórico anterior também é mantido como ancestral do novo código.
+A [primeira versão](https://manny-obras.vercel.app) usa o [repositório no GitHub](https://github.com/FrancoEvora/evo). O conteúdo anterior do EVO foi preservado na branch `backup/evo-antes-manny-2026-12-07`, antes da substituição autorizada pelo Manny Obras. O histórico anterior também é mantido como ancestral do novo código.
 
 ## Verificações
 
-Execute `npm test` para verificar leitura binária DWG, LandXML, DXF, classificação, compatibilidade espacial, revisões, partes do original, geração de trechos, consulta de infraestrutura, gestão da obra e contrato APS com serviços simulados. Os testes do repositório usam dados sintéticos. Os exemplos de LandXML e DXF ficam no guia de importação.
+Execute `npm test` para verificar leitura binária DWG, LandXML, DXF, classificação, compatibilidade espacial, revisões, partes do original, seleção e renomeação de trechos, metas por serviço, proteção dos desenhos, lixeiras, compatibilidade com obras anteriores, consulta de infraestrutura, gestão da obra e contrato APS com serviços simulados. Os testes do repositório usam dados sintéticos. Os exemplos de LandXML e DXF ficam no guia de importação.
 
-## Trechos e ajuste manual
+## Recursos sugeridos por etapa
 
-Na Planta da obra ou em Trechos e execução, use **Gerar trechos pelas vias** para dividir o sistema viário. A demonstração usa uma rede ilustrativa; projetos reais usam as vias importadas. Escolha a disciplina, confira a prévia e selecione os trechos. A geração divide nos encontros geométricos e extremidades; o limite opcional em metros exige escala confirmada. Vias de níveis diferentes não são conectadas. São preservados os vértices intermediários das polilinhas; isso não é leitura de curvas nativas Autodesk.
+Em **Recursos → Adicionar recurso**, a disciplina do serviço abre uma lista de materiais, mão de obra, equipamentos, serviços e indiretos. Escolha a solução de execução, filtre por etapa/categoria ou pesquise. Há listas para rede pluvial enterrada, drenagem superficial, terraplenagem, pavimento asfáltico, intertravado, energia subterrânea/iluminação e paisagismo.
 
-Trechos automáticos recebem **1 un, quantidade a conferir** como marcador pendente. A execução fica bloqueada até a confirmação da quantidade/unidade do serviço. Comprimento do eixo não equivale ao quantitativo; não há inferência de área, volume ou custo a partir da via.
+O botão **Usar** preenche nome, categoria, unidade e etapa. Quantidade, preço e fornecedor ficam em branco para conferência. Consumo e estoque iniciam em zero. Selecionar outra sugestão limpa esses valores para não transportar orçamento de um insumo para outro. Mudar o trecho de um novo cadastro sugerido também limpa esses dados. Recursos já cadastrados são sinalizados, sem impedir especificações distintas. A edição de um recurso existente mantém seus registros e não oferece substituição automática pelo catálogo.
 
-**Desenhar manualmente** cria um traçado por cliques. **Ajustar traçado** move, insere e remove vértices; setas e Shift+setas também movem pontos. Salvar mantém identificador, medições, recursos, quantidades previstas e custos; cancelar descarta as alterações. O ajuste não recalcula a quantidade do serviço nem altera o DWG/RVT original.
+O catálogo serve como referência inicial de planejamento. Confira as especificações do projeto, as composições de custos e o dimensionamento de engenharia antes de fechar o orçamento. Não calcula diâmetros, volumes, espessuras, produtividade ou preços. Alternativas e itens condicionais estão indicados nas notas. Confira o escopo de fornecimento e locação para evitar duplicar material, frete, água e operadores. Os recursos também aceitam kg, t, L e viagem. A etapa e a referência da sugestão ficam no registro e na cópia de gestão.
 
-Repetir a geração evita duplicatas geométricas exatas na mesma disciplina e respeita intervalos já gerados, inclusive após ajuste manual. Trechos manuais parcialmente sobrepostos precisam ser conferidos. Até 100.000 segmentos de linha na rede e 1.000 trechos no projeto.
+As referências de apoio para drenagem e asfalto são rodoviárias. Confira a aplicabilidade de cada uma à obra urbana.
 
-A geração usa uma árvore espacial e executa em worker cancelável, preservando os vértices e comprimentos de origem. Há limites de 30 segundos e 2 milhões de pares espacialmente próximos para bases excessivamente concentradas; nesses casos confira as camadas de eixos ou divida a obra por setor.
+- [DNIT 023/2024–ES, bueiros tubulares de concreto](https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/ipr/coletanea-de-normas/coletanea-de-normas/especificacao-de-servico-es/dnit_023_2024_es.pdf)
+- [DNIT 031/2024–ES, concreto asfáltico, com errata](https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/ipr/coletanea-de-normas/coletanea-de-normas/especificacao-de-servico-es/dnit_031_2024_es_com_incorporacao_da_errata-1.pdf)
 
-## Recursos sugeridos por etapa (v1.4)
+## Classificação na importação e planejamento
 
-Em **Recursos → Adicionar recurso**, a disciplina do trecho abre uma lista de materiais, mão de obra, equipamentos, serviços e indiretos. Escolha a solução de execução, filtre por etapa/categoria ou pesquise. Há listas para rede pluvial enterrada, drenagem superficial, terraplenagem, pavimento asfáltico, intertravado, energia subterrânea/iluminação e paisagismo.
+A opção **Filtrar elementos por camada** na prévia de DWG, LandXML e DXF atua apenas na classificação dos objetos a importar. O classificador local considera o tipo exportado, o nome do elemento ou da camada e o fechamento geométrico. A definição de cada trecho acontece depois, por escolha da equipe.
 
-O botão **Usar** preenche nome, categoria, unidade e etapa. Quantidade, preço e fornecedor ficam em branco para conferência; consumo e estoque iniciam em zero. Selecionar outra sugestão limpa esses valores para não transportar orçamento de um insumo para outro. Mudar o trecho de um novo cadastro sugerido também limpa esses dados. Recursos já cadastrados são sinalizados, sem impedir especificações distintas. A edição de um recurso existente mantém seus registros e não oferece substituição automática pelo catálogo.
-
-O catálogo é uma referência inicial de planejamento, não uma lista definitiva extraída do CAD, composição SINAPI/SICRO ou dimensionamento de engenharia. Não calcula diâmetros, volumes, espessuras, produtividade ou preços. Alternativas e itens condicionais estão indicados nas notas. Confira o escopo de fornecimento e locação para evitar duplicar material, frete, água e operadores. Unidades adicionais de recursos: kg, t, L e viagem. A etapa e a referência da sugestão ficam no registro e na cópia de gestão.
-
-Referências técnicas de apoio consultadas para drenagem e asfalto (sem presumir aplicação integral de normas rodoviárias a obras urbanas):
-- DNIT 023/2024–ES, bueiros tubulares de concreto: https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/ipr/coletanea-de-normas/coletanea-de-normas/especificacao-de-servico-es/dnit_023_2024_es.pdf
-- DNIT 031/2024–ES, concreto asfáltico, com errata: https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/ipr/coletanea-de-normas/coletanea-de-normas/especificacao-de-servico-es/dnit_031_2024_es_com_incorporacao_da_errata-1.pdf
-
-## Seleção automática e planejamento
-
-A prévia DWG, LandXML e DXF abre com seleção automática habilitada. O classificador local usa o tipo exportado, nome do elemento/camada e fechamento geométrico. Toda classificação é local.
-
-- Eixos explicitamente identificados e alinhamentos LandXML entram como candidatos viários. Alinhamentos com nome genérico exigem conferência; nomes de redes ou bordas prevalecem sobre a palavra “eixo”. Contornos fechados em camadas de eixos são excluídos para revisão, salvo indicação de rotatória.
-- Parcelas e camadas de lotes entram como lotes somente com contorno fechado. Áreas verdes, APP, lazer, perímetros, bordas, quadras e redes reconhecidas entram como referências. Referências não geram trechos.
-- Geometrias identificadas como cotas, carimbo, anotações, curvas de nível e outros elementos de apresentação ficam fora da seleção. Elementos sem função reconhecida também ficam fora, com motivo e aviso de revisão; continuam disponíveis para seleção manual. Entidades não suportadas pelo parser continuam apenas no original, acompanhadas dos avisos de leitura.
-- O mapa é enquadrado pelos elementos selecionados; detalhes distantes excluídos não deformam a escala da base. A prévia mostra contagens e motivos, permite busca por camada/elemento, mudança manual de finalidade, desmarcar tudo ou desativar a seleção automática.
+- Eixos explicitamente identificados e alinhamentos LandXML podem ser classificados como eixos viários. Confira alinhamentos com nome genérico. Nomes de redes ou bordas prevalecem sobre a palavra “eixo”. Contornos fechados em camadas de eixos são excluídos para revisão, salvo indicação de rotatória.
+- Parcelas e camadas de lotes entram como lotes somente com contorno fechado. Áreas verdes, APP, lazer, perímetros, bordas, quadras e redes reconhecidas entram como referências.
+- Geometrias identificadas como cotas, carimbo, anotações, curvas de nível e outros elementos de apresentação ficam fora da seleção. Elementos sem função reconhecida também ficam fora, com motivo e aviso de revisão. Continuam disponíveis para seleção manual. Entidades não suportadas pelo parser continuam apenas no original, acompanhadas dos avisos de leitura.
+- O mapa enquadra apenas os elementos selecionados. A prévia mostra contagens e motivos, permite busca por camada/elemento, mudança manual de finalidade, desmarcar tudo ou desativar o filtro por camada.
 - Escolhas manuais de camadas DWG e DXF podem ser guardadas **no mesmo projeto**, com opção de não guardar ou de não reutilizar classificações anteriores. Regras reutilizadas são sinalizadas para revisão. Não existe treinamento global nem compartilhamento entre projetos.
-- Arquivo original integral, hash e metadados de origem são preservados. O resumo da seleção acompanha a importação; cada geometria traz sua finalidade e o motivo. Ao sobrepor uma disciplina, o projeto mantém a base anterior. Substituições de uma revisão exigem confirmação explícita.
+- Arquivo original integral, hash e metadados de origem são preservados. O resumo da seleção acompanha a importação. Cada geometria traz sua finalidade e o motivo. Ao sobrepor uma disciplina, o projeto mantém a base anterior. Substituições de uma revisão exigem confirmação explícita.
 
-Em **Visão geral** e **Recursos**, o painel **Próximos passos do planejamento** detecta quantitativos de serviços a conferir, trechos sem recursos, recursos com quantidade/preço zero e falta de fonte/data de preço. Cada indicação abre o formulário correspondente; o cadastro de um recurso novo traz as sugestões da disciplina do trecho. Na página Recursos, as indicações respeitam o filtro de trecho/rua. Esses diagnósticos não comprovam que um orçamento está completo nem criam quantidades ou preços.
+Em **Visão geral** e **Recursos**, o painel **Próximos passos do planejamento** detecta quantitativos de serviços a conferir, serviços sem recursos, recursos com quantidade/preço zero e falta de fonte/data de preço. Cada indicação abre o formulário correspondente. O cadastro de um recurso novo traz as sugestões da disciplina do serviço. Na página Recursos, as indicações respeitam o filtro de trecho/rua. Esses diagnósticos não comprovam que um orçamento está completo nem criam quantidades ou preços.

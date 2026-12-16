@@ -1,7 +1,8 @@
 import {applyCadImport,prepareCadImport} from './cadImport.js';
 import {today,validateData} from './model.js';
-import {assertNotTrashed} from './fileLifecycle.js';
+import {assertNotTrashed,workAreaUsingSource} from './fileLifecycle.js';
 import {newOriginal} from './cadFiles.js';
+import {checkAreaSelections} from './takeoff.js';
 
 const active=(data)=>data.cadSources?.filter(s=>!s.supersededBy)||[];
 const sameName=(s,name)=>s.name.toLowerCase()===name.toLowerCase();
@@ -56,6 +57,13 @@ export function stageDrawing(data,parsed,{file,sha256,owner,project,replaceId,sm
   const previous=priorSources(data,sha256).find(s=>s.fileId===replaceId);
   if(replaceId&&!previous) throw Error('A revisão anterior não está disponível.');
   if(previous&&existing?.cadImport)throw Error('O arquivo já está na base. Selecione uma nova revisão.');
+  if(previous && data.workAreas?.length){
+    // Even an unchanged outline would lose the reviewed revision and hash.
+    const objects=new Set(['roads','lots','cadDetails'].flatMap(key=>(data[key]||[])
+      .filter(item=>item.source?.fileId===previous.fileId).map(item=>item.id)));
+    const area=workAreaUsingSource(data,new Set([previous.fileId]),new Set([previous.sha256].filter(Boolean)),objects);
+    if(area)throw Error('Revisão bloqueada. Este desenho define o trecho “'+area.name+'”. Mantenha o original e importe a revisão com outro nome.');
+  }
   if(active(data).some(s=>s!==previous&&s.sha256!==sha256&&sameName(s,file.name))) throw Error('Já existe outra revisão desse arquivo. Selecione o original anterior para comparar.');
   const ext=parsed.format==='landxml'?'xml':parsed.format;
   const doc=existing||newOriginal(file,ext,owner,project);
@@ -77,7 +85,10 @@ export function stageDrawing(data,parsed,{file,sha256,owner,project,replaceId,sm
   const cadImport={...source,status:'imported',counts:totalCounts,warnings:parsed.caution?[parsed.caution,...parsed.warnings]:parsed.warnings,skipped:prepared.skipped,comparison:comparison||prior?.comparison};
   const record={...doc,date:doc.date||today(),cadImport};
   const next=applyCadImport(base,prepared,source);
-  if(prior)next.cadSources=next.cadSources.map(s=>s.fileId===doc.id?source:s);
+  if(prior){
+    next.cadSources=next.cadSources.map(s=>s.fileId===doc.id?source:s);
+    checkAreaSelections(next,doc.id);
+  }
   next.files=existing?base.files.map(f=>f.id===doc.id?record:f):[record,...base.files];
   if(layerRules)next.cadLayerRules=layerRules;
   if(previous){

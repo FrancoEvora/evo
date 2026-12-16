@@ -4,7 +4,7 @@ import {sectionMetrics} from './model';
 import {projectRoads} from './roads';
 import {planCatalog,visibleBounds,cadInspection,nearbyCad} from './planCad.js';
 import SectionLayer,{colors,sectionPath} from './SectionLayer.jsx';
-import {mapLabels,sectionShapes,frameShapes,anchorOf,nearestSections,placeCodes,zoomAt} from './sectionMap.js';
+import {mapView,mapLabels,sectionShapes,frameShapes,anchorOf,nearestSections,placeCodes,zoomAt} from './sectionMap.js';
 import './planCad.css';
 const CadGeometry=React.memo(function CadGeometry({entries,technical}) {
  return entries.map(({item,style,kind},i)=>{
@@ -67,7 +67,8 @@ function CadInfo({entry,close,alias}) {
  </div>;
 }
 
-export default function Plan({data,selected,onSelect,discipline='Todas',technical=false,compact=false,onDraw,background,editPoints,onEditPoints,editVertex,onEditVertex,drawRequest=0,onDrawingEnd,labels:providedLabels,shapes:providedShapes,focusRequest,showCodes=true}){
+export default function Plan({data:source,selected,onSelect,discipline='Todas',technical=false,compact=false,onDraw,background,editPoints,onEditPoints,editVertex,onEditVertex,drawRequest=0,onDrawingEnd,labels:providedLabels,shapes:providedShapes,focusRequest,showCodes=true}){
+ const data=useMemo(()=>compact?mapView(source,discipline,selected):source,[compact,source,discipline,selected]);
  const [zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0}),[drawing,setDrawing]=useState(false),[points,setPoints]=useState([]),[lot,setLot]=useState(null);const svg=useRef(null),drag=useRef(null);
  useEffect(()=>{if(drawRequest){setDrawing(true);setPoints([]);}},[drawRequest]);
  const editing=!!onEditPoints;
@@ -86,7 +87,7 @@ export default function Plan({data,selected,onSelect,discipline='Todas',technica
    if(!anchor)return [];
    const length=s.lengthMeters;
    const caption=Number.isFinite(length)&&length>0?length.toLocaleString('pt-BR',{maximumFractionDigits:length<1?2:1})+' m':'';
-   return [{id:s.id,section:s,label,code:label.code,caption,anchor,shapes:paths,paths:paths.map(sectionPath),status:sectionMetrics(data,s).status}];
+   return [{id:s.id,section:s,label,code:label.code,caption,anchor,shapes:paths,paths:paths.map(sectionPath),status:s.definitionOnly?'Sem serviço':sectionMetrics(data,s).status}];
  }).sort((a,b)=>Number(a.id===selected)-Number(b.id===selected)),[sections,labels,shapes,data,selected]);
  const [choices,setChoices]=useState([]);
  const [viewport,size]=useState({width:1200,height:800});
@@ -249,7 +250,7 @@ export default function Plan({data,selected,onSelect,discipline='Todas',technica
  <div className="map-controls"><button aria-label="Aproximar planta" onClick={()=>changeZoom(1.25)}><Plus size={18}/></button><button aria-label="Afastar planta" onClick={()=>changeZoom(.8)}><Minus size={18}/></button><button aria-label="Enquadrar planta" onClick={fit}><Maximize2 size={17}/></button>{onDraw&&!editing&&<button className={drawing?'selected':''} aria-label="Desenhar trecho" onClick={()=>{setDrawing(!drawing);inspect(null);setPoints([]);if(drawing)onDrawingEnd?.();}}><PenLine size={18}/></button>}</div>
  {drawing&&<div className="drawing-banner">Clique nos pontos do trecho <button disabled={!points.length} onClick={()=>setPoints(points.slice(0,-1))}>Desfazer ponto</button><button disabled={points.length<2} onClick={()=>{onDraw(points);setDrawing(false);setPoints([]);onDrawingEnd?.();}}><Check size={16}/>Concluir</button><button onClick={()=>{setDrawing(false);setPoints([]);onDrawingEnd?.();}} aria-label="Cancelar desenho"><X size={16}/></button></div>}
  {lot&&<div className="lot-popup"><button className="icon-button" onClick={()=>setLot(null)} aria-label="Fechar lote"><X size={16}/></button><b>Lote {lot.label}</b><span>{lot.area?`${lot.area} m²`:'Área não informada'}</span><small>{data.demo?'Lote ilustrativo':'Geometria importada'}</small></div>}
- {!!sections.length&&<div className="map-legend">{Object.entries(colors).map(([label,color])=><span key={label}><i style={{background:color}}/>{label}</span>)}</div>}
+ {!!sections.length&&<div className="map-legend">{Object.entries(colors).filter(([label])=>label!=='Sem serviço'||sections.some(s=>s.definitionOnly)).map(([label,color])=><span key={label}><i style={{background:color}}/>{label}</span>)}</div>}
  <span className="map-footnote">{data.demo?'Planta demonstrativa • Sem valor técnico':'Geometria de referência • Conferir revisão do projeto'}</span>
  </div>;
 }

@@ -32,7 +32,7 @@ export function CadLinks({data,section}) {
         {[1,2,5,10,20,50].map(m=><option key={m} value={m}>{m} m</option>)}
       </select>
     </label>
-    <p style={{margin:'10px 0'}}>A menor distância em planta até o ponto, linha ou contorno sugere vínculos para revisão. A consulta não considera desníveis nem altera medições.</p>
+    <p style={{margin:'10px 0'}}>A distância em planta considera a parte mais próxima do trecho. Objetos dentro dos polígonos selecionados ficam a 0 m. A consulta não considera desníveis nem altera medições.</p>
     {open && (!links.length ? <p role="status">Nenhuma referência de infraestrutura nesse raio.</p> :
       <><ul style={{listStyle:'none',padding:0,maxHeight:305,overflowY:'auto'}}>
         {links.slice(0,count).map(link=><Candidate key={link.detail.id} link={link}/>)}

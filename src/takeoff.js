@@ -215,7 +215,7 @@ export function byProximity(data,section,rows,radius) {
   // Only the common distance/ambiguity calculation consumes these proxies.
   // The quantities and actual object types stay on the original inventory rows.
   const cadDetails=rows.map(row=>({id:row.id,points:row.points,semantic:'rede',row}));
-  return nearbyInfrastructure({...data,cadDetails},section,radius)
+  return nearbyInfrastructure(data,section,radius,cadDetails)
     .map(({detail,distanceMeters,sharedWith})=>({...detail.row,distanceMeters,sharedWith}));
 }
 
@@ -259,12 +259,21 @@ export function takeoffLock(data,section) {
 
 export function reservations(data,sectionId,rows) {
   const ids=new Map(),shapes=new Map(),held=new Map();
-  for(const s of data.sections) if(s.id!==sectionId && Array.isArray(s.takeoff?.items)){
-    for(const obj of s.takeoff.items){
-      ids.set(obj.id,s);
-      if(obj.geometry) shapes.set(obj.geometry,s);
+  const areas=data.workAreas||[];
+  const areaId=data.sections.find(s=>s.id===sectionId)?.areaId;
+  const ownArea=areaId&&areas.find(a=>a.id===areaId);
+  function reserve(owner,selection){
+    if(!Array.isArray(selection?.items)) return;
+    for(const obj of selection.items){
+      ids.set(obj.id,owner);
+      if(obj.geometry) shapes.set(obj.geometry,owner);
     }
   }
+  // Services on the same physical stretch can share geometry. Unassigned
+  // services still reserve independently, including in older projects.
+  for(const s of data.sections)
+    if(s.id!==sectionId && !(ownArea && s.areaId===areaId)) reserve(s,s.takeoff);
+  for(const area of areas) if(area!==ownArea) reserve(area,area.selection);
   for(const row of rows){
     const owner=ids.get(row.id)||ids.get(row.pair?.id)||shapes.get(row.geometry);
     if(owner) held.set(row.id,owner);
@@ -272,31 +281,39 @@ export function reservations(data,sectionId,rows) {
   return held;
 }
 
-export function takeoffChanged(section,rows) {
-  const t=section?.takeoff;
-  if(!t) return false;
-  const active=new Map(rows.flatMap(r=>r.pair?[[r.id,r],[r.pair.id,r]]:[[r.id,r]]));
-  return t.unit!==section.unit || t.target!==section.target || !Array.isArray(t.items) || !t.items.length || t.items.some(obj=>{
+const indexRows=rows=>new Map(rows.flatMap(r=>r.pair?[[r.id,r],[r.pair.id,r]]:[[r.id,r]]));
+function selectionChanged(t,active) {
+  return !Array.isArray(t.items) || !t.items.length || t.items.some(obj=>{
     const row=active.get(obj.id);
     return !row || row.geometry!==obj.geometry || row.item.source.revision!==t.revision ||
       row.item.source.sha256!==t.sha256 || row.layer!==t.layer || row.kind!==t.kind;
   });
 }
 
-export function adoptTakeoff(data,input) {
-  const section=data.sections.find(s=>s.id===input.sectionId);
-  const reason=takeoffLock(data,section);
-  if(reason) throw Error(reason);
+export function takeoffChanged(section,rows) {
+  const t=section?.takeoff;
+  if(!t) return false;
+  return t.unit!==section.unit || t.target!==section.target || selectionChanged(t,indexRows(rows));
+}
+
+// Adding layers from the same original can reclassify a selected object or
+// turn a single network line into an estimated centreline between two edges.
+export function checkAreaSelections(data,fileId) {
+  const areas=data.workAreas?.filter(a=>a.selection?.fileId===fileId);
+  if(!areas?.length) return;
+  const active=indexRows(takeoffInventory(data).rows);
+  const changed=areas.find(a=>selectionChanged(a.selection,active));
+  if(changed) throw Error('A importação altera a seleção do trecho “'+changed.name+'”. Confira a classificação das camadas.');
+}
+
+export function reviewSelection(data,input) {
   if(input.reviewed!==true) throw Error('Confira a origem, os objetos e o cálculo antes de adotar.');
   const rows=takeoffInventory(data).rows;
   const ids=new Set(input.ids);
   const selected=rows.filter(r=>ids.has(r.id));
   if(ids.size!==input.ids?.length || selected.length!==ids.size) throw Error('Seleção duplicada ou desatualizada. Refaça a conferência.');
   const result=calculateTakeoff(selected,input);
-  const plans=(data.schedule||[]).filter(p=>p.sectionId===section.id);
-  if(plans.some(p=>p.unit!==result.unit) || plans.reduce((sum,p)=>sum+p.quantity,0)>result.target+epsilon)
-    throw Error('A nova meta é incompatível com os compromissos planejados. Confira o planejamento semanal.');
-  const held=reservations(data,section.id,rows);
+  const held=reservations(data,input.sectionId,rows);
   const occupied=selected.find(row=>held.has(row.id));
   if(occupied) throw Error('Objeto já adotado em '+held.get(occupied.id).name+'.');
   if(new Set(selected.map(r=>r.geometry)).size!==selected.length) throw Error('Há geometrias duplicadas na seleção.');
@@ -314,13 +331,23 @@ export function adoptTakeoff(data,input) {
     }
   }
   const {item:{source},file,layer,kind}=selected[0];
-  const takeoff={...result,file,layer,kind,fileId:source.fileId,sha256:source.sha256,revision:source.revision,
+  return {...result,file,layer,kind,fileId:source.fileId,sha256:source.sha256,revision:source.revision,
     reviewedAt:new Date().toISOString(),count:selected.length,
     items:selected.flatMap(r=>[r.item,r.pair].filter(Boolean).map(obj=>({
       id:obj.id,objectId:obj.source.objectId,geometry:r.geometry,quantity:obj===r.item?r.quantity:0,
       ...(r.pair?{pairedWith:obj===r.item?r.pair.id:r.id}:{})
     })))};
-  return validateData({...data,sections:data.sections.map(s=>s===section?{...s,target:result.target,unit:result.unit,needsQuantityReview:false,takeoff}:s)});
+}
+
+export function adoptTakeoff(data,input) {
+  const section=data.sections.find(s=>s.id===input.sectionId);
+  const reason=takeoffLock(data,section);
+  if(reason) throw Error(reason);
+  const takeoff=reviewSelection(data,input);
+  const plans=(data.schedule||[]).filter(p=>p.sectionId===section.id);
+  if(plans.some(p=>p.unit!==takeoff.unit) || plans.reduce((sum,p)=>sum+p.quantity,0)>takeoff.target+epsilon)
+    throw Error('A nova meta é incompatível com os compromissos planejados. Confira o planejamento semanal.');
+  return validateData({...data,sections:data.sections.map(s=>s===section?{...s,target:takeoff.target,unit:takeoff.unit,needsQuantityReview:false,takeoff}:s)});
 }
 
 // Standalone training model. It has its own sections and local coordinate frame,

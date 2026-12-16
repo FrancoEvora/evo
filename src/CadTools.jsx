@@ -119,11 +119,11 @@ export function CadImportDialog({data,file,sha256,text,parsed:initial,onClose,on
    {!!parsed.warnings?.length&&<details className="cad-warnings" open><summary>{parsed.warnings.length} avisos de leitura</summary><ul>{parsed.warnings.map((w,i)=><li key={i}>{w}</li>)}</ul></details>}
    {!parsed.requiresUnit&&<>
     <h3>Seleção de elementos</h3>
-    <p className="form-hint">{report.review} itens para conferir. {outside>0&&outside+' fora da extensão da base. '}As referências aparecem na planta. Somente os eixos geram trechos.</p>
-    <label className="check"><input type="checkbox" checked={smart} onChange={e=>restore(e.target.checked)}/>Usar seleção automática</label>
+    <p className="form-hint">{report.review} itens para conferir. {outside>0&&outside+' fora da extensão da base. '}Depois de importar, selecione os objetos na planta para definir cada trecho.</p>
+    <label className="check"><input type="checkbox" checked={smart} onChange={e=>restore(e.target.checked)}/>Filtrar elementos por camada</label>
     {!isLand&&!!data.cadLayerRules?.length&&<label className="check"><input type="checkbox" checked={useRules} onChange={e=>{setUseRules(e.target.checked);resetReview();}}/>Usar classificações anteriores deste projeto</label>}
     <div className="generation-selection">
-     <button className="text-button" onClick={()=>restore(true)}>Reaplicar seleção automática</button>
+     <button className="text-button" onClick={()=>restore(true)}>Reaplicar filtro de importação</button>
      <button className="text-button" onClick={()=>{setOverrides(Object.fromEntries(groups.map(g=>[g.key,'ignore'])));setItems({});setRemember(false);resetReview();}}>Desmarcar todos</button>
     </div>
     <label className="field"><span>Buscar {isLand?'elemento':'camada'}</span><input value={query} onChange={e=>{setQuery(e.target.value);setMax(80);}} placeholder="Nome da via, lote ou camada"/></label>
@@ -134,7 +134,7 @@ export function CadImportDialog({data,file,sha256,text,parsed:initial,onClose,on
       const summary=Object.entries(counts).map(([role,n])=>n+' '+cadRoleLabels[role].toLowerCase()).join(' · ');
       return <div className="smart-cad-row" key={group.key}>
         <div className="cad-layer"><span><b>{group.name}</b><small>{summary}</small></span>
-          <RoleSelect label={'Uso '+(isLand?'do elemento ':'da camada ')+group.name} placeholder={smart?'Seleção automática':'Padrão manual'}
+          <RoleSelect label={'Uso '+(isLand?'do elemento ':'da camada ')+group.name} placeholder={smart?'Filtro de importação':'Padrão manual'}
             value={ownValue(overrides,group.key)} restricted={group.features.some(f=>['structure','pipe'].includes(f.kind))}
             onChange={v=>{override(group.key,v);setItems(current=>{const next={...current};for(const f of group.features)delete next[f.id];return next;});}}/>
         </div>

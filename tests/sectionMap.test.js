@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {emptyProject} from '../src/model.js';
 import {createTakeoffSection} from '../src/takeoffSection.js';
 import {renameSection} from '../src/sectionAction.js';
-import {frameShapes,zoomAt,anchorOf,placeCodes,nearestSections,sectionShapes,mapLabels,formatTarget} from '../src/sectionMap.js';
+import {createWorkArea,addAreaService} from '../src/workAreas.js';
+import {mapView,frameShapes,zoomAt,anchorOf,placeCodes,nearestSections,sectionShapes,mapLabels,formatTarget} from '../src/sectionMap.js';
 
 const shape=(id,x)=>({
   id,name:'Rua '+id,layer:'POLIGONO-RUAS',closed:true,semantic:'pavimentacao',
@@ -74,4 +75,37 @@ test('rótulos mantêm altura em pixels, priorizam o selecionado e evitam colis�
    assert.ok(Math.abs(a.x-b.x)>(a.w+b.w)/2||Math.abs(a.y-b.y)>(a.h+b.h)/2);
   }
  }
+});
+
+test('A planta localiza uma definição vazia sem criar ou gravar uma meta',()=>{
+  const data=createWorkArea(project(),{name:'Travessia'},{ids:['A','B'],reviewed:true});
+  const original=structuredClone(data);
+  const view=mapView(data);
+  const [item]=view.sections;
+  assert.equal(item.id,data.workAreas[0].id);
+  assert.equal(item.definitionOnly,true);
+  assert.equal(item.target,undefined);
+  assert.equal(mapLabels(view).get(item.id).code,'T01');
+  assert.deepEqual(sectionShapes(view).get(item.id),data.cadDetails.map(({points})=>({points,area:true})));
+  assert.equal(mapView(data,'Drenagem').sections.length,0);
+  assert.deepEqual(data,original);
+});
+
+test('Duas metas em unidades distintas usam o mesmo código e um único contorno, inclusive após filtrar',()=>{
+  const empty=createWorkArea(project(),{name:'Oeste'},{ids:['B'],reviewed:true});
+  const base=createWorkArea(empty,{name:'Leste',discipline:'Pavimentação',withService:true},{ids:['A'],reviewed:true});
+  const data=addAreaService(base,base.workAreas[1].id,{discipline:'Drenagem',service:'Tubulação',quantity:18,unit:'m',confirmed:true});
+  const [first,second]=data.sections;
+  const map=mapView(data,'Todas',second.id);
+  const labels=mapLabels(data);
+  assert.equal(labels.get(first.id).code,'T02');
+  assert.equal(labels.get(second.id).code,'T02');
+  assert.equal(map.sections.length,2);
+  assert.equal(map.sections[1].id,second.id);
+  const drainage=mapView(data,'Drenagem');
+  assert.equal(drainage.sections.length,1);
+  assert.equal(mapLabels(drainage).get(second.id).code,'T02');
+  assert.match(mapLabels(drainage).get(second.id).subtitle,/Tubulação.*18 m/);
+  assert.deepEqual(sectionShapes(drainage).get(second.id),sectionShapes(mapView(data)).get(first.id));
+  assert.deepEqual(sectionShapes(drainage).get(second.id),[{points:data.cadDetails[0].points,area:true}]);
 });

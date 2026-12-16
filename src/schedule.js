@@ -1,4 +1,5 @@
-import {csvCell, num, today, uid} from './model.js';
+import {serviceLabel} from './serviceLabel.js';
+import {csvCell, quantityText as num, today, uid} from './model.js';
 
 const EPS = 1e-7;
 const utc = day => new Date(day + 'T00:00:00Z');
@@ -27,14 +28,14 @@ export function validateSchedule(data) {
   for (const row of data.schedule) {
     if (!label(row?.id) || ids.has(row.id)) throw Error('Compromisso sem identificação ou duplicado.');
     const s = sections.get(row.sectionId);
-    if (!s) throw Error('O trecho deste compromisso não existe.');
+    if (!s) throw Error('O serviço deste compromisso não existe.');
     if (!validDay(row.start) || !validDay(row.end) || row.start > row.end) throw Error('Confira as datas de início e fim.');
     if (!label(row.responsible)) throw Error('Informe quem responde pelo compromisso.');
-    if (!positive(row.quantity) || row.quantity > s.target + EPS) throw Error('A meta deve ser positiva e não ultrapassar a quantidade do trecho.');
-    if (!label(row.unit) || row.unit !== s.unit) throw Error('A unidade deve coincidir com a dos compromissos do trecho.');
+    if (!positive(row.quantity) || row.quantity > s.target + EPS) throw Error('A meta deve ser positiva e não ultrapassar a quantidade do serviço.');
+    if (!label(row.unit) || row.unit !== s.unit) throw Error('A unidade deve coincidir com a dos compromissos do serviço.');
     if (row.capacity != null && !positive(row.capacity)) throw Error('Informe uma capacidade diária positiva.');
     if (row.predecessorId != null && row.predecessorId !== '' && (!sections.has(row.predecessorId) || row.predecessorId === s.id))
-      throw Error('Selecione outro trecho como pré-requisito.');
+      throw Error('Selecione outro serviço como pré-requisito.');
     if (row.blocked != null && typeof row.blocked !== 'boolean') throw Error('Impedimento inválido.');
     for (const field of ['reason','note']) {
       if (row[field] != null && (typeof row[field] !== 'string' || row[field].length > 1000)) throw Error('Revise o motivo ou a observação.');
@@ -43,7 +44,7 @@ export function validateSchedule(data) {
     ids.set(row.id, row);
   }
   for (const row of [...data.schedule].sort(byDate)) {
-    if (row.start <= last.get(row.sectionId)) throw Error('Já existe compromisso para este trecho em uma das datas. Ajuste o intervalo.');
+    if (row.start <= last.get(row.sectionId)) throw Error('Já existe compromisso para este serviço em uma das datas. Ajuste o intervalo.');
     last.set(row.sectionId, row.end);
     if (row.originId!=null && row.originId!=='') {
       const origin = ids.get(row.originId);
@@ -117,9 +118,9 @@ function describe(ctx, row) {
   const daysLeft = Math.max(0, dayCount(row.start > ctx.asOf ? row.start : ctx.asOf, row.end));
   const reasons = [
     row.blocked && row.reason,
-    section.blocked && (section.blockReason || 'Trecho bloqueado'),
-    section.needsQuantityReview && 'Quantitativo do trecho em conferência',
-    waiting && 'Aguarda a conclusão de ' + predecessor.name
+    section.blocked && (section.blockReason || (section.areaId?'Serviço bloqueado':'Trecho bloqueado')),
+    section.needsQuantityReview && (section.areaId?'Quantitativo do serviço em conferência':'Quantitativo do trecho em conferência'),
+    waiting && 'Aguarda a conclusão de ' + serviceLabel(predecessor)
   ].filter(Boolean);
   const resources = ctx.resources.get(section.id)||[];
   const materials = resources.filter(r=>r.category==='Material' && r.unit && r.unit!=='verba').map(r=>{
@@ -200,9 +201,9 @@ export function saveCommitment(data, input, asOf=today()) {
   const previous = input.id && rows.find(row=>row.id===input.id);
   if (input.id && !previous) throw Error('Este compromisso não existe mais. Reabra a programação.');
   const allowance = scheduleAllowance(data,input,asOf);
-  if (!allowance || (previous && previous.sectionId!==input.sectionId)) throw Error('Selecione um trecho válido.');
+  if (!allowance || (previous && previous.sectionId!==input.sectionId)) throw Error('Selecione um serviço válido.');
   const {section,maximum} = allowance;
-  if (section.needsQuantityReview) throw Error('Confira o quantitativo e a unidade do trecho antes de planejar.');
+  if (section.needsQuantityReview) throw Error('Confira o quantitativo e a unidade do serviço antes de planejar.');
   const row = {
     id:previous?.id||uid(), sectionId:section.id, unit:section.unit,
     quantity:Number(input.quantity), start:input.start, end:input.end,
@@ -232,11 +233,12 @@ export function removeCommitment(data, id, asOf=today()) {
 }
 
 export function scheduleCSV(rows) {
-  const columns = ['Trecho','Rua ou setor','Disciplina','Responsável','Início','Fim','Unidade','Meta','Aprovado','A conferir','Falta executar','Capacidade por dia','Ritmo necessário por dia','Atrasado','Impedimento','Pré-requisito','Material com déficit estimado','Observação'];
+  const hasServices = rows.some(r=>r.section.areaId);
+  const columns = ['Trecho','Rua ou setor','Disciplina',...(hasServices?['Serviço']:[]),'Responsável','Início','Fim','Unidade','Meta','Aprovado','A conferir','Falta executar','Capacidade por dia','Ritmo necessário por dia','Atrasado','Impedimento','Pré-requisito','Material com déficit estimado','Observação'];
   return '\uFEFF'+[columns,...rows.map(r=>[
-    r.section.name,r.section.street,r.section.discipline,r.responsible,r.start,r.end,r.unit,
+    r.section.name,r.section.street,r.section.discipline,...(hasServices?[r.section.service||'']:[]),r.responsible,r.start,r.end,r.unit,
     num(r.quantity),num(r.approved),num(r.pending),num(r.remaining),r.capacity?num(r.capacity):'',r.pace!=null?num(r.pace):'',
-    r.late?'Sim':'Não',r.reason,r.predecessor?.name,
+    r.late?'Sim':'Não',r.reason,serviceLabel(r.predecessor),
     r.materials.filter(m=>m.missing>EPS).map(m=>m.name+' ('+num(m.missing)+' '+m.unit+')').join(', '),r.note
   ])].map(row=>row.map(csvCell).join(';')).join('\r\n');
 }

@@ -41,6 +41,15 @@ function family(data,id) {
   return group;
 }
 
+// Physical selections may exist before any service has been budgeted.
+// Check their original drawing as well as the individual geometry IDs.
+export function workAreaUsingSource(data,ids,hashes,objects) {
+  return data.workAreas?.find(({selection})=>selection && (
+    ids.has(selection.fileId) || hashes.has(selection.sha256) ||
+    selection.items?.some(item=>objects.has(item.id))
+  ));
+}
+
 function dependencies(data,group) {
   const files=originals(group);
   const ids=new Set(files.map(f=>f.id));
@@ -48,8 +57,11 @@ function dependencies(data,group) {
   const fromFile=source=>ids.has(source?.fileId) || (!source?.fileId && hashes.has(source?.sha256));
   const objects=new Set(layers.flatMap(key=>group[key].map(item=>item.id)));
   const links=data.sections.filter(s=>objects.has(s.roadId)||fromFile(s.source));
+  const area=workAreaUsingSource(data,ids,hashes,objects);
   let reason='';
-  if(data.sections.some(s=>fromFile(s.takeoff)||s.takeoff?.items?.some(item=>objects.has(item.id))))
+  if(area)
+    reason='Este desenho define o trecho “'+area.name+'”. Mantenha o arquivo de origem.';
+  else if(data.sections.some(s=>fromFile(s.takeoff)||s.takeoff?.items?.some(item=>objects.has(item.id))))
     reason='Há quantitativos adotados a partir deste desenho. Confira as metas vinculadas antes de excluir.';
   else if(fromFile(data.background) || (data.background?.path && files.some(f=>f.path===data.background.path)))
     reason='O arquivo é usado como fundo da planta.';

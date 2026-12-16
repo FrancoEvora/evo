@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readableStreet,sectionLabels} from '../src/sectionLabels.js';
-import {generateSections,applyGenerated} from '../src/roads.js';
-import {emptyProject} from '../src/model.js';
 
 test('códigos seguem a ordem integral, mesmo quando os nomes e disciplinas se repetem',()=>{
   const sections=Array.from({length:1000},(_,i)=>Object.freeze({
@@ -17,18 +15,14 @@ test('códigos seguem a ordem integral, mesmo quando os nomes e disciplinas se r
   assert.equal(new Set([...map.values()].map(x=>x.code)).size,1000);
 });
 
-test('os nomes da prévia e dos trechos gravados são iguais, sem códigos de desenho nem UUIDs',()=>{
-  const project={...emptyProject('Teste'),mapReference:{metersPerUnit:1},roads:[
-    {id:'a',name:'F1-HZ-EIXO · 124880',points:[[0,0],[47.89,0]]},
-    {id:'b',name:'AVENIDA DR. DAS FLORES',points:[[0,50],[10,50]]},
-    {id:'c',name:'_C-AEIXO · 508F6',points:[[0,60],[324,60]]}
+test('trechos legados são exibidos sem códigos de desenho nem UUIDs',()=>{
+  const saved={sections:[
+    {id:'a',name:'F1-HZ-EIXO · 124880 • trecho 01',street:'F1-HZ-EIXO · 124880',discipline:'Drenagem',lengthMeters:47.89},
+    {id:'b',name:'AVENIDA DR. DAS FLORES • trecho 01',street:'AVENIDA DR. DAS FLORES',discipline:'Drenagem',lengthMeters:10},
+    {id:'c',name:'_C-AEIXO · 508F6 • trecho 01',street:'_C-AEIXO · 508F6',discipline:'Drenagem',lengthMeters:324}
   ]};
-  const {candidates}=generateSections(project);
-  const preview=sectionLabels(candidates.map(c=>({...c,id:c.key})));
-  const saved=applyGenerated(project,candidates);
   const before=structuredClone(saved);
   const labels=sectionLabels(saved.sections);
-  assert.deepEqual([...labels.values()],[...preview.values()]);
   assert.deepEqual([...labels.values()],[
     {code:'T01',name:'Trecho 01',street:'',subtitle:'Drenagem · 47,89 m'},
     {code:'T02',name:'AVENIDA DR. DAS FLORES',street:'AVENIDA DR. DAS FLORES',subtitle:'Drenagem · 10 m'},

@@ -1,12 +1,12 @@
 import React,{memo} from 'react';
 import {formatTarget} from './sectionMap.js';
 
-export const colors={'Concluído':'#00865c','Em execução':'#ca710d','Previsto':'#4c7192','Bloqueado':'#bf413d'};
+export const colors={'Concluído':'#00865c','Em execução':'#ca710d','Previsto':'#4c7192','Bloqueado':'#bf413d','Sem serviço':'#806396'};
 const stroke={fill:'none',vectorEffect:'non-scaling-stroke',strokeLinecap:'round',strokeLinejoin:'round'};
 const Shape=memo(function Shape({item,active,select,editing,scale}){
  const {id,label,section,shapes,status}=item;
  const color=colors[status];
- const description=[label.code,label.name,label.subtitle,status,'Meta '+formatTarget(section)].join(' · ');
+ const description=section.definitionOnly?[label.code,label.name,status].join(' · '):[label.code,label.name,label.subtitle,status,'Meta '+formatTarget(section)].join(' · ');
  return <g data-hit="section" data-section={id} className={'map-section'+(active?' is-selected':'')} tabIndex={editing?-1:0}
   role="button" aria-pressed={active} aria-label={description}
   onKeyDown={e=>{if(['Enter',' '].includes(e.key)&&!editing){e.preventDefault();select(id);}}}

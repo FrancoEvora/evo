@@ -24,6 +24,7 @@ const groups=[
   ]]
 ];
 const labels=Object.fromEntries(groups.flatMap(([,pages])=>pages.map(([id,name])=>[id,name])));
+labels.define='Definir trecho na planta';
 export function Sidebar({data,view,go,menu,setMenu,user,auth}){
  const pending=data.entries.filter(e=>e.state==='pending').length;
  return <>
@@ -34,7 +35,7 @@ export function Sidebar({data,view,go,menu,setMenu,user,auth}){
     </a><button className="collapse-nav" onClick={()=>setMenu(false)} aria-label="Fechar menu"><X size={20}/></button></div>
     <nav>{groups.map(([title,pages])=><React.Fragment key={title}>
       <div className="nav-heading">{title}</div>
-      {pages.map(([id,label,Icon])=><button key={id} className={view===id?'active':''} aria-current={view===id?'page':undefined} onClick={()=>go(id)}>
+      {pages.map(([id,label,Icon])=><button key={id} className={(view==='define'?'sections':view)===id?'active':''} aria-current={(view==='define'?'sections':view)===id?'page':undefined} onClick={()=>go(id)}>
         <Icon size={18} strokeWidth={1.75}/>{label}{id==='diary'&&pending>0&&<b className="nav-count">{pending}</b>}
       </button>)}
     </React.Fragment>)}</nav>
@@ -72,12 +73,12 @@ export function Topbar({row,view,projectList,openProject,toggle,auth,user,saving
 }
 export function Heading({view,go,data,create,register,exportReport,addSection,importDrawings}){
  const date=new Date(today()+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
- const canLog=['overview','map','sections','diary'].includes(view)&&!!data.sections.length;
+ const canLog=['overview','diary'].includes(view)&&!!data.sections.length;
  return <div className="page-heading">
   <div><h1>{labels[view]}</h1>{view==='overview'&&<p className="today-label">{date}</p>}</div>
   <div className="heading-actions">
     {view==='overview'&&!!data.sections.length&&<button className="btn secondary" onClick={()=>go('order')}><FileCheck2 size={16}/>Ordem do dia</button>}
-    {view==='overview'&&!data.sections.length&&<><button className="btn secondary" onClick={addSection}><PanelsTopLeft size={16}/>Novo trecho</button><button className="btn primary" onClick={importDrawings}><Plus size={16}/>Importar projetos</button></>}
+    {view==='overview'&&!data.sections.length&&<><button className="btn secondary" onClick={addSection}><PanelsTopLeft size={16}/>Definir trecho</button><button className="btn primary" onClick={importDrawings}><Plus size={16}/>Importar projetos</button></>}
     {['resources','costs','sections'].includes(view)&&<button className="btn secondary" onClick={exportReport}><Download size={16}/>Exportar custos</button>}
     {['directory','projects'].includes(view)&&<button className="btn primary" onClick={create}><Plus size={17}/>Novo empreendimento</button>}
     {canLog&&<button className="btn primary" onClick={register}><Plus size={17}/>Registrar execução</button>}
@@ -88,7 +89,7 @@ export function Heading({view,go,data,create,register,exportReport,addSection,im
 export function FieldNav({view,go,menu}){
  const shortcuts=[['overview','Painel',LayoutDashboard],['schedule','Planejar',CalendarDays],['order','Hoje',FileCheck2],['map','Planta',Map]];
  return <nav className="field-nav" aria-label="Atalhos de campo">
-  {shortcuts.map(([id,title,Icon])=><button key={id} aria-current={view===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/>{title}</button>)}
+  {shortcuts.map(([id,title,Icon])=><button key={id} aria-current={(view==='define'?'sections':view)===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/>{title}</button>)}
   <button onClick={menu}><Menu size={19}/>Mais</button>
  </nav>;
 }

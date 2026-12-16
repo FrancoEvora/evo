@@ -5,11 +5,36 @@ export const infrastructure = {
   energia:'Energia', rede:'Rede', pavimentacao:'Pavimentação'
 };
 
+// Resolve the physical selection, never a particular service's quantity.
+// Keep objects separate so the gaps between polygons do not become edges.
+function locator(data) {
+  const ref=data.mapReference;
+  if(ref?.coordinateMode!=='meters'||!Number.isFinite(ref.metersPerUnit)||ref.metersPerUnit<=0) return ()=>[];
+  const areas=new Map((data.workAreas||[]).map(a=>[a.id,a]));
+  let objects;
+  return section=>{
+    const area=areas.get(section?.areaId);
+    const selection=area?.selection;
+    if(selection){
+      objects??=new Map(['roads','lots','cadDetails'].flatMap(key=>(data[key]||[]).map(item=>[item.id,item])));
+      const parts=[];
+      for(const item of selection.items){
+        const obj=objects.get(item.id);
+        if(!obj?.points?.length || (selection.fileId && obj.source?.fileId!==selection.fileId) ||
+           (selection.sha256 && obj.source?.sha256!==selection.sha256) ||
+           (selection.revision!=null && obj.source?.revision!==selection.revision)) return [];
+        parts.push({points:obj.points,filled:selection.baseUnit==='m²',id:item.id});
+      }
+      return parts;
+    }
+    const anchor=area?data.sections.find(s=>s.id===area.anchorSectionId):section;
+    const points=anchor?.points;
+    return points?.length>1 && points.some(([x,y])=>x!==points[0][0] || y!==points[0][1]) ? [{points}] : [];
+  };
+}
+
 export function canLocateSection(data, section) {
-  const ref = data.mapReference;
-  return ref?.coordinateMode === 'meters' && Number.isFinite(ref.metersPerUnit) &&
-    ref.metersPerUnit > 0 && section?.points?.length > 1 &&
-    section.points.some(([x,y]) => x !== section.points[0][0] || y !== section.points[0][1]);
+  return locator(data)(section).length>0;
 }
 
 function pointDistance(p, a, b) {
@@ -61,21 +86,50 @@ function within(a,b,limit) {
   return best;
 }
 
-export function nearbyInfrastructure(data, section, radiusMeters) {
-  if (!canLocateSection(data,section) || !Number.isFinite(radiusMeters) || radiusMeters<0) return [];
+function contains(box,[x,y]){
+  if(x<box.x0||x>box.x1||y<box.y0||y>box.y1) return false;
+  let inside=false;
+  for(let i=1;i<box.points.length;i++){
+    const [ax,ay]=box.points[i-1], [bx,by]=box.points[i];
+    if((ay>y)!==(by>y) && x<ax+(y-ay)*(bx-ax)/(by-ay)) inside=!inside;
+  }
+  return inside;
+}
+const prepare=parts=>parts.map(part=>({filled:part.filled,box:bounds(part.points)}));
+function distanceTo(parts,candidate,limit){
+  let best=Infinity;
+  for(const {box,filled} of parts){
+    if(filled && contains(box,candidate.points[0])) return 0;
+    best=Math.min(best,within(box,candidate,Math.min(limit,best)));
+    if(best===0) break;
+  }
+  return best;
+}
+
+export function nearbyInfrastructure(data, section, radiusMeters, candidates) {
+  if (!Number.isFinite(radiusMeters) || radiusMeters<0) return [];
+  const locate=locator(data),parts=locate(section);
+  if(!parts.length) return [];
   const scale = data.mapReference.metersPerUnit;
   const limit = radiusMeters/scale;
-  const selected = bounds(section.points);
-  const others = data.sections.filter(s=>s.id!==section.id && canLocateSection(data,s))
-    .map(s=>({section:s,box:bounds(s.points)}));
-  const result = [], seen = new Set();
-  for(const detail of data.cadDetails || []) {
+  const selected=prepare(parts),others=[];
+  const visited=new Set([section.areaId]);
+  for(const s of data.sections){
+    if(s.id===section.id || (s.areaId && visited.has(s.areaId))) continue;
+    if(s.areaId) visited.add(s.areaId);
+    const other=locate(s);
+    if(other.length) others.push({section:s,parts:prepare(other)});
+  }
+  // The infrastructure list excludes the defining objects themselves. In
+  // Quantitativos they must remain selectable for services of this same area.
+  const result = [], seen = new Set(candidates ? [] : parts.map(p=>p.id).filter(Boolean));
+  for(const detail of candidates || data.cadDetails || []) {
     if (!Object.hasOwn(infrastructure,detail.semantic) || !detail.points?.length || seen.has(detail.id)) continue;
     const box = bounds(detail.points);
-    const distance = within(selected,box,limit);
+    const distance = distanceTo(selected,box,limit);
     if (!Number.isFinite(distance)) continue;
     seen.add(detail.id);
-    const shared = others.find(other=>Number.isFinite(within(other.box,box,limit)));
+    const shared = others.find(other=>Number.isFinite(distanceTo(other.parts,box,limit)));
     const type = detail.source?.sourceType;
     const kind = type==='structure' || detail.points.length===1 ? 'Dispositivo' :
       type==='pipe' ? 'Tubo' : detail.closed ? 'Contorno' : 'Traçado';

@@ -54,9 +54,9 @@ export function fieldOrder(data, date=today(), asOf=today(), responsible='') {
     const alerts = [];
     if (!row.complete) {
       if (row.blocked) alerts.push(row.reason);
-      if (row.overBooked) alerts.push('As metas em aberto ultrapassam o saldo do trecho.');
+      if (row.overBooked) alerts.push('As metas em aberto ultrapassam o saldo do serviço.');
       if (row.overCapacity) alerts.push('O ritmo necessário supera a capacidade diária cadastrada.');
-      if (row.afterDeadline) alerts.push('A programação ultrapassa o prazo do trecho.');
+      if (row.afterDeadline) alerts.push('A programação ultrapassa o prazo do serviço.');
       if (!row.blocked && row.remaining > EPS && active.get(normalized(row.responsible))>1)
         alerts.push('Mesmo responsável em mais de uma frente. Confirme os horários.');
     }

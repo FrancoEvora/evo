@@ -9,7 +9,7 @@ import {priorSources,stageDrawing} from '../src/cadStage.js';
 import {fileHash,newOriginal,originalParts,uploadOriginal,retrieveOriginal} from '../src/cadFiles.js';
 import {guessDiscipline,orderCadFiles} from '../src/cadDiscipline.js';
 import {emptyProject,validateData} from '../src/model.js';
-import {generateSections,applyGenerated} from '../src/roads.js';
+import {withLegacySection} from './legacySection.js';
 
 const MiB=1024*1024;
 const blank=()=>emptyProject('Obra sintética');
@@ -142,7 +142,7 @@ test('a revision without dependent sections archives the original and recomputes
 
 test('linked sections allow lot-only revisions but reject changes in axis, direction or stations',()=>{
  const first=urban()(blank());
- const base=applyGenerated(first.next,generateSections(first.next).candidates);
+ const base=withLegacySection(first.next);
  const sectionId=base.sections[0].id;
  base.sections[0].needsQuantityReview=false;
  base.resources=[{id:'supply',sectionId,quantity:1,used:1,price:42,stock:0}];
@@ -155,7 +155,8 @@ test('linked sections allow lot-only revisions but reject changes in axis, direc
  assert.equal(next.sections[0].source.sha256,'hash-1');
  assert.equal(next.roads[0].source.sha256,'hash-2');
  for(const key of ['sections','resources','entries','expenses'])assert.deepEqual(next[key],before[key]);
- assert.equal(generateSections(next).candidates.length,0);
+ assert.equal(next.sections.length,1);
+ assert.equal(next.sections[0].id,sectionId);
  for(const change of [{end:41},{start:40,end:0},{station:10},{omitRoad:true}]){
   assert.throws(()=>urban(2,change)(data,opts),/bloqueada|trechos ligados/);
   assert.deepEqual(data,before);
@@ -215,8 +216,6 @@ test('multipart DWGs are restored in order and fail on missing, short, corrupt o
  await assert.rejects(retrieveOriginal(storage,doc),/Ausente/);
 });
 
-import {roadSources} from '../src/roadSources.js';
-
 test('an additional selection updates the full source extent and reports only the newly added features',()=>{
  const first=urban()(blank(),{roles:{R:'roads',L:'ignore'}});
  const second=urban()(persist(first.next));
@@ -237,18 +236,12 @@ test('resume an interrupted upload without rewriting earlier private objects',as
  assert.equal((await retrieveOriginal(storage,doc)).size,file.size);
 });
 
-test('overlapping representations can be calculated separately while retaining all source drawings',()=>{
+test('overlapping drawings retain distinct axes without creating sections',()=>{
  const a=urban()(blank());
  const b=urban(2,{end:80})(a.next,{file:new File(['another'],'another.dwg')});
- const groups=roadSources(b.next);
- assert.equal(groups.length,2);
- assert.equal(groups[0].label,'another.dwg');
- assert.throws(()=>generateSections(b.next),/sobrepostos/);
- const sections=generateSections({...b.next,roads:groups[1].roads});
- const next=applyGenerated(b.next,sections.candidates);
- assert.equal(roadSources(next)[0].id,a.record.id);
- assert.equal(next.roads.length,2);
- assert.equal(next.sections.length,1);
+ assert.equal(b.next.roads.length,2);
+ assert.deepEqual(new Set(b.next.roads.map(r=>r.source.fileId)),new Set([a.record.id,b.record.id]));
+ assert.deepEqual(b.next.sections,[]);
 });
 
 test('revisão preserva geometria usada em quantitativo adotado ou bloqueia a troca',()=>{

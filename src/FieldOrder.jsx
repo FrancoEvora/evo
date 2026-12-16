@@ -1,3 +1,4 @@
+import {serviceLabel} from './serviceLabel.js';
 import React,{useMemo,useState} from 'react';
 import {
   AlertTriangle, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight,
@@ -24,7 +25,7 @@ function Resources({row,onAction}) {
   return <div className="fo-resources">
     <div className="fo-resource-bar">
       {resources.length ? <button className="fo-expander" onClick={()=>setOpen(!open)} aria-expanded={open}>
-        <Package size={16}/>Recursos do trecho ({resources.length})
+        <Package size={16}/>Recursos do serviço ({resources.length})
         {needsAttention>0 && <small>{needsAttention} a conferir</small>}
         <ChevronDown size={15}/>
       </button> : <span>Sem recursos de campo cadastrados</span>}
@@ -33,8 +34,8 @@ function Resources({row,onAction}) {
       </button>
     </div>
     {resources.length>0 && <div className={open?'':'fo-folded'}>
-      <table aria-label={'Recursos de '+row.section.name}>
-        <thead><tr><th>Recurso</th><th>Saldo do trecho</th><th>Estoque</th><th>A cobrir</th></tr></thead>
+      <table aria-label={'Recursos de '+serviceLabel(row.section)}>
+        <thead><tr><th>Recurso</th><th>Saldo do serviço</th><th>Estoque</th><th>A cobrir</th></tr></thead>
         <tbody>{resources.map(r=><tr key={r.id}>
           <td>
             <button className="fo-resource-name" onClick={()=>onAction({type:'resource',id:r.id,sectionId:row.sectionId})}
@@ -55,11 +56,12 @@ function Order({row,onAction}) {
   const {section,sectionId,unit,state} = row;
   const plan = {type:'schedule',id:row.id,sectionId};
   const edit = {type:'section',id:sectionId,sectionId};
+  const location = section.street || (!section.areaId && section.discipline);
   const sectionBlocked = section.blocked || section.needsQuantityReview;
   const fix = row.blocked ? 'Ver impedimento' : row.late || state==='replan' ? 'Reprogramar' : 'Ver compromisso';
   return <article className="fo-order">
     <div className="fo-head">
-      <div><h2>{section.name}</h2><p>{section.street || section.discipline}</p></div>
+      <div><h2>{serviceLabel(section)}</h2>{location && <p>{location}</p>}</div>
       <div className="fo-owner"><UserRound size={16}/>{row.responsible}</div>
       <span className={'fo-state fo-'+state}>{row.complete && <Check size={14}/>}{status[state]}</span>
     </div>
@@ -79,7 +81,7 @@ function Order({row,onAction}) {
         <AlertTriangle size={16}/><div>{row.alerts.map((alert,i)=><p key={i}>{alert}</p>)}</div>
       </div>}
       <div className="fo-actions">
-        {section.points?.length>1 && <button className="fo-link" onClick={()=>onAction({type:'map',sectionId})}>
+        {(section.points?.length>1 || section.areaId || section.takeoff) && <button className="fo-link" onClick={()=>onAction({type:'map',sectionId})}>
           <MapPinned size={16}/>Planta
         </button>}
         <button className="fo-link" onClick={()=>onAction(row.blocked && sectionBlocked ? edit : plan)}>
@@ -139,7 +141,7 @@ export default function FieldOrder({data,onAction,date,onDateChange}) {
     {orders.length ? <>
       <div className="fo-caption" role="status">
         <b>{orders.length} {orders.length===1?'frente programada':'frentes programadas'} em {fullDate(day)}</b>
-        <p>Posição de {fullDate(now)}. A produção informada inclui medições pendentes. O saldo do trecho desconta o consumo. A quantidade a cobrir desconta também o estoque reservado.</p>
+        <p>Posição de {fullDate(now)}. A produção informada inclui medições pendentes. O saldo do serviço desconta o consumo. A quantidade a cobrir desconta também o estoque reservado.</p>
       </div>
       {orders.map(row=><Order key={row.id} row={row} onAction={onAction}/>)}
     </> : <div className="fo-empty">

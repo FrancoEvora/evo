@@ -14,5 +14,14 @@ test('aggregation filters scope and does not sum incompatible units',()=>{const 
 test('backup validation rejects dangling resources and numeric strings',()=>{let d=fixture();d.resources[0].sectionId='unknown';assert.throws(()=>validateData(d),/sem trecho/);d=fixture();d.resources[0].quantity='120';assert.throws(()=>validateData(d),/números/);});
 test('demo is internally valid',()=>assert.equal(validateData(demoProject()).sections.length,8));
 test('CSV cannot execute spreadsheet formulas',()=>assert.equal(csvCell('=1+2'),'"\'=1+2"'));
-test('GeoJSON keeps shape proportions and requires quantity review',()=>{const p=importGeoJSON({type:'FeatureCollection',features:[{type:'Feature',properties:{nome:'Rede'},geometry:{type:'LineString',coordinates:[[500000,7900000],[500100,7900000]]}}]});assert.equal(p.sections[0].target,1);assert.equal(p.sections[0].unit,'un');assert.equal(p.sections[0].name,'Rede');assert.equal(p.sections[0].points[0][1],p.sections[0].points[1][1]);});
+test('GeoJSON retains road names and geometry without creating sections',()=>{
+ const p=importGeoJSON({type:'FeatureCollection',features:[{
+  type:'Feature',properties:{nome:'Rede'},
+  geometry:{type:'LineString',coordinates:[[500000,7900000],[500100,7900000]]}
+ }]});
+ assert.deepEqual(p.sections,[]);
+ assert.equal(p.roads.length,1);
+ assert.equal(p.roads[0].name,'Rede');
+ assert.equal(p.roads[0].points[0][1],p.roads[0].points[1][1]);
+});
 test('invalid geometry fails without modifying the project',()=>assert.throws(()=>importGeoJSON({type:'FeatureCollection',features:[{geometry:{type:'LineString',coordinates:[[NaN,0],[0,1]]}}]}),/coordenadas/));

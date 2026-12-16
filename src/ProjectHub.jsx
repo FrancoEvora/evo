@@ -1,10 +1,11 @@
+import {areaCount} from './areaSchema.js';
 import React,{useState,useEffect,useRef} from 'react';
 import {Upload,HardDriveDownload,Layers,Archive,FileSearch,Building2,Undo2,Trash2,Pencil,Save,HelpCircle,Download,Search,History} from 'lucide-react';
 import {dateLabel} from './projectStore.js';
 import {ProjectFile} from './AutodeskTools.jsx';
 import {ConnectionNote} from './Connection.jsx';
 
-export default function ProjectHub({data,row,busy,onSave,onEdit,onDirectory,onTrash,onFile,connection,openSetup,canEdit,choose,store,backup,restore,guide,read,download,aps,openMap,measure}){
+export default function ProjectHub({data,row,busy,onSave,onEdit,onDirectory,onTrash,onFile,connection,openSetup,canEdit,choose,store,backup,restore,guide,read,download,aps,openMap,measure,define}){
  const [search,setSearch]=useState(''),[tab,change]=useState('active');
  const trashSize=data.fileTrash?.length||0;
  const previousSize=useRef(trashSize);
@@ -36,10 +37,10 @@ export default function ProjectHub({data,row,busy,onSave,onEdit,onDirectory,onTr
       </>}
     </div>
     <div className="hub-counts">
-      {[[sources.length,'Desenhos na planta'],[data.roads?.length||0,'Eixos importados'],[data.lots?.length||0,'Lotes ou polígonos'],[data.sections.length,'Trechos de obra']].map(([v,k])=><div key={k}><b>{v}</b>{k}</div>)}
+      {[[sources.length,'Desenhos na planta'],[data.roads?.length||0,'Eixos importados'],[data.lots?.length||0,'Lotes ou polígonos'],[areaCount(data),'Trechos de obra']].map(([v,k])=><div key={k}><b>{v}</b>{k}</div>)}
     </div>
     <div className="op-base"><button className="op-open" onClick={guide}><HelpCircle size={15}/>Guia de importação</button>
-     <div className="hub-tools"><button className="op-open" onClick={measure}><FileSearch size={15}/>Quantitativos</button><button className="op-open" onClick={openMap}><Layers size={15}/>Ver planta</button></div>
+     <div className="hub-tools"><button className="op-open" onClick={define}><Layers size={15}/>Definir trecho</button><button className="op-open" onClick={measure}><FileSearch size={15}/>Quantitativos</button><button className="op-open" onClick={openMap}><Layers size={15}/>Ver planta</button></div>
     </div>
   </section>
   <ConnectionNote connection={connection} open={openSetup}/>

@@ -6,7 +6,6 @@ import {prepareCadImport,applyCadImport} from '../src/cadImport.js';
 import {parseDXF} from '../src/dxf.js';
 import {parseLandXML} from '../src/landxml.js';
 import {emptyProject,validateData} from '../src/model.js';
-import {generateSections} from '../src/roads.js';
 import {planningNeeds} from '../src/workIntelligence.js';
 
 const line=(layer,id=layer)=>({id,layer,name:layer,kind:'drawing',closed:false,points:[[0,0],[100,0]],distances:[0,100],length:100});
@@ -28,7 +27,7 @@ test('network and edge names take precedence over axis tokens and never generate
  const a=analyzeCadImport(p);assert.deepEqual(Object.values(a.roles),['reference','reference','reference','reference']);
  assert.equal(a.decisions.EIXO_DRENAGEM.semantic,'drenagem');assert.equal(a.decisions.EIXO_AGUA.semantic,'agua');
  const d=applyCadImport(emptyProject('Teste'),prepare(emptyProject('Teste'),p),{name:'networks.dxf',sha256:'1'});
- assert.equal(d.roads.length,0);assert.throws(()=>generateSections(d),/Não há eixos/);
+ assert.equal(d.roads.length,0);assert.deepEqual(d.sections,[]);
 });
 test('display clutter is omitted before bounds calculation without modifying the original parsed data',()=>{
  const p=parse([line('EIXOS'),{...line('COTAS'),points:[[1e8,1e8],[1e8+100,1e8]]}]);const original=JSON.stringify(p);

@@ -1,3 +1,4 @@
+import {serviceLabel} from './serviceLabel.js';
 import React,{useMemo,useState} from 'react';
 import {MapPinned,Ruler,Save} from 'lucide-react';
 import {Modal} from './Forms.jsx';
@@ -17,8 +18,8 @@ function Goal({data,section,form,change,measure}) {
   try{target=parseTarget(form.quantity);}catch{/* Display validation when the amount is submitted. */}
   return <>
     <div className="sa-summary">
-      <strong>{section.name}</strong>
-      <span>{section.discipline} · {section.needsQuantityReview?'Meta a conferir':'Meta atual de '+amount(section.target,section.unit)}</span>
+      <strong>{serviceLabel(section)}</strong>
+      <span>{!section.areaId&&section.discipline&&section.discipline+' · '}{section.needsQuantityReview?'Meta a conferir':'Meta atual de '+amount(section.target,section.unit)}</span>
       {reported>0&&<span>Execução informada de {amount(reported,section.unit)}</span>}
       {reserved>0&&<span>Saldo programado de {amount(reserved,section.unit)}</span>}
     </div>
@@ -41,7 +42,7 @@ function Goal({data,section,form,change,measure}) {
         {fixedUnit&&<p className="form-hint">A unidade acompanha os registros existentes.{minimum>0?' Meta mínima de '+amount(minimum,section.unit)+'.':''}</p>}
         <label className="check">
           <input type="checkbox" required checked={form.confirmed} disabled={!target} onChange={e=>change({confirmed:e.target.checked})}/>
-          <span>Confiro a quantidade e adoto {target?<strong>{amount(target,form.unit)}</strong>:'este valor'} como meta de execução do trecho.</span>
+          <span>Confiro a quantidade e adoto {target?<strong>{amount(target,form.unit)}</strong>:'este valor'} como meta de execução deste serviço.</span>
         </label>
       </>}
     {measure&&<button type="button" className="text-button" onClick={measure}>
@@ -80,7 +81,7 @@ export default function SectionAction({data,dialog,onSave,onClose,onAction}) {
       }else if(goal){
         next=setExecutionGoal(data,{sectionId,...form});
         const updated=next.sections.find(s=>s.id===sectionId);
-        action='Meta de execução · '+updated.name+' · '+amount(updated.target,updated.unit);
+        action='Meta de execução · '+serviceLabel(updated)+' · '+amount(updated.target,updated.unit);
       }else{
         next=renameSection(data,{sectionId,name:form.name,street:form.street});
         action='Trecho renomeado · '+section.name+' → '+form.name.trim();
