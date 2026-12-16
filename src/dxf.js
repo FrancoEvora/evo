@@ -1,7 +1,7 @@
 import DxfParser from 'dxf-parser';
 import {line,arc,bulgeArc,join,dist} from './cadGeometry.js';
 export const DXF_UNITS={meters:{label:'Metros',factor:1},millimeters:{label:'Milímetros',factor:.001},centimeters:{label:'Centímetros',factor:.01},feet:{label:'Pés internacionais',factor:.3048},surveyFeet:{label:'Pés de levantamento EUA',factor:1200/3937},inches:{label:'Polegadas',factor:.0254},kilometers:{label:'Quilômetros',factor:1000}};
-const codes={1:'inches',2:'feet',4:'millimeters',5:'centimeters',6:'meters',7:'kilometers',21:'surveyFeet'};
+export const INSUNITS={1:'inches',2:'feet',4:'millimeters',5:'centimeters',6:'meters',7:'kilometers',21:'surveyFeet'};
 export function parseDXF(text,unitOverride=''){
  if(text.length>10*1024*1024)throw Error('Limite de 10 MB por arquivo.');
  if(text.includes('\0')||text.startsWith('AutoCAD Binary DXF'))throw Error('DXF binário não suportado. Exporte DXF ASCII (texto).');
@@ -9,7 +9,7 @@ export function parseDXF(text,unitOverride=''){
  if(lines.length%2||lines.at(-2)?.trim()!=='0'||lines.at(-1)?.trim()!=='EOF')throw Error('DXF incompleto: falta o encerramento EOF. Exporte novamente.');
  if(lines.length>800000)throw Error('DXF excede o limite desta versão. Exporte somente a área de interesse.');
  let dxf;try{dxf=new DxfParser().parseSync(text.replace(/^\uFEFF/,''));}catch{throw Error('DXF inválido ou não suportado. Use exportação ASCII com entidades básicas.');}
- const headerUnit=codes[dxf.header?.$INSUNITS]||'',unit=unitOverride||headerUnit;
+ const headerUnit=INSUNITS[dxf.header?.$INSUNITS]||'',unit=unitOverride||headerUnit;
  if(!unit)return {format:'dxf',features:[],warnings:['O DXF não informa uma unidade reconhecida. Selecione a unidade usada no desenho.'],requiresUnit:true,unit:'',crs:''};
  if(!DXF_UNITS[unit])throw Error('Unidade DXF inválida.');const factor=DXF_UNITS[unit].factor;
  const features=[],warnings=[],omitted={};let count=0,vertices=0;

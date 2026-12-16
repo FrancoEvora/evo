@@ -1,4 +1,5 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useState,useMemo} from 'react';
+import {roadSources} from './roadSources.js';
 import {Modal} from './Forms';
 import Plan from './Plan';
 import {disciplines,num} from './model';
@@ -7,26 +8,41 @@ import {applyGenerated,updateSectionGeometry,projectRoads,lineLength} from './ro
 export function AutoSections({data,onSave,onClose,onImport}){
  const [discipline,setDiscipline]=useState('Drenagem'),[max,setMax]=useState(''),[excluded,setExcluded]=useState(new Set()),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [calculation,setCalculation]=useState(null);
+ const groups=useMemo(()=>roadSources(data),[data]);
+ const [selectedSource,setSelectedSource]=useState(()=>groups[0]?.id||'');
+ const axes=useMemo(()=>groups.find(g=>g.id===selectedSource)?.roads||projectRoads(data),[groups,selectedSource,data]);
+ const linkedElsewhere=selectedSource&&groups.some(g=>g.id!==selectedSource&&g.linked);
  useEffect(()=>{
   let worker,timer,active=true;
-  const finish=result=>{if(active)setCalculation({data,discipline,max,result});clearTimeout(timer);worker?.terminate();};
+  const finish=result=>{if(active)setCalculation({data,discipline,max,result,axes});clearTimeout(timer);worker?.terminate();};
   const start=setTimeout(()=>{try{
    worker=new Worker(new URL('./roads.worker.js',import.meta.url),{type:'module'});
    worker.onmessage=({data:result})=>finish(result);
    worker.onerror=()=>finish({error:'Não foi possível calcular os trechos. Tente novamente.',candidates:[]});
    timer=setTimeout(()=>finish({error:'O cálculo excedeu 30 segundos. Confira as camadas de eixos ou divida a obra por setor.',candidates:[]}),30000);
-   worker.postMessage({data:{roads:projectRoads(data),mapReference:data.mapReference,sections:data.sections.map(({discipline,points,generationKey,level,roadId,generationInterval})=>({discipline,points,generationKey,level,roadId,generationInterval}))},options:{discipline,maxLength:max===''?0:Number(max)}});
+   worker.postMessage({data:{roads:axes,mapReference:data.mapReference,sections:data.sections.map(({discipline,points,generationKey,level,roadId,generationInterval})=>({discipline,points,generationKey,level,roadId,generationInterval}))},options:{discipline,maxLength:max===''?0:Number(max)}});
   }catch(e){finish({error:e.message,candidates:[]});}},180);
   return ()=>{active=false;clearTimeout(start);clearTimeout(timer);worker?.terminate();};
- },[data,discipline,max]);
- const calculating=!calculation||calculation.data!==data||calculation.discipline!==discipline||calculation.max!==max;
+ },[data,discipline,max,axes]);
+ const calculating=!calculation||calculation.axes!==axes||calculation.data!==data||calculation.discipline!==discipline||calculation.max!==max;
  const result=calculating?{candidates:[]}:calculation.result;
  const candidates=result.candidates,chosen=candidates.filter(c=>!excluded.has(c.key));
  const preview={...data,sections:candidates.map(c=>({...c,id:c.key,target:1,unit:'un'})),entries:[],resources:[],expenses:[]};
  function change(fn){fn();setExcluded(new Set());setSelected(null);setError('');}
  return <Modal wide title="Gerar trechos pelas vias" subtitle="Confira a divisão por encontros em planta, extremidades e comprimento máximo." onClose={()=>!busy&&onClose()}>
- {!projectRoads(data).length?<><div className="info-box">Importe alinhamentos de um LandXML ou indique camadas de eixos em um DXF. Linhas importadas apenas como referência não geram trechos. A criação manual permanece disponível.</div><button className="btn primary" onClick={onImport}>Importar XML ou DXF</button></>:<>
+ {!projectRoads(data).length?<><div className="info-box">Importe alinhamentos de um LandXML ou indique camadas de eixos em um DWG ou DXF. Linhas importadas apenas como referência não geram trechos. A criação manual permanece disponível.</div><button className="btn primary" onClick={onImport}>Importar projetos</button></>:<>
+ {groups.length>1&&<>
+  <label className="field"><span>Fonte dos eixos para a divisão</span>
+   <select value={selectedSource} onChange={e=>change(()=>setSelectedSource(e.target.value))}>
+    {groups.map((g,i)=><option key={g.id} value={g.id}>{g.label} · {g.roads.length} eixos{i===0?' · sugerido':''}</option>)}
+    <option value="">Combinar todos os arquivos</option>
+   </select>
+  </label>
+  <p className="form-hint">A sugestão prioriza eixos com trechos vinculados, depois alinhamentos ou projeto viário e, por fim, a extensão dos eixos. Confira o arquivo. Outros desenhos continuam visíveis para comparação.</p>
+  {linkedElsewhere&&<p className="cad-warnings">Já há trechos ligados a outra base. Confira se existe sobreposição antes de adicionar novos trechos.</p>}
+ </>}
  <div className="form-grid"><label className="field"><span>Disciplina dos novos trechos</span><select value={discipline} onChange={e=>change(()=>setDiscipline(e.target.value))}>{disciplines.map(d=><option key={d}>{d}</option>)}</select></label><label className="field"><span>Comprimento máximo (m) • opcional</span><input type="number" min="1" step="any" disabled={!data.mapReference?.metersPerUnit} placeholder={data.mapReference?.metersPerUnit?'Somente cruzamentos':'Base sem escala métrica'} value={max} onChange={e=>change(()=>setMax(e.target.value))}/></label></div>
+ {axes.some(a=>a.source?.sourceLengthMeters<1)&&<p className="cad-warnings">Há fragmentos de eixo menores que 1 m. Confira a seleção antes de criar trechos.</p>}
  <p className="form-hint">A divisão considera encontros em planta (XY). Desmarque cruzamentos em desnível e confira os limites. Curvas são aproximadas para localizar encontros; comprimentos dos eixos importados usam suas distâncias de origem. Não são calculados volumes nem custos.</p>
  {calculating?<p className="info-box" role="status">Calculando encontros e trechos… Você pode cancelar ou alterar a configuração.</p>:result.error?<div className="form-error" role="alert">{result.error}</div>:<><div className="generation-summary"><b>{chosen.length} de {candidates.length} novos trechos selecionados</b><span>{result.skipped} já existentes • {result.duplicates} eixos duplicados ignorados</span></div>
  {!!candidates.length&&<><div className="generation-preview"><Plan compact data={preview} selected={selected} onSelect={setSelected}/></div><div className="generation-selection"><button className="text-button" onClick={()=>setExcluded(new Set())}>Selecionar todos</button><button className="text-button" onClick={()=>setExcluded(new Set(candidates.map(c=>c.key)))}>Desmarcar todos</button></div><div className="generation-list">{candidates.map(c=><label key={c.key} className={selected===c.key?'active':''}><input type="checkbox" checked={!excluded.has(c.key)} onChange={e=>{const next=new Set(excluded);e.target.checked?next.delete(c.key):next.add(c.key);setExcluded(next);setSelected(c.key);}}/><span>{c.name}<small>{c.lengthMeters!==null?`${num(c.lengthMeters)} m de eixo`:'Comprimento métrico não definido'}</small></span><button type="button" className="text-button" onClick={()=>setSelected(c.key)}>Ver</button></label>)}</div></>}

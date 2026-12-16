@@ -1,0 +1,31 @@
+.plan-canvas .cad-tools{display:flex;align-items:center;gap:10px;pointer-events:auto}
+.cad-tools .cad-toggle{background:#fff;border:1px solid #d4ddcc;border-radius:7px;color:#24483c;display:flex;align-items:center;gap:7px;padding:8px 11px;font-size:12px;font-weight:650;box-shadow:0 2px 8px #28442e10}
+.cad-tools .cad-toggle[aria-expanded=true]{color:white;background:#173f35}
+.plan-canvas .cad-popover{position:absolute;right:16px;top:60px;max-height:calc(100% - 75px);width:min(300px,calc(100% - 78px));border:1px solid #d9e2d4;background:#fff;border-radius:10px;box-shadow:0 8px 25px #26473824;color:#274639;z-index:1;overflow:auto;overscroll-behavior:contain;line-height:1.4;overflow-wrap:anywhere}
+.cad-popover .cad-panel-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px 7px 14px;background:#f5f8f3;position:sticky;top:0;z-index:1;border-bottom:1px solid #e2e9e1;font-size:12px}
+.cad-panel-heading .icon-button{flex:none;color:#405e50;padding:8px}
+.cad-panel-heading .text-button{padding:7px 3px;font-size:11px}
+.cad-popover .cad-list{padding:2px 12px 6px}
+.cad-list .cad-group+.cad-group{border-top:1px solid #edf1ec}
+.cad-list label{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:39px;font-size:12px;padding:4px 0}
+.cad-list input[type=checkbox]{flex:none;accent-color:#173f35;width:17px;height:17px;cursor:pointer;margin:0;padding:0}
+.cad-list .cad-swatch{height:9px;width:9px;border-radius:3px;flex:none}
+.cad-list small{margin-left:auto;color:#506459;font-variant-numeric:tabular-nums;font-size:11px}
+.cad-list details{padding:0 0 8px 25px}
+.cad-list summary{color:#537562;cursor:pointer;font-size:11px;padding:3px 0}
+.cad-list details label{font-size:11px;min-height:32px}
+.cad-list details.cad-sources{padding:8px 0}
+.cad-list details.cad-sources summary{font-size:12px;color:#274639;font-weight:600}
+.cad-popover h3{font-size:14px;padding:12px 14px 0}
+.cad-popover dl{margin:0;padding:8px 14px 12px;font-size:12px}
+.cad-popover dl div{display:grid;grid-template-columns:minmax(0,40%) 1fr;gap:8px;padding:6px 0;border-top:1px solid #eff2ed}
+.cad-popover dt{color:#63756c}
+.cad-popover dd{margin:0;text-align:right;font-weight:550}
+.plan-canvas .cad-object{cursor:pointer}
+.plan-canvas .cad-object:hover>path:last-of-type,.plan-canvas .cad-object:focus-visible>path:last-of-type{stroke:#a26b17}
+@media(max-width:760px){
+  .plan-canvas .cad-popover{top:54px;right:10px;max-height:calc(100% - 64px);width:min(280px,calc(100% - 65px))}
+  .plan-canvas .cad-tools{gap:7px}
+  .cad-tools .cad-toggle{font-size:11px;padding:8px;gap:5px}
+}
+@media print{.plan-canvas .cad-tools,.plan-canvas .cad-popover{display:none}}

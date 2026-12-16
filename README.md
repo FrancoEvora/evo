@@ -1,12 +1,12 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 1.5 para gestão de obras por trecho, com planta humanizada interativa, execução, recursos e custos.
+Versão 1.6 para gestão de obras por trecho, com planta humanizada interativa, execução, recursos e custos.
 
 ## Funcionalidades
 
 - Planta SVG humanizada de demonstração, seleção de trechos e lotes, zoom, arraste e visualização técnica.
-- Desenho e ajuste manual; geração automática de trechos a partir de vias importadas em LandXML/DXF.
-- Recebimento de fontes Autodesk em DWG/RVT, preservação do original, hash e revisão de recebimento. Leitura nativa ainda não conectada.
+- Desenho e ajuste manual; geração automática de trechos a partir de vias importadas em DWG, LandXML e DXF.
+- Leitura local de geometria 2D em DWG, histórico de revisões, originais privados e consulta opcional de propriedades pela Autodesk.
 - Cadastro de trechos, responsáveis, prazos e impedimentos.
 - Diário com execução informada, aprovação/rejeição e histórico.
 - Materiais, mão de obra, equipamentos, serviços, custos indiretos e reservas por trecho.
@@ -16,12 +16,12 @@ Versão 1.5 para gestão de obras por trecho, com planta humanizada interativa, 
 - Despesas incorridas, pagamentos e saldo a pagar sem duplicação de custo.
 - Orçamento atual, custo incorrido, estimativa para concluir e previsão final.
 - Filtros por rua e trecho; relatório CSV e cópia/restauração JSON.
-- Login por e-mail/senha, projetos privados em Supabase e arquivos privados de até 10 MB.
+- Login por e-mail/senha, projetos privados em Supabase e originais DWG de até 50 MB e outros arquivos de até 10 MB.
 - Layout responsivo e manifesto para adição à tela inicial.
 
 ## Dados e estimativas
 
-A demonstração `Jardins de Évora` contém dados e planta fictícios e fica apenas no navegador. Projetos reais começam vazios, vinculados à conta autenticada. Nenhum arquivo real de obra foi importado.
+A demonstração `Jardins de Évora` contém dados e planta fictícios e fica apenas no navegador. Projetos reais começam vazios, vinculados à conta autenticada. Os arquivos de produção não acompanham este repositório.
 
 Orçamento atual = soma de quantidade planejada × preço unitário.
 Custo para concluir = soma de max(0, quantidade planejada − utilizada) × preço unitário.
@@ -30,29 +30,30 @@ O estoque não reduz o custo de execução restante; ele reduz a necessidade de 
 
 O avanço global é ponderado pelo orçamento atual; unidades físicas de serviços diferentes nunca são somadas. Só medições aprovadas alteram o avanço. Registros acima da quantidade prevista são rejeitados.
 
-## Importação de projetos (v1.3)
+## Importar e revisar projetos
 
-**LandXML (.xml / .landxml)** é a base técnica principal; **DXF ASCII (.dxf)** é alternativa para eixos em linhas e complemento gráfico. O DWG/RVT pode ser guardado como original, sem leitura direta nesta versão. Não é necessário conectar a conta Autodesk para importar LandXML/DXF.
+1. Abra uma obra em **Projetos e arquivos → Importar projetos**. Selecione um ou mais desenhos da mesma obra. A demonstração permite conferência local sem gravar dados.
+2. Revise a ordem e a disciplina sugeridas pelo nome do arquivo e pelas camadas. A fila prioriza o urbanístico e depois o sistema viário. A primeira seleção aceita fixa o referencial métrico. A leitura local acontece em um arquivo por vez, em segundo plano.
+3. Confira a unidade, as dimensões, os avisos e a posição da geometria. Examine a lista por camada e ajuste os objetos individuais. As referências são visíveis na planta. Apenas os eixos podem gerar trechos.
+4. Use **Próximo arquivo** para sobrepor outra disciplina. A prévia usa a transformação da base. Desenhos com referência declarada incompatível ou sem interseção entre as extensões são bloqueados. Não há rotação, translação corretiva ou reprojeção automática. O sistema não certifica o alinhamento. Se o arquivo não declarar projeção, confirme-a na fonte.
+5. Use **Revisar conjunto → Salvar na obra**. Somente essa confirmação grava os originais privados e depois atualiza o projeto em uma transação de revisão otimista. O upload dos arquivos é separado da gravação do projeto. Em caso de falha, arquivos privados podem permanecer sem vínculo. Na mesma janela, o reenvio pula as partes já confirmadas.
+6. Se houver mais de uma fonte de eixos, escolha uma antes de gerar trechos. A sugestão considera primeiro os eixos vinculados, depois os alinhamentos ou projetos viários e a extensão. Combine arquivos apenas ao confirmar que os eixos são complementares. Sobreposições colineares parciais exigem revisão.
+7. Em **Planta da obra → Camadas**, filtre por arquivo, categoria ou camada. Toque numa geometria para ver sua origem e propriedades. Em **Infraestrutura próxima**, ajuste o raio de busca em planta e confira conflitos entre trechos. Os vínculos sugeridos não alteram quantidades, custos ou medições.
 
-Na tela **Projetos e arquivos → Importar LandXML ou DXF**, escolha o arquivo e confira a prévia:
+### Formatos e limites
 
-- LandXML: selecione alinhamentos e parcelas/lotes. Leitura de linhas, arcos circulares e espirais clotóides consistentes; referências COGO resolvidas; Norte/Este convertidos para X/Y; unidades convertidas para metros. Equações de estaqueamento são preservadas como metadados, mas os intervalos usam distância desde o início do eixo.
-- DXF: confirme a unidade e classifique cada camada como eixo viário, lote fechado, desenho de referência ou ignorada. A seleção automática usa nomes das camadas e geometria para sugerir eixos, lotes, referências e exclusões; itens incertos ficam para revisão. Suporta LINE, LWPOLYLINE e POLYLINE simples com bulges, ARC, CIRCLE e blocos internos com escala uniforme, rotação e translação. Polilinhas 3D são projetadas em XY com aviso.
-- Confira os avisos e a escala antes de importar. Os exemplos em **Como exportar do Civil 3D** são sintéticos, disponíveis para testar a prévia sem conta. A gravação exige um projeto real autenticado.
-- Após importar vias, abre-se a prévia de geração dos trechos. Pode selecionar candidatos, definir comprimento máximo e depois ajustar os traçados manualmente.
+- **DWG** de até 50 MB. O leitor local usa o espaço de modelo, linhas, arcos, círculos, polilinhas compatíveis e blocos suportados. Textos internos sugerem nomes de lotes e áreas. Símbolos de drenagem podem aparecer como pontos de inserção. Objetos especiais do Civil 3D, regiões ACIS, sólidos, Xrefs e outras entidades podem ficar ausentes. Confira o relatório de omissões e complemente com LandXML. A leitura não executa comandos no AutoCAD ou Civil 3D.
+- **LandXML** de até 10 MB. Lê alinhamentos, parcelas, PlanFeatures com CoordGeom, redes com tubos e estruturas compatíveis, linhas, arcos e clotóides. Os pontos Norte/Este são convertidos para X/Y. Dados dimensionais sem unidade ficam sinalizados. Cotas, estacas e propriedades são preservadas quando disponíveis. Superfícies, perfis, cálculos hidráulicos e volumes ficam fora desta versão.
+- **DXF ASCII** de até 10 MB. Confirme as unidades e o uso de cada camada. A leitura cobre entidades básicas e blocos internos com escala uniforme e rotação. Textos, malhas, blocos incompatíveis e objetos proxy podem ficar de fora.
+- **RVT e ZIP** de até 10 MB entram por **Guardar originais**. RVT fica como documento. Para ZIP, selecione o desenho principal. A tradução do pacote e a consulta de propriedades usam a [integração opcional APS](docs/aps.md). Requer configuração no servidor e confirmação de envio. Não é necessária para a importação local de DWG.
+- **Capacidade** de 100.000 vértices por DWG, 50.000 por DXF ou LandXML, 5.000 por geometria e até 3.000 eixos, 3.000 lotes e 12.000 referências por projeto. Tempo máximo de leitura de 60 segundos no DWG e 15 segundos no DXF ou LandXML. O limite de tamanho não garante memória suficiente no dispositivo.
+- **Medições** em planta XY. Áreas estimadas a partir de contornos discretizados exigem conferência. A tolerância de corda para representação de curvas é de 1 cm antes de eventuais transformações de blocos. Confira cruzamentos, desníveis e lacunas na fonte antes de registrar a execução.
 
-O original importado é salvo em armazenamento privado (até **10 MB**) com SHA-256 e referência de origem nos elementos e trechos. Importações adicionais usam o mesmo referencial: é preciso confirmar a mesma origem/projeção, sem reprojeção automática. Geometrias exatamente repetidas são ignoradas. Outra revisão de um arquivo com o mesmo nome é bloqueada no mesmo projeto; use um novo projeto até ser implementada a conciliação de revisões.
+### Revisões e histórico
 
-### Limites explícitos
+No campo **Tratamento do arquivo**, selecione a revisão anterior para comparar. Geometrias ausentes na nova seleção deixam de aparecer na planta após confirmação. O original anterior permanece arquivado. Se um eixo que sustenta um trecho desaparecer ou mudar de traçado, sentido ou estaqueamento, a revisão é bloqueada. As fichas de execução e seus vínculos financeiros não são recriados. Ao reabrir o mesmo DWG pelo botão **Ler outras camadas**, só se acrescentam elementos à seleção existente.
 
-- Curvas são discretizadas para a tela e para localizar cruzamentos. Tolerância de corda de 1 cm antes de transformações de blocos; clotóides exigem fechamento a até 2 cm. Distâncias acumuladas retêm comprimento de linha/arco ou comprimento parametrizado da clotóide; encontros interpolados na geometria de tela são aproximações.
-- Cruzamentos são avaliados em planta (XY), sem deduzir encontros em nível. Confira viadutos/passagens e ajustes necessários. Não há conexão automática de lacunas.
-- Não há extração de superfícies, volumes, redes, perfis ou preços nesta versão. Esses elementos do LandXML são informados nos avisos. Espirais de outros tipos, alinhamentos descontínuos/inconsistentes e parcelas abertas são excluídos inteiros com aviso.
-- Textos, hachuras, splines, malhas, proxies, Xrefs ausentes, matrizes de blocos e blocos com escala não uniforme/espelhamento não são representados no DXF; avisos mostram o que foi omitido. DXF binário é rejeitado.
-- Limites: 50.000 vértices por leitura, 5.000 por geometria, 3.000 vias/lotes, 5.000 referências; a geração admite até 100.000 segmentos na rede e 1.000 trechos. A leitura usa um worker com limite de 15 segundos.
-- Quantidades de serviço e composições de custo devem ser conferidas separadamente. Comprimento do eixo não é volume, área de pavimento ou medição executada.
-
-DWG/RVT recebem apenas validação preliminar de cabeçalho, com estado `awaiting-integration`. Leitura direta nativa não implementada. A cópia JSON administrativa não inclui os binários dos arquivos. Dados legados continuam preservados; o parser GeoJSON não possui entrada na interface.
+Os objetos privados maiores que 10 MB são guardados em partes de até 6 MiB. O download recompõe os bytes e confere a assinatura SHA-256 do arquivo original. Não há migração de banco nessa atualização. A cópia JSON preserva a gestão, mas não transporta os arquivos originais.
 
 ## Desenvolvimento
 
@@ -73,8 +74,7 @@ Endereço da primeira versão: https://manny-obras.vercel.app. Repositório: htt
 
 ## Verificações
 
-77 testes automatizados de regras, cálculo, topologia viária, edição e importação. Verificação em navegador: prévias LandXML/DXF, seleção de alinhamentos e camadas, bloqueio de lotes com contorno aberto; registro acima do saldo bloqueado, registro pendente, aprovação, persistência após recarga e atualização do saldo de recursos. Teste transacional no banco confirma gravação do proprietário, isolamento entre usuários, bloqueio de revisão obsoleta e negação de acesso anônimo; transação revertida sem dados de teste permanentes.
-
+Execute `npm test` para verificar leitura binária DWG, LandXML, DXF, classificação, compatibilidade espacial, revisões, partes do original, geração de trechos, consulta de infraestrutura, gestão da obra e contrato APS com serviços simulados. Os testes do repositório usam dados sintéticos. Os exemplos de LandXML e DXF ficam no guia de importação.
 
 ## Trechos e ajuste manual
 
@@ -100,17 +100,15 @@ Referências técnicas de apoio consultadas para drenagem e asfalto (sem presumi
 - DNIT 023/2024–ES, bueiros tubulares de concreto: https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/ipr/coletanea-de-normas/coletanea-de-normas/especificacao-de-servico-es/dnit_023_2024_es.pdf
 - DNIT 031/2024–ES, concreto asfáltico, com errata: https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/ipr/coletanea-de-normas/coletanea-de-normas/especificacao-de-servico-es/dnit_031_2024_es_com_incorporacao_da_errata-1.pdf
 
-## Importação inteligente e próximos passos (v1.5)
+## Seleção automática e planejamento
 
-A prévia LandXML/DXF abre com seleção automática habilitada. O classificador local usa o tipo exportado, nome do elemento/camada e fechamento geométrico. Não usa serviço externo de IA nem consulta os arquivos originais DWG/RVT.
+A prévia DWG, LandXML e DXF abre com seleção automática habilitada. O classificador local usa o tipo exportado, nome do elemento/camada e fechamento geométrico. Toda classificação é local.
 
 - Eixos explicitamente identificados e alinhamentos LandXML entram como candidatos viários. Alinhamentos com nome genérico exigem conferência; nomes de redes ou bordas prevalecem sobre a palavra “eixo”. Contornos fechados em camadas de eixos são excluídos para revisão, salvo indicação de rotatória.
 - Parcelas e camadas de lotes entram como lotes somente com contorno fechado. Áreas verdes, APP, lazer, perímetros, bordas, quadras e redes reconhecidas entram como referências. Referências não geram trechos.
 - Geometrias identificadas como cotas, carimbo, anotações, curvas de nível e outros elementos de apresentação ficam fora da seleção. Elementos sem função reconhecida também ficam fora, com motivo e aviso de revisão; continuam disponíveis para seleção manual. Entidades não suportadas pelo parser continuam apenas no original, acompanhadas dos avisos de leitura.
 - O mapa é enquadrado pelos elementos selecionados; detalhes distantes excluídos não deformam a escala da base. A prévia mostra contagens e motivos, permite busca por camada/elemento, mudança manual de finalidade, desmarcar tudo ou desativar a seleção automática.
-- Escolhas manuais de camadas DXF podem ser guardadas **no mesmo projeto**, com opção de não guardar ou de não reutilizar classificações anteriores. Regras reutilizadas são sinalizadas para revisão. Não existe treinamento global nem compartilhamento entre projetos.
-- Arquivo original integral, hash e metadados de origem são preservados. O resumo da seleção acompanha a importação; cada geometria traz sua finalidade e o motivo. A seleção afeta novas importações, sem remover dados já cadastrados, medições, recursos ou custos. Importar novamente o mesmo arquivo não reclassifica elementos já salvos nem reconcilia uma revisão.
+- Escolhas manuais de camadas DWG e DXF podem ser guardadas **no mesmo projeto**, com opção de não guardar ou de não reutilizar classificações anteriores. Regras reutilizadas são sinalizadas para revisão. Não existe treinamento global nem compartilhamento entre projetos.
+- Arquivo original integral, hash e metadados de origem são preservados. O resumo da seleção acompanha a importação; cada geometria traz sua finalidade e o motivo. Ao sobrepor uma disciplina, o projeto mantém a base anterior. Substituições de uma revisão exigem confirmação explícita.
 
 Em **Visão geral** e **Recursos**, o painel **Próximos passos do planejamento** detecta quantitativos de serviços a conferir, trechos sem recursos, recursos com quantidade/preço zero e falta de fonte/data de preço. Cada indicação abre o formulário correspondente; o cadastro de um recurso novo traz as sugestões da disciplina do trecho. Na página Recursos, as indicações respeitam o filtro de trecho/rua. Esses diagnósticos não comprovam que um orçamento está completo nem criam quantidades ou preços.
-
-Verificações da v1.5: 11 testes adicionais para classificação ambígua, redes versus vias, contornos abertos, exclusão antes do enquadramento, escolhas manuais, regras por projeto, nomes de camada especiais, preservação de registros e diagnósticos com filtro. O exemplo DXF seleciona automaticamente dois eixos e um lote; a camada REFERENCIA fica fora até a revisão manual.

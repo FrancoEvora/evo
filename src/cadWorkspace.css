@@ -1,0 +1,34 @@
+.modal.wide:has(.cad-workspace){width:900px}
+.modal:has(.cad-workspace) .modal-heading p,.batch-files b,.file-row>div,.modal-heading>div,.cad-workspace summary{overflow-wrap:anywhere;min-width:0}
+.cad-workspace h3{font-size:16px;margin:23px 0 8px}
+.cad-workspace .form-hint,.cad-workspace .check,.batch-files p{font-size:13px;line-height:1.5;color:#445c50}
+.cad-workspace .check{margin:13px 0}
+.cad-settings{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cad-settings .field{min-width:0;margin-top:0}
+.cad-settings select,.cad-workspace .field select{width:100%;max-width:100%;text-overflow:ellipsis}
+.cad-tallies{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0}
+.cad-tallies div{background:#eef3eb;color:#374f43;padding:12px 14px;border-radius:9px;font-size:12px;font-weight:500}
+.cad-tallies div:last-child{background:#f4f3ee;color:#696959}
+.cad-tallies b{display:block;font-size:23px;line-height:1.25;font-variant-numeric:tabular-nums}
+.cad-workspace .generation-preview .plan-canvas.compact{height:clamp(285px,45dvh,490px);border-radius:10px}
+.cad-measures{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:12px;color:#42604e;gap:5px;margin:8px 0}
+.cad-workspace .modal-actions,.modal:has(.batch-files) .modal-actions{flex-wrap:wrap;align-items:center}
+.cad-workspace .cad-warnings{color:#70531c;font-size:13px;line-height:1.6}
+.cad-workspace .cad-warnings ul{max-height:130px}
+.cad-individual{margin:4px 14px 13px;font-size:12px;color:#355444}
+.cad-individual summary{cursor:pointer;font-weight:600;padding:6px 0}
+.cad-individual input{width:100%;border:1px solid var(--border);padding:8px;border-radius:5px}
+.cad-workspace .smart-cad-elements{max-height:320px;overscroll-behavior:contain}
+.batch-files>div{padding:12px 0;border-top:1px solid var(--border);font-size:14px}
+.batch-files p{margin:5px 0}
+.file-row .cad-file-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:7px}
+.file-row .cad-file-actions .text-button{font-size:12px}
+.file-row .cad-warnings{max-width:650px}
+.file-row .cad-warnings ul{overflow-wrap:anywhere}
+@media(max-width:600px){
+  .cad-tallies{grid-template-columns:1fr 1fr}
+  .cad-tallies div{padding:8px 11px}
+  .cad-tallies b{font-size:19px}
+  .cad-settings{grid-template-columns:minmax(0,1fr);gap:3px}
+  .cad-workspace .modal-actions{gap:12px}
+}

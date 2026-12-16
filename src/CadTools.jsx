@@ -1,59 +1,159 @@
 import React,{useMemo,useState} from 'react';
 import {Modal} from './Forms';
 import Plan from './Plan';
-import {emptyProject,num} from './model';
+import {num} from './model';
 import {DXF_UNITS} from './dxf';
-import {parseCadFile,prepareCadImport} from './cadImport';
+import {parseCadFile} from './cadImport';
+import {parseDwgFile} from './dwg';
+import {cadDisciplines,guessDiscipline} from './cadDiscipline';
+import {priorSources,stageDrawing} from './cadStage';
 import {analyzeCadImport,resolveCadRoles,cadRoleLabels,mergeCadLayerRules,cadDecisionReport,resolvedCadDecisions,ownValue} from './cadIntelligence';
 
-export function CadImportDialog({data,file,text,parsed:initial,onClose,onSave,canSave,onCreateProject}){
- const [parsed,setParsed]=useState(initial),[overrides,setOverrides]=useState({}),[smart,setSmart]=useState(true),[useRules,setUseRules]=useState(true),[remember,setRemember]=useState(true),[query,setQuery]=useState(''),[unit,setUnit]=useState(initial.unit||''),[confirmed,setConfirmed]=useState(false),[reviewed,setReviewed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const base=useMemo(()=>data.demo?emptyProject('Prévia do arquivo'):data,[data]);
- const analysis=useMemo(()=>analyzeCadImport(parsed,useRules?(base.cadLayerRules||[]):[]),[parsed,base.cadLayerRules,useRules]);
- const roles=useMemo(()=>resolveCadRoles(parsed,analysis,{smart,overrides}),[parsed,analysis,smart,overrides]);
- const classification=useMemo(()=>resolvedCadDecisions(parsed,analysis,roles,overrides,smart),[parsed,analysis,overrides,roles,smart]);
- const report=cadDecisionReport(parsed,analysis,roles,overrides,smart);
- const prepared=useMemo(()=>{try{return prepareCadImport(base,parsed,{roles,classification,confirmedReference:confirmed,source:{name:file.name}});}catch(e){return {error:e.message};}},[base,parsed,roles,classification,confirmed,file.name]);
- const preview=!prepared.error?{...base,roads:[...(base.roads||[]),...prepared.roads],lots:[...(base.lots||[]),...prepared.lots],cadDetails:[...(base.cadDetails||[]),...prepared.details],mapReference:prepared.mapReference}:null;
- const isLand=parsed.format==='landxml',hasExisting=!!base.mapReference;
- const groups=useMemo(()=>{const groups=new Map();for(const f of parsed.features){const key=isLand?f.id:f.layer;if(!groups.has(key))groups.set(key,{key,name:isLand?f.name:f.layer,features:[]});groups.get(key).features.push(f);}return [...groups.values()];},[parsed,isLand]);
- const visible=groups.filter(g=>g.name.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')));
- function override(key,value){setOverrides(current=>{const next={...current,...(value?{[key]:value}:{})};if(!value)delete next[key];return next;});setReviewed(false);}
- async function changeUnit(value){setUnit(value);setBusy(true);setError('');setReviewed(false);try{setParsed(await parseCadFile(text,'dxf',value));}catch(e){setParsed({...parsed,features:[],requiresUnit:true});setError(e.message);}finally{setBusy(false);}}
- const count=!prepared.error?prepared.roads.length+prepared.lots.length+prepared.details.length:0;
- return <Modal wide title={isLand?'Importar LandXML':'Importar DXF'} subtitle={file.name} onClose={()=>!busy&&onClose()}>
-  <div className="smart-import-summary"><h3>Seleção inteligente da obra</h3><p>O Manny sugere vias, lotes e referências úteis pelo tipo de elemento, nome e geometria. Anotações e itens sem função clara ficam fora da seleção. Confira as decisões abaixo; o arquivo original é preservado inteiro.</p>
-   <label className="check"><input type="checkbox" checked={smart} onChange={e=>{setSmart(e.target.checked);setOverrides({});setReviewed(false);}}/>Selecionar automaticamente o que interessa à obra</label>
-   <div className="smart-import-counts"><span><b>{report.counts.roads}</b> eixos</span><span><b>{report.counts.lots}</b> lotes</span><span><b>{report.counts.reference}</b> referências</span><span><b>{report.counts.ignore}</b> não selecionados</span></div>
-   {!!report.review&&<p>{report.review} elementos têm classificação incerta ou reutilizada. Revise os motivos antes de importar.</p>}
-  </div>
-  {!isLand&&<label className="field"><span>Unidade do desenho</span><select value={unit} disabled={busy} onChange={e=>changeUnit(e.target.value)}><option value="">Selecione a unidade</option>{Object.entries(DXF_UNITS).map(([id,u])=><option key={id} value={id}>{u.label}</option>)}</select></label>}
-  {isLand&&<div className="cad-source-summary">Unidade de origem: {parsed.sourceUnit} • Leitura em metros<br/>Referência: {parsed.crs||'Sistema de coordenadas não informado no arquivo'}</div>}
-  {!isLand&&!!base.cadLayerRules?.length&&<label className="check"><input type="checkbox" checked={useRules} onChange={e=>{setUseRules(e.target.checked);setReviewed(false);}}/>Usar classificações anteriores deste projeto</label>}
-  <div className="generation-selection"><button className="text-button" onClick={()=>{setSmart(true);setOverrides({});setReviewed(false);}}>Reaplicar seleção automática</button><button className="text-button" onClick={()=>{setOverrides(Object.fromEntries(groups.map(g=>[g.key,'ignore'])));setReviewed(false);}}>Desmarcar todos</button></div>
-  <label className="field"><span>Buscar {isLand?'elemento':'camada'}</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome da via, lote ou camada"/></label>
-  <div className="cad-elements smart-cad-elements">{visible.map(group=>{
-   const decisions=group.features.map(f=>classification[f.id]);const counts={};for(const f of group.features)counts[roles[f.id]]=(counts[roles[f.id]]||0)+1;
-   const reasons=[...new Set(decisions.map(d=>d.reason))];const automatic=Object.entries(counts).map(([role,n])=>`${n} ${cadRoleLabels[role].toLowerCase()}`).join(' • ');
-   return <div className="smart-cad-row" key={group.key}><div className="cad-layer"><span><b>{group.name}</b><small>{automatic}{isLand?` • ${num(group.features[0].length)} m`:''}</small></span><select aria-label={`Uso ${isLand?'do elemento':'da camada'} ${group.name}`} value={ownValue(overrides,group.key)||''} onChange={e=>override(group.key,e.target.value)}><option value="">{smart?'Seleção automática':'Padrão manual'}</option>{Object.entries(cadRoleLabels).map(([role,label])=><option key={role} value={role}>{label}</option>)}</select></div><p>{reasons.slice(0,3).join(' ')}</p>{Object.keys(counts).length>1&&<small>Camada mista: cada elemento usa a classificação indicada; uma escolha manual acima vale para toda a camada.</small>}</div>;
-  })}{!visible.length&&<p className="form-hint">Nenhum elemento encontrado nesta busca.</p>}</div>
-  {!isLand&&<label className="check"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>Guardar minhas classificações manuais para próximas importações neste projeto</label>}
-  <p className="form-hint">Nomes de camadas são indícios. Bordas de pavimento, muros e redes não são eixos viários. Elementos de referência ficam na planta e não geram trechos.</p>
-  {hasExisting&&<label className="check"><input type="checkbox" checked={confirmed} onChange={e=>{setConfirmed(e.target.checked);setReviewed(false);}}/>Confirmei a mesma origem e projeção da base atual; não é feita reprojeção automática.</label>}
-  {prepared.error?<p className="info-box">{prepared.error}</p>:<><div className="generation-summary"><b>{prepared.roads.length} vias • {prepared.lots.length} lotes • {prepared.details.length} referências novas</b><span>{prepared.skipped} duplicados ignorados</span></div><div className="generation-preview"><Plan compact data={preview} selected={null} onSelect={()=>{}}/></div></>}
-  {!!parsed.warnings.length&&<details className="cad-warnings" open><summary>{parsed.warnings.length} avisos de leitura</summary><ul>{parsed.warnings.map((w,i)=><li key={i}>{w}</li>)}</ul></details>}
-  <p className="form-hint">Curvas são representadas com tolerância visual de 1 cm antes de transformações de blocos. Encontros serão avaliados em planta (XY); confira passagens em níveis diferentes. Não são extraídos volumes, superfícies, redes tipadas ou preços nesta versão.</p>
-  <label className="check"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>Conferi a escala, os elementos selecionados e os avisos da prévia.</label>
-  {!canSave&&<p className="info-box">Prévia livre. Para guardar o original e importar a base, entre na sua conta e abra um projeto real.</p>}
-  {error&&<div className="form-error" role="alert">{error}</div>}
-  <div className="modal-actions"><button className="btn secondary" disabled={busy} onClick={onClose}>Cancelar</button>{!canSave?<button className="btn primary" onClick={onCreateProject}>Criar projeto real</button>:<button className="btn primary" disabled={busy||!reviewed||!count} onClick={async()=>{setBusy(true);setError('');try{await onSave(parsed,{roles,classification,confirmedReference:confirmed,smartReport:report,layerRules:!isLand&&remember?mergeCadLayerRules(base.cadLayerRules,overrides):undefined});}catch(e){setError(e.message);}finally{setBusy(false);}}}>{busy?'Importando…':'Importar seleção'}</button>}</div>
- </Modal>;
+function RoleSelect({label,value,onChange,placeholder,restricted=false}) {
+  return <select aria-label={label} value={value||''} onChange={e=>onChange(e.target.value)}>
+    <option value="">{placeholder}</option>
+    {Object.entries(cadRoleLabels).filter(([role])=>!restricted||['reference','ignore'].includes(role))
+      .map(([role,title])=><option key={role} value={role}>{title}</option>)}
+  </select>;
 }
 
-export function ImportGuide({onClose,onChoose,onExample}){
- return <Modal title="Preparar arquivos do Civil 3D" subtitle="LandXML para dados técnicos; DXF para desenho e eixos em linhas." onClose={onClose}>
- <div className="native-formats"><div><b>LandXML (.xml) · recomendado</b><p>No Civil 3D, use Saída / Output → Exportar para LandXML. Selecione alinhamentos e parcelas. Preferencialmente, exporte em metros. Linhas, arcos e clotóides são suportados; outros elementos serão informados nos avisos.</p></div><div><b>DXF (.dxf) · alternativa e complemento</b><p>Exporte em DXF ASCII com entidades básicas. Separe eixos, lotes e detalhes por camada. Na importação, confirme a unidade e revise a seleção automática. Você pode alterar a finalidade de cada camada. Textos, hachuras, splines e objetos proxy não são representados nesta versão.</p></div><div><b>DWG / RVT · originais</b><p>Guarde os arquivos de autoria como referência. A leitura direta desses formatos ainda depende da integração Autodesk.</p></div></div>
- <p className="form-hint">Use a mesma origem e projeção em todos os arquivos. Limite de 10 MB por arquivo. O exemplo abaixo é sintético e serve apenas para conhecer a prévia.</p>
- <div className="modal-actions cad-guide-actions"><button className="btn secondary" onClick={()=>onExample('xml')}>Exemplo LandXML</button><button className="btn secondary" onClick={()=>onExample('dxf')}>Exemplo DXF</button><button className="btn primary" onClick={onChoose}>Selecionar XML ou DXF</button></div>
+function ElementList({features,roles,items,override}){
+  const [open,setOpen]=useState(false),[query,setQuery]=useState(''),[max,setMax]=useState(30);
+  const selected=open?features.filter(f=>(f.name+' '+f.id).toLowerCase().includes(query.toLowerCase())):[];
+  return <details className="cad-individual" onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary>Ajustar elementos desta camada</summary>
+    {open&&<>
+      <input type="search" placeholder="Nome ou identificador" value={query} onChange={e=>setQuery(e.target.value)}/>
+      {selected.slice(0,max).map(f=><div className="cad-layer" key={f.id}>
+        <span>{f.name}<small>{f.id} · {f.kind==='structure'?'Ponto':num(f.length)+' m'}</small></span>
+        <RoleSelect label={'Elemento '+f.id} placeholder={cadRoleLabels[roles[f.id]]}
+          value={ownValue(items,f.id)} restricted={['pipe','structure'].includes(f.kind)} onChange={v=>override(f.id,v)}/>
+      </div>)}
+      {selected.length>max&&<button className="text-button" onClick={()=>setMax(max+30)}>Mostrar mais</button>}
+    </>}
+  </details>;
+}
+
+const MemoPlan=React.memo(Plan);
+const noop=()=>{};
+export function CadImportDialog({data,file,sha256,text,parsed:initial,onClose,onSave,canSave,project,owner,multiple,position,onSkip,last}){
+ const [drawing,setDrawing]=useState(initial),[overrides,setOverrides]=useState({}),[items,setItems]=useState({});
+ const [smart,setSmart]=useState(true),[useRules,setUseRules]=useState(true),[remember,setRemember]=useState(true);
+ const [query,setQuery]=useState(''),[unit,setUnit]=useState(initial.unit||''),[confirmed,setConfirmed]=useState(false);
+ const [reviewed,setReviewed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [discipline,setDiscipline]=useState(()=>guessDiscipline(file.name,initial));
+ const [replaceId,setReplaceId]=useState(''),[max,setMax]=useState(80);
+ const [acceptRevision,setAcceptRevision]=useState(false);
+ const parsed=useMemo(()=>({...drawing,discipline}),[drawing,discipline]);
+ const priors=priorSources(data,sha256);
+ const isLand=parsed.format==='landxml',hasExisting=!!data.mapReference;
+ const title=isLand?'LandXML':parsed.format.toUpperCase();
+ const extent=data.cadSources?.find(s=>s.discipline==='urbanismo'&&!s.supersededBy)?.sourceExtent||data.sourceExtent;
+ const analysis=useMemo(()=>analyzeCadImport(parsed,useRules?(data.cadLayerRules||[]):[],extent),[parsed,data.cadLayerRules,useRules,extent]);
+ const result=useMemo(()=>{
+   const roles=resolveCadRoles(parsed,analysis,{smart,overrides,items});
+   const classification=resolvedCadDecisions(parsed,analysis,roles,overrides,smart,items);
+   const report=cadDecisionReport(parsed,analysis,roles,overrides,smart,items);
+   try{
+    const stage=stageDrawing(data,parsed,{roles,classification,confirmedReference:true,sha256,file,owner,project,replaceId,
+      smartReport:report,layerRules:!isLand&&remember?mergeCadLayerRules(data.cadLayerRules,overrides):undefined});
+    return {stage,classification,roles,report};
+   }catch(e){return {problem:e.message,classification,roles,report};}
+ },[analysis,parsed,data,smart,overrides,items,remember,sha256,file,owner,project,replaceId]);
+ const {stage,classification,roles,report,problem}=result;
+ const groups=useMemo(()=>{
+   const map=new Map();
+   for(const f of parsed.features){
+     const key=isLand?f.id:f.layer;
+     if(!map.has(key))map.set(key,{key,name:isLand?f.name:f.layer,features:[]});
+     map.get(key).features.push(f);
+   }
+   return [...map.values()];
+ },[parsed,isLand]);
+ const visible=groups.filter(g=>g.name.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')));
+ const outside=Object.values(analysis.decisions).filter(d=>d.outside).length;
+ function resetReview(){setReviewed(false);setConfirmed(false);setAcceptRevision(false);}
+ function override(key,value,setter=setOverrides){
+   setter(current=>{const next={...current,[key]:value};if(!value)delete next[key];return next;});
+   resetReview();
+ }
+ function restore(enabled){setSmart(enabled);setOverrides({});setItems({});resetReview();}
+ async function changeUnit(value){
+   setUnit(value);setBusy(true);setError('');resetReview();
+   try{
+     if(!value){setDrawing({...drawing,features:[],requiresUnit:true});return;}
+     const next=parsed.format==='dwg'?await parseDwgFile(file,value):await parseCadFile(text,'dxf',value);
+     setDrawing(next);setOverrides({});setItems({});
+   }catch(e){setDrawing({...drawing,features:[],requiresUnit:true});setError(e.message);}finally{setBusy(false);}
+ }
+ return <Modal wide title={'Conferir '+title} subtitle={(multiple?position+' · ':'')+file.name} onClose={()=>!busy&&onClose()}>
+  <div className="cad-workspace">
+   <div className="cad-settings">
+    <label className="field"><span>Disciplina</span><select value={discipline} disabled={busy} onChange={e=>{setDiscipline(e.target.value);restore(true);}}>
+      {Object.entries(cadDisciplines).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+    </select></label>
+    {!isLand?<label className="field"><span>Unidade do desenho</span><select value={unit} disabled={busy} onChange={e=>changeUnit(e.target.value)}>
+      <option value="">Selecione a unidade</option>{Object.entries(DXF_UNITS).map(([id,u])=><option key={id} value={id}>{u.label}</option>)}
+    </select></label>:<div className="field"><span>Unidade de origem</span><b>{parsed.sourceUnit}</b></div>}
+   </div>
+   {!!priors.length&&<label className="field"><span>Tratamento do arquivo</span>
+    <select value={replaceId} onChange={e=>{setReplaceId(e.target.value);resetReview();}}>
+     <option value="">Sobrepor como novo projeto técnico</option>
+     {priors.map(s=><option key={s.fileId} value={s.fileId}>Revisar {s.name}</option>)}
+    </select></label>}
+   {busy&&<p className="info-box" role="status">Atualizando a escala…</p>}
+   {error&&<p className="form-error" role="alert">{error}</p>}
+   {!parsed.requiresUnit&&<>
+    {parsed.caution&&<div className="cad-warnings" role="status">{parsed.caution}</div>}
+    <div className="cad-tallies">{Object.entries(report.counts).map(([k,n])=><div key={k}><b>{num(n)}</b>{({roads:'Eixos',lots:'Lotes',reference:'Referências',ignore:'Fora da seleção'})[k]}</div>)}</div>
+    {stage&&<>
+      <div className="generation-preview"><MemoPlan compact data={stage.next} selected={null} onSelect={noop}/></div>
+      <div className="cad-measures"><span>Dimensões da seleção <b>{num(stage.prepared.sourceExtent[2]-stage.prepared.sourceExtent[0])} × {num(stage.prepared.sourceExtent[3]-stage.prepared.sourceExtent[1])} m</b></span>
+        <span>{stage.prepared.skipped} duplicados ignorados</span>
+      </div>
+      {stage.comparison&&<p className="cad-warnings"><b>Comparação com a revisão anterior</b><br/>{stage.comparison.retained} geometrias mantidas · {stage.comparison.added} novas · {stage.comparison.removed} retiradas da planta. A revisão anterior permanece nos originais.</p>}
+    </>}
+    <p className="form-hint">Coordenadas do arquivo · {parsed.crs||'projeção não informada'}{hasExisting&&<><br/>Base atual · {data.mapReference.crs||'projeção não informada'}</>}</p>
+   </>}
+   {problem&&<p className="form-error" role="alert">{problem}</p>}
+   {!!parsed.warnings?.length&&<details className="cad-warnings" open><summary>{parsed.warnings.length} avisos de leitura</summary><ul>{parsed.warnings.map((w,i)=><li key={i}>{w}</li>)}</ul></details>}
+   {!parsed.requiresUnit&&<>
+    <h3>Seleção de elementos</h3>
+    <p className="form-hint">{report.review} itens para conferir. {outside>0&&outside+' fora da extensão da base. '}As referências aparecem na planta. Somente os eixos geram trechos.</p>
+    <label className="check"><input type="checkbox" checked={smart} onChange={e=>restore(e.target.checked)}/>Usar seleção automática</label>
+    {!isLand&&!!data.cadLayerRules?.length&&<label className="check"><input type="checkbox" checked={useRules} onChange={e=>{setUseRules(e.target.checked);resetReview();}}/>Usar classificações anteriores deste projeto</label>}
+    <div className="generation-selection">
+     <button className="text-button" onClick={()=>restore(true)}>Reaplicar seleção automática</button>
+     <button className="text-button" onClick={()=>{setOverrides(Object.fromEntries(groups.map(g=>[g.key,'ignore'])));setItems({});setRemember(false);resetReview();}}>Desmarcar todos</button>
+    </div>
+    <label className="field"><span>Buscar {isLand?'elemento':'camada'}</span><input value={query} onChange={e=>{setQuery(e.target.value);setMax(80);}} placeholder="Nome da via, lote ou camada"/></label>
+    <div className="cad-elements smart-cad-elements">{visible.slice(0,max).map(group=>{
+      const decisions=group.features.map(f=>classification[f.id]), counts={};
+      for(const f of group.features)counts[roles[f.id]]=(counts[roles[f.id]]||0)+1;
+      const reasons=[...new Set(decisions.map(d=>d.reason))];
+      const summary=Object.entries(counts).map(([role,n])=>n+' '+cadRoleLabels[role].toLowerCase()).join(' · ');
+      return <div className="smart-cad-row" key={group.key}>
+        <div className="cad-layer"><span><b>{group.name}</b><small>{summary}</small></span>
+          <RoleSelect label={'Uso '+(isLand?'do elemento ':'da camada ')+group.name} placeholder={smart?'Seleção automática':'Padrão manual'}
+            value={ownValue(overrides,group.key)} restricted={group.features.some(f=>['structure','pipe'].includes(f.kind))}
+            onChange={v=>{override(group.key,v);setItems(current=>{const next={...current};for(const f of group.features)delete next[f.id];return next;});}}/>
+        </div>
+        <p>{reasons.slice(0,3).join(' ')}</p>
+        {!isLand&&<ElementList features={group.features} roles={roles} items={items} override={(id,v)=>override(id,v,setItems)}/>}
+      </div>;
+    })}{!visible.length&&<p className="form-hint">Nenhum elemento encontrado.</p>}
+    {visible.length>max&&<button className="text-button" onClick={()=>setMax(max+80)}>Mostrar mais</button>}</div>
+    {!isLand&&<label className="check"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>Guardar escolhas por camada neste projeto</label>}
+    {stage?.comparison&&<label className="check"><input type="checkbox" checked={acceptRevision} onChange={e=>setAcceptRevision(e.target.checked)}/>Confirmo a substituição das geometrias da revisão anterior conforme a comparação.</label>}
+    {hasExisting&&<label className="check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>Conferi a sobreposição, a origem e a projeção. O Manny não reprojeta o desenho.</label>}
+    <label className="check"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>Conferi a escala, as geometrias, os avisos e as alterações na prévia.</label>
+   </>}
+   {!canSave&&<p className="form-hint">Prévia local. A gravação exige um projeto real aberto na sua conta.</p>}
+   <div className="modal-actions">
+    <button className="btn secondary" onClick={onClose}>Cancelar</button>
+    {multiple&&<button className="text-button" onClick={onSkip}>Pular arquivo</button>}
+    <button className="btn primary" disabled={busy||!stage||!reviewed||(hasExisting&&!confirmed)||(!!stage?.comparison&&!acceptRevision)} onClick={()=>onSave(stage)}>{last?'Revisar conjunto':'Próximo arquivo'}</button>
+   </div>
+  </div>
  </Modal>;
 }

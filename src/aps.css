@@ -1,0 +1,19 @@
+.aps-filename,.aps-dialog{overflow-wrap:anywhere;color:#455d50}
+.aps-dialog{font-size:14px;line-height:1.55}
+.aps-dialog>p,.aps-sample{margin:14px 0}
+.aps-dialog .check{color:var(--green);align-items:flex-start;font-weight:550;cursor:pointer}
+.aps-dialog .check input{flex:none;margin-top:2px}
+.aps-dialog .aps-note{font-size:13px}
+.aps-dialog .modal-actions{flex-wrap:wrap}
+.aps-dialog .btn:disabled{cursor:not-allowed}
+.aps-state{display:flex;gap:10px;align-items:flex-start;padding:16px;background:#edf3e9;border-radius:9px;color:var(--green)}
+.aps-state>svg{flex:none;margin-top:2px}
+.aps-state p{margin:5px 0 0;font-size:13px}
+.aps-state.disabled,.aps-state.pending{background:#f9f5e8;color:#735a29}
+.aps-state.failed{background:#f9e9e3;color:#8b4335}
+.aps-sample p{margin:5px 0 12px;font-size:13px}
+.aps-sample details{border-top:1px solid var(--border)}
+.aps-sample summary{cursor:pointer;padding:12px 0;font-weight:600}
+.aps-sample dl{margin:0 0 12px;background:#f4f6f1;padding:10px 14px;border-radius:6px;font-size:13px}
+.aps-sample dl div{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:4px 0}
+.aps-sample dd{margin:0;font-weight:600}
