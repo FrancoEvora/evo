@@ -1,5 +1,6 @@
 import {applyCadImport,prepareCadImport} from './cadImport.js';
 import {today,validateData} from './model.js';
+import {assertNotTrashed} from './fileLifecycle.js';
 import {newOriginal} from './cadFiles.js';
 
 const active=(data)=>data.cadSources?.filter(s=>!s.supersededBy)||[];
@@ -48,6 +49,7 @@ function reconcile(previous,data,prepared) {
 }
 
 export function stageDrawing(data,parsed,{file,sha256,owner,project,replaceId,smartReport,layerRules,...options}) {
+  assertNotTrashed(data,sha256);
   const existing=data.files.find(f=>f.cadImport?.sha256===sha256||f.nativeSource?.sha256===sha256);
   if(existing?.cadImport?.supersededBy) throw Error('Esta é uma versão arquivada. Selecione o original vigente.');
   if(existing?.cadImport?.unit && existing.cadImport.unit!==parsed.sourceUnit)throw Error('O desenho já foi importado em outra unidade. Mantenha a unidade original.');

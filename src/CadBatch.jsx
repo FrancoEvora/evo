@@ -33,13 +33,13 @@ export default function CadBatch({files,data,project,owner,onSave,onClose,onCrea
       {record.cadImport.comparison&&<small>Revisão com {record.cadImport.comparison.removed} geometrias retiradas da planta.</small>}
     </div>)}</div>
     {queue.length>batch.steps.length&&<p className="form-hint">{queue.length-batch.steps.length} arquivo(s) deixado(s) de fora.</p>}
-    <p className="form-hint">{canSave?'Os originais serão guardados na sua conta. A planta será atualizada em uma única gravação. A Autodesk não receberá arquivos nesta etapa.':'A prévia é local. Para gravar a planta, abra um projeto real e selecione os arquivos nele.'}</p>
+    <p className="form-hint">{canSave?'Os originais serão guardados na sua conta. A planta será atualizada em uma única gravação. A Autodesk não receberá arquivos nesta etapa.':'A prévia está neste dispositivo. Crie um empreendimento para gravar os desenhos conferidos na sua conta.'}</p>
     {failure&&<p className="form-error" role="alert">{failure}</p>}
     <div className="modal-actions"><button className="btn secondary" disabled={saving} onClick={onClose}>{canSave?'Cancelar':'Fechar'}</button>
       {canSave?<button className="btn primary" disabled={saving||!batch.steps.length} onClick={async()=>{
         setSaving(true);setFailure('');
         try{await onSave(batch);}catch(e){setFailure(e.message);setSaving(false);}
-      }}>{saving?'Gravando…':'Salvar na obra'}</button>:<button className="btn primary" onClick={onCreateProject}>Criar projeto real</button>}
+      }}>{saving?'Gravando…':'Salvar na obra'}</button>:<button className="btn primary" disabled={!batch.steps.length} onClick={()=>onCreateProject(batch)}>Criar empreendimento e salvar</button>}
     </div>
   </Modal>;
   if(!reading||reading.file!==file||reading.error)return <Modal title={reading?.error?'Não foi possível abrir o desenho':'Lendo o projeto'} subtitle={position+' · '+file.name} onClose={onClose}>

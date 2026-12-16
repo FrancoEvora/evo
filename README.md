@@ -1,6 +1,16 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 2.0 para gestão por trecho. O painel apresenta avanço, produção semanal, custos, bloqueios e medições pendentes. A demonstração usa dados fictícios. Obras salvas na conta são privadas e o uso de Autodesk Platform Services (APS) exige ativação separada.
+Versão 2.1 para gestão por trecho. O painel apresenta avanço, produção semanal, custos, bloqueios e medições pendentes. A demonstração usa dados fictícios. Obras salvas na conta são privadas e o uso de Autodesk Platform Services (APS) exige ativação separada.
+
+## Empreendimentos e projetos
+
+1. Entre com a mesma conta em cada aparelho. A tela **Empreendimentos** permite pesquisar por nome, cidade ou código. Confira o horário de gravação e o código antes de abrir ou excluir obras com nomes iguais. Uma nova inclusão com nome repetido pede confirmação.
+2. A última obra ativa aberta fica selecionada neste navegador e endereço por usuário. Em outro endereço ou aparelho, o Manny abre a obra ativa gravada mais recentemente. Selecione **Jardins de Évora · Demo** para voltar aos dados ilustrativos.
+3. Em **Projetos e arquivos**, use **Editar cadastro** para nome e localização. A importação só é gravada depois da conferência e da confirmação. Uma prévia iniciada na demonstração permite entrar na conta e criar uma obra com os desenhos selecionados. A obra começa sem os trechos e medições fictícios.
+4. As operações confirmadas são gravadas na nuvem. **Salvar** e **Salvar projetos** solicitam uma nova gravação da obra aberta. Aguarde a confirmação antes de fechar. Se a conexão cair, atualize a lista antes de repetir uma inclusão. Se outra sessão gravar primeiro, reabra a versão salva e confira os dados antes de refazer sua alteração.
+5. Para excluir uma obra inteira, abra **Empreendimentos**. Para recuperar, use **Lixeira → Restaurar**. Para retirar apenas um desenho e suas revisões, abra **Projetos e arquivos** e use **Excluir** no desenho atual. A opção **Lixeira de projetos → Restaurar** recupera o conjunto. Trechos permanecem com seus registros. Os vínculos voltam se os traçados continuarem compatíveis. Desenhos usados em quantitativos adotados ficam protegidos.
+
+Ambas as lixeiras são reversíveis e preservam os originais privados. Não há limpeza física de arquivos. O envio de originais e a gravação do cadastro são operações separadas. Uma falha entre as duas pode deixar arquivos privados sem vínculo. Tente novamente na mesma janela para aproveitar partes já enviadas. A versão 2.1 reutiliza a tabela e as permissões existentes, sem migração dos registros anteriores. Evite editar em versões anteriores, que não reconhecem as lixeiras.
 
 ## Rotina de campo
 

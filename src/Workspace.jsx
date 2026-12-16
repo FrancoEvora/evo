@@ -1,10 +1,12 @@
 import React from 'react';
-import {LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
+import {LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, Save, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
 import {today} from './model.js';
+import {dateLabel} from './projectStore.js';
 
 const groups=[
   ['Gestão',[
     ['overview','Painel da obra',LayoutDashboard],
+    ['directory','Empreendimentos',Building2],
     ['schedule','Planejamento',CalendarDays],
     ['order','Ordem do dia',FileCheck2],
     ['diary','Diário de obra',ClipboardList],
@@ -44,21 +46,26 @@ export function Sidebar({data,view,go,menu,setMenu,user,auth}){
   {menu&&<div className="mobile-backdrop" onClick={()=>setMenu(false)}/>}
  </>;
 }
-export function Topbar({row,view,projectList,openProject,toggle,auth,user,saving,create}){
+export function Topbar({row,view,projectList,openProject,toggle,auth,user,saving,create,loading,onSave,error}){
+ const nameCounts=new globalThis.Map();
+ for(const p of projectList)nameCounts.set(p.name,(nameCounts.get(p.name)||0)+1);
  return <header className="topbar">
   <div className="topbar-left">
     <button className="icon-button mobile-menu" aria-label="Abrir menu" onClick={toggle}><Menu size={22}/></button>
     <img className="mobile-symbol" src="/icon.svg" width="34" height="34" alt="Manny Obras"/>
     <span className="breadcrumb"><Building2 size={17}/>Évora Urbanismo<ChevronRight size={15}/></span>
-    <select className="project-select" aria-label="Selecionar projeto" value={row?.id||''} onChange={e=>openProject(e.target.value)} disabled={saving}>
-      <option value="">Jardins de Évora</option>
-      {projectList.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+    <select className="project-select" aria-label="Selecionar projeto" value={row?.id||''} onChange={e=>openProject(e.target.value)} disabled={saving||loading}>
+      <option value="">Jardins de Évora · Demo</option>
+      {projectList.map(p=><option key={p.id} value={p.id}>{p.name}{nameCounts.get(p.name)>1?' · '+p.id.slice(0,8).toUpperCase():''}</option>)}
     </select>
     {!row&&<span className="demo-tag" title="Projeto e dados ilustrativos, salvos neste navegador">Demonstração</span>}
   </div>
   <div className="topbar-right">
-    {(saving||row)&&<span className="save-status">{saving?<><Loader2 size={15} className="spin"/>Salvando…</>:<><Cloud size={16}/>Salvo na nuvem</>}</span>}
-    {!row&&view!=='projects'&&<button className="new-project" onClick={create}><Plus size={16}/>Novo projeto</button>}
+    {(saving||row)&&<span className={'save-status'+(error?' failed':'')} aria-live="polite">
+      {saving?<><Loader2 size={15} className="spin"/>Salvando…</>:error?'Falha ao salvar':<><Cloud size={16}/>Salvo · {dateLabel(row.updated_at)}</>}
+    </span>}
+    {row&&<button className={'save-now'+(error?' bad':'')} aria-label="Salvar obra" disabled={saving||loading} onClick={onSave}><Save size={15}/><span>Salvar</span></button>}
+    {!row&&!loading&&!['projects','directory'].includes(view)&&<button className="new-project" onClick={create}><Plus size={16}/>Novo empreendimento</button>}
     <button className="avatar-button" aria-label="Minha conta" onClick={auth}>{user?.email?.slice(0,2).toUpperCase()||'EV'}</button>
   </div>
  </header>;
@@ -72,7 +79,7 @@ export function Heading({view,go,data,create,register,exportReport,addSection,im
     {view==='overview'&&!!data.sections.length&&<button className="btn secondary" onClick={()=>go('order')}><FileCheck2 size={16}/>Ordem do dia</button>}
     {view==='overview'&&!data.sections.length&&<><button className="btn secondary" onClick={addSection}><PanelsTopLeft size={16}/>Novo trecho</button><button className="btn primary" onClick={importDrawings}><Plus size={16}/>Importar projetos</button></>}
     {['resources','costs','sections'].includes(view)&&<button className="btn secondary" onClick={exportReport}><Download size={16}/>Exportar custos</button>}
-    {view==='projects'&&<button className="btn primary" onClick={create}><Plus size={17}/>Novo projeto</button>}
+    {['directory','projects'].includes(view)&&<button className="btn primary" onClick={create}><Plus size={17}/>Novo empreendimento</button>}
     {canLog&&<button className="btn primary" onClick={register}><Plus size={17}/>Registrar execução</button>}
   </div>
  </div>;

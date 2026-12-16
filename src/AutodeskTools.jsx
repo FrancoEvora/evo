@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {FileText,Upload,Download} from 'lucide-react';
+import {FileText,Upload,Download,Trash2} from 'lucide-react';
 import {Modal} from './Forms';
 import {nativeFormat,nativeRoleLabel,MAX_NATIVE_BYTES,MAX_DWG_BYTES} from './autodesk';
 import {cadDisciplines} from './cadDiscipline';
@@ -30,7 +30,7 @@ export function NativeFileForm({file,initialRole,drawings,onSave,onClose}){
  </Modal>;
 }
 
-export function ProjectFile({file:f,onRead,onDownload,onAps,enabled}){
+export function ProjectFile({file:f,onRead,onDownload,onAps,enabled,onTrash}){
  const cad=f.cadImport, format=f.type==='xml'?'LandXML':f.type.toUpperCase();
  const [busy,setBusy]=useState(false);
  async function useFile(action){setBusy(true);try{await action(f);}finally{setBusy(false);}}
@@ -45,6 +45,7 @@ export function ProjectFile({file:f,onRead,onDownload,onAps,enabled}){
    {enabled&&<div className="cad-file-actions">
     {f.type==='dwg'&&!cad?.supersededBy&&<button className="text-button" disabled={busy} onClick={()=>useFile(onRead)}>{cad?'Ler outras camadas':'Ler planta DWG'}</button>}
     {['dwg','zip'].includes(f.type)&&f.size<=(f.type==='dwg'?MAX_DWG_BYTES:MAX_NATIVE_BYTES)&&<button className="text-button" disabled={busy} onClick={()=>onAps(f)}>Autodesk APS</button>}
+    {onTrash&&!cad?.supersededBy&&<button className="text-button trash-action" disabled={busy} onClick={()=>onTrash(f)} aria-label={'Excluir projeto '+f.name}><Trash2 size={15}/>Excluir projeto</button>}
    </div>}
   </div>
   <button className="icon-button" disabled={busy} aria-label={'Baixar '+f.name} onClick={()=>useFile(onDownload)}><Download size={18}/></button>

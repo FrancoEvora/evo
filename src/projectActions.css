@@ -1,0 +1,32 @@
+.project-warning,.project-info{display:grid;gap:10px;padding:14px;background:#fff5df;color:#794913;border-radius:8px;margin:12px 0;font:450 13px/1.55 Inter, sans-serif;overflow-wrap:anywhere}
+.project-info{color:#235f55;background:#eef8f5}
+.project-warning button{white-space:normal;justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
+.project-warning .check{margin:0}
+.trash-confirm{display:grid;gap:10px;overflow-wrap:anywhere}
+.trash-confirm p{font-size:13px;line-height:1.55;color:#4e6579}
+.trash-confirm h3{font-size:17px}
+.btn.trash-action,.text-button.trash-action{color:#ad422f}
+.hub .meta-tools{display:flex;align-items:center;flex-wrap:wrap;gap:5px 16px}
+.hub .meta-tools button{font-size:12px;min-height:38px}
+.hub .meta-tools small{color:var(--muted)}
+.hub .hub-tabs{flex-wrap:wrap}
+.hub .hub-tabs button{min-height:40px}
+.hub .trash-row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.hub .trash-row b{font-size:13px}
+.hub .trash-row small{display:block;color:var(--muted);margin-top:5px}
+.topbar .save-now{border:1px solid var(--border);color:#205b55;background:white;display:inline-flex;align-items:center;font-size:12px;gap:7px;padding:8px 12px;border-radius:7px;font-weight:600}
+.topbar .save-now:hover{background:#f1f8f6}
+.topbar .save-now.bad{color:#9e4135;border-color:#edbbad;background:#fff5ee}
+.topbar .save-status.failed{color:#ae3e2b}
+.topbar .save-status{font-size:11px}
+.danger-save{border:1px solid #f2cdbf;color:#893426;background:#fff4ee;border-radius:9px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;font-size:13px;line-height:1.5;padding:12px 16px;margin-bottom:14px}
+.danger-save span{flex:1;min-width:160px}
+.hub .op-title>div:first-child{min-width:0;overflow-wrap:anywhere}
+@media(max-width:1230px){.topbar-right{gap:10px}.topbar .breadcrumb{display:none}.topbar .save-status{font-size:10.5px}}
+@media(max-width:800px){.topbar .save-status{display:none}.topbar .save-now{padding:8px}.topbar .project-select{flex-shrink:1}.hub .meta-tools small{display:block;width:100%}}
+@media(max-width:500px){.topbar .save-now{font-size:11px;gap:4px;padding:9px 8px}.topbar .save-now span{display:none}.topbar .save-now:after{content:'Salvar'}.topbar-right{gap:7px}.topbar .topbar-left .project-select{min-width:0;max-width:100%}.hub .hub-tabs{gap:4px;padding-inline:8px}.hub .hub-tabs button{padding:6px;font-size:11px}.modal-actions{flex-wrap:wrap}}
+.hub .meta-tools{padding:7px 20px;border-bottom:1px solid var(--border)}
+.hub .meta-tools small{margin-left:auto;font-size:11px}
+.hub .meta-tools .trash-action,.hub .cad-file-actions .trash-action{color:#a4392d}
+.hub .cad-file-actions .trash-action:hover,.hub .meta-tools .trash-action:hover{background:#fff2ed}
+@media(max-width:800px){.hub .meta-tools{padding:9px 14px}.hub .meta-tools small{margin:0 0 8px}.hub .meta-tools button{font-size:11px}}
