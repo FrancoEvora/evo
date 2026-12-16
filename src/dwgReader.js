@@ -25,7 +25,8 @@ import {DwgReader} from '@node-projects/acad-ts';
 import {validateDwgHeader} from './autodesk.js';
 import {DXF_UNITS,INSUNITS} from './dxf.js';
 import {point,line,arc,bulgeArc,join,dist} from './cadGeometry.js';
-import {collectLabel,matchLabels} from './dwgLabels.js';
+import {collectLabel,matchLabels,linkBlocks} from './dwgLabels.js';
+import {readRegion} from './dwgRegion.js';
 
 const normalized=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
 const presentation=/^(PERFIL VIARIO|LAYOUT DETALHES|VIEWPORT|SECOES TRANSVERSAIS|DET PAV ASF SECOES|TREES|[0-9]+ COTA|C PGRAFICO|C PTERRENO|C PGREIDE)$/;
@@ -177,7 +178,7 @@ export function parseDWG(buffer,unitOverride=''){
      read(b.entities,blockTransform(e,xy),layer,id+'/',[...stack,b],sign*Math.sign(e.xScale*e.yScale));
      continue;
     }
-    if(type==='TEXT'||type==='MTEXT'){
+    if(type==='TEXT'||type==='MTEXT'||type==='MULTILEADER'){
      collectLabel(labels,e,id,key,xy);
      omit(type);
      continue;
@@ -185,6 +186,7 @@ export function parseDWG(buffer,unitOverride=''){
     let shape;
     if(type==='LINE')shape=line(xy(e.startPoint),xy(e.endPoint));
     else if(type==='ARC'||type==='CIRCLE')shape=readCurve(e,xy,sign);
+    else if(type==='REGION')shape=readRegion(e.acisData,xy,sign);
     else if(type==='LWPOLYLINE'||type==='POLYLINE'){
      shape=readPolyline(e,xy,sign);
      if(type==='POLYLINE'&&(e.flags&8))projected++;
@@ -199,8 +201,13 @@ export function parseDWG(buffer,unitOverride=''){
  // Traverse only model-space ownership. Layout legends can repeat the same engineering layers.
  read(doc.modelSpace.entities,p=>[p.x*factor,p.y*factor]);
  if(!features.length)throw Error('Nenhuma geometria DWG compatível no espaço de modelo. Confira referências externas, objetos Civil 3D e a exportação LandXML/DXF.');
+ const regions=features.filter(f=>f.entityType==='REGION').length;
+ if(regions)warnings.push('Contornos planos lidos em REGION (retas e arcos circulares) — '+regions+'.');
  const count=matchLabels(features,labels);
  if(count)warnings.push(count+' nomes sugeridos por textos do desenho. Confira os vínculos na planta.');
+ const {linked,limited}=linkBlocks(features);
+ if(linked)warnings.push('Vínculos de quadra sugeridos por contenção em planta — '+linked+' (tolerância de 1 cm). Confira os nomes e o uso indicado.');
+ if(limited)warnings.push('Limite de análise espacial atingido. Parte dos contornos ficou sem sugestão de quadra.');
  if(omitted.size)warnings.unshift('Fora da geometria importada — '+[...omitted].slice(0,40).map(([k,v])=>v+' '+k).join(', ')+'.');
  for(const [reason,{count,example}] of [...problems].slice(0,12))warnings.push(reason+' ('+count+' ×, exemplo '+example+').');
  if(errors)warnings.unshift(errors+' falhas de leitura'+(unreadTypes.size?' ('+[...unreadTypes].slice(0,8).join(', ')+')':'')+'. O desenho pode estar incompleto.');

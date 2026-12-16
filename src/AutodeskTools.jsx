@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {FileText,Upload,Download} from 'lucide-react';
 import {Modal} from './Forms';
-import {nativeFormat,nativeRoleLabel,MAX_NATIVE_BYTES} from './autodesk';
+import {nativeFormat,nativeRoleLabel,MAX_NATIVE_BYTES,MAX_DWG_BYTES} from './autodesk';
 import {cadDisciplines} from './cadDiscipline';
 import {num} from './model';
 
@@ -24,7 +24,7 @@ export function NativeFileForm({file,initialRole,drawings,onSave,onClose}){
   <div className="info-box"><FileText size={20}/><span>Esta etapa só guarda o original. Nenhuma geometria será adicionada à planta ou enviada à Autodesk.</span></div>
   {format==='zip'?<label className="field"><span>Desenho principal do pacote</span><select value={root} onChange={e=>setRoot(e.target.value)}>{drawings.map(name=><option key={name}>{name}</option>)}</select></label>:
    <label className="field"><span>Finalidade do arquivo</span><select value={role} disabled={busy} onChange={e=>setRole(e.target.value)}>{format==='dwg'&&<option value="roads">Sistema viário</option>}<option value="complementary">Projeto complementar</option></select></label>}
-  <p className="form-hint">DWG até 50 MB. ZIP e RVT até 10 MB. O processamento opcional da Autodesk aceita DWG ou ZIP de até 10 MB.</p>
+  <p className="form-hint">DWG até 50 MB. ZIP e RVT até 10 MB. O envio opcional à Autodesk aceita DWG de até 50 MB e ZIP de até 10 MB.</p>
   {error&&<div className="form-error" role="alert">{error}</div>}
   <div className="modal-actions"><button className="btn secondary" disabled={busy} onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await onSave(file,role,root);onClose();}catch(e){setError(e.message);}finally{setBusy(false);}}}>{busy?'Guardando…':'Guardar arquivo original'}</button></div>
  </Modal>;
@@ -44,7 +44,7 @@ export function ProjectFile({file:f,onRead,onDownload,onAps,enabled}){
    {f.nativeSource?.rootFilename&&<small>Principal · {f.nativeSource.rootFilename}</small>}
    {enabled&&<div className="cad-file-actions">
     {f.type==='dwg'&&!cad?.supersededBy&&<button className="text-button" disabled={busy} onClick={()=>useFile(onRead)}>{cad?'Ler outras camadas':'Ler planta DWG'}</button>}
-    {['dwg','zip'].includes(f.type)&&f.size<=MAX_NATIVE_BYTES&&<button className="text-button" disabled={busy} onClick={()=>onAps(f)}>Autodesk APS</button>}
+    {['dwg','zip'].includes(f.type)&&f.size<=(f.type==='dwg'?MAX_DWG_BYTES:MAX_NATIVE_BYTES)&&<button className="text-button" disabled={busy} onClick={()=>onAps(f)}>Autodesk APS</button>}
    </div>}
   </div>
   <button className="icon-button" disabled={busy} aria-label={'Baixar '+f.name} onClick={()=>useFile(onDownload)}><Download size={18}/></button>

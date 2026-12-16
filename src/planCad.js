@@ -71,6 +71,7 @@ export function zoomAtCenter(zoom,pan,next) {
 }
 
 const propertyNames={
+  blockName:'Quadra sugerida',blockHandle:'Contorno da quadra',blockLabelHandle:'Texto da quadra',
   block:'Bloco',landUse:'Uso indicado',labelHandle:'Texto de origem',elevationMeters:'Cota do ponto',
   oID:'Identificador',curved:'Curvo',thicknessMeters:'Espessura',structureLengthMeters:'Comprimento da estrutura',alignmentRef:'Alinhamento de referência',
   diameterValue:'Diâmetro de origem',widthValue:'Largura de origem',heightValue:'Altura de origem',
@@ -126,7 +127,7 @@ export function nearbyCad(entries,[x,y],tolerance) {
 // Keep only short identifiers that fit inside the polygon. Dense areas become
 // legible on zoom, without placing an identifier inside a neighbouring lot.
 function lotLabel({label,name,points}) {
-  const text=String(label||name||'').match(/^(?:lote\s*)?([0-9]{1,5}[a-z]?)$/i)?.[1];
+  const text=String(label||name||'').replace(/^Quadra [A-Z0-9]{1,5} · /i,'').match(/^(?:lote\s*)?([0-9]{1,5}[a-z]?)$/i)?.[1];
   if(!text||points.length<3)return null;
   let cx=0,cy=0,total=0;
   for(let i=0;i<points.length;i++) {

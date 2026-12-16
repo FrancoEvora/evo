@@ -250,3 +250,14 @@ test('overlapping representations can be calculated separately while retaining a
  assert.equal(next.roads.length,2);
  assert.equal(next.sections.length,1);
 });
+
+test('revisão preserva geometria usada em quantitativo adotado ou bloqueia a troca',()=>{
+ const first=urban()(blank());
+ const id=first.next.lots[0].id;
+ const data=persist({...first.next,sections:[{id:'S',name:'Área 01',target:100,unit:'m²',points:[],takeoff:{items:[{id}]}}]});
+ const replaceId=first.record.id;
+ assert.throws(()=>urban(2,{lotWidth:11})(data,{replaceId}),/quantitativo adotado/);
+ const second=urban(2)(data,{replaceId});
+ assert.equal(second.next.lots[0].id,id);
+ assert.equal(second.next.sections[0].target,100);
+});

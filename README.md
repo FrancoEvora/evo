@@ -1,16 +1,35 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 1.6 para gestão de obras por trecho, com planta humanizada interativa, execução, recursos e custos.
+Versão 2.0 para gestão por trecho. O painel apresenta avanço, produção semanal, custos, bloqueios e medições pendentes. A demonstração usa dados fictícios. Obras salvas na conta são privadas e o uso de Autodesk Platform Services (APS) exige ativação separada.
+
+## Rotina de campo
+
+1. Em **Projetos e arquivos**, importe a base e revise os avisos de cada desenho. No celular ou tablet, **Mais** abre o menu completo.
+2. Na **Planta da obra**, escolha os eixos e gere os trechos. Em **Quantitativos**, filtre por desenho e camada. Selecione objetos inteiros e confira as dimensões antes de adotar a meta. A memória preserva a revisão do original e a seleção. O CSV é para conferência.
+3. Em **Planejamento**, cadastre datas, meta, responsável e capacidade por dia. Informe o pré-requisito ou o motivo de um impedimento. O calendário considera dias corridos. Uma reprogramação preserva a meta encerrada e o motivo da transferência do saldo.
+4. Em **Ordem do dia**, escolha a data e a equipe. Confira conflitos de agenda, materiais e equipamentos. Imprima em A4 ou salve em PDF pelo navegador. O saldo reservado é por trecho e reflete a posição atual.
+5. Registre a execução e aprove ou rejeite as medições no **Diário de obra**. O PPC é o percentual de compromissos cumpridos entre os que terminaram na semana antes de hoje. Atribuição pela data de execução, com quantidade aprovada. As pendências consomem saldo sem gerar avanço aprovado.
+6. Use **Recursos** para manter o consumo e o estoque. O planejamento estima a demanda proporcional à meta por executar, considerando primeiro os compromissos anteriores em aberto. Em **Custos e despesas**, acompanhe o incorrido e a previsão final.
+
+Projetos sem programação continuam válidos. A agenda e as memórias ficam no documento da obra, com a mesma verificação de revisão. A demonstração de quantitativos é isolada da obra e descartada ao sair. Os dados de projetos reais não são migrados nem reclassificados automaticamente.
+
+## Origem e limites do levantamento
+
+A leitura local de DWG aceita contornos REGION simples e horizontais de uma face, sem furos, com retas ou arcos compatíveis. Usa os textos para sugerir identificações e a contenção em planta para sugerir quadras. As áreas públicas e os elementos sem identificação exigem conferência. A geometria dos objetos proprietários do Civil 3D pode estar ausente.
+
+Linhas paralelas de tubos com pareamento compatível geram um eixo horizontal **estimado**. A proximidade de um trecho não recorta as geometrias. O cálculo considera o objeto todo. Conversões para área ou volume dependem da largura, espessura e fator informados pelo usuário. Há proteção contra adoção duplicada, substituição de elementos vinculados e troca da meta CAD de trechos já medidos.
+
+**Autodesk APS** verifica a configuração do servidor e testa a autenticação sem enviar desenhos. O envio de DWG ou ZIP é uma ação separada por arquivo. A consulta retorna vistas e propriedades, com correspondência por identificador quando disponível. Não há garantia de reconstrução dos objetos de autoria do Civil 3D. Veja [configuração, limites e testes](docs/aps.md).
 
 ## Funcionalidades
 
 - Planta SVG humanizada de demonstração, seleção de trechos e lotes, zoom, arraste e visualização técnica.
-- Desenho e ajuste manual; geração automática de trechos a partir de vias importadas em DWG, LandXML e DXF.
+- Desenho, ajuste manual e geração automática de trechos a partir de vias importadas em DWG, LandXML e DXF.
 - Leitura local de geometria 2D em DWG, histórico de revisões, originais privados e consulta opcional de propriedades pela Autodesk.
 - Cadastro de trechos, responsáveis, prazos e impedimentos.
 - Diário com execução informada, aprovação/rejeição e histórico.
 - Materiais, mão de obra, equipamentos, serviços, custos indiretos e reservas por trecho.
-- Recursos planejados, utilizados e estoque reservado; saldo a comprar.
+- Recursos planejados, utilizados, estoque reservado e saldo a comprar.
 - Seleção automática e explicável de elementos CAD, com ajustes manuais e classificações reutilizáveis por projeto.
 - Próximos passos do planejamento: quantitativos pendentes, trechos sem recursos e cadastros incompletos.
 - Despesas incorridas, pagamentos e saldo a pagar sem duplicação de custo.
@@ -28,7 +47,7 @@ Custo para concluir = soma de max(0, quantidade planejada − utilizada) × pre�
 Previsão final = despesas incorridas + custo para concluir.
 O estoque não reduz o custo de execução restante; ele reduz a necessidade de compra. Atualizar consumo e despesas é necessário para uma previsão coerente. Não há previsão de fluxo de caixa nesta versão. Preços são informados pelo usuário; não há pesquisa automática de mercado.
 
-O avanço global é ponderado pelo orçamento atual; unidades físicas de serviços diferentes nunca são somadas. Só medições aprovadas alteram o avanço. Registros acima da quantidade prevista são rejeitados.
+O avanço global é ponderado pelo orçamento atual dos trechos com quantidade conferida e peso positivo. O painel informa a cobertura quando parcial. Unidades físicas diferentes são mantidas separadas. Só medições aprovadas alteram o avanço. Registros acima da quantidade prevista são rejeitados.
 
 ## Importar e revisar projetos
 

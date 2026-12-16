@@ -47,8 +47,14 @@ export function classifyCadFeature(feature,format,rules=[],discipline='outros'){
  return result('ignore','Função não identificada com segurança. Se necessário, classifique manualmente.',true);
 }
 export function analyzeCadImport(parsed,rules=[],extent=null){
+ const hasBlocks=parsed.format==='dwg'&&parsed.features.some(f=>
+  f.properties?.blockHandle||f.closed&&f.properties?.labelHandle&&/^Quadra /i.test(f.name)&&/\bQUADRAS?\b/.test(normalizeLayer(f.layer))
+ );
  const decisions=Object.fromEntries(parsed.features.map(f=>{
-  const decision=classifyCadFeature(f,parsed.format,rules,parsed.discipline);
+  let decision=classifyCadFeature(f,parsed.format,rules,parsed.discipline);
+  if(hasBlocks&&decision.role==='lots'&&!f.properties?.blockHandle&&!f.properties?.labelHandle&&/\bLOTES?\b/.test(normalizeLayer(f.layer))){
+   decision={role:'reference',review:true,reason:'Contorno sem identificação de lote nem vínculo com quadra. Confira se pertence à legenda ou à planta.'};
+  }
   if(extent&&decision.role!=='ignore'){
    const [x,y,X,Y]=extent;
    const margin=Math.hypot(X-x,Y-y)*.05;

@@ -22,6 +22,7 @@ function releaseSource(data,previous,nextId) {
 // inherit identifiers used by existing measurements. No section is ever rewritten.
 function reconcile(previous,data,prepared) {
   const roadIds=new Set(data.sections.map(s=>s.roadId));
+  const takeoffIds=new Set(data.sections.flatMap(s=>s.takeoff?.items?.map(i=>i.id)||[]));
   let retained=0,removed=0,added=0;
   const affected=[];
   for(const [key,batch] of [['roads',prepared.roads],['lots',prepared.lots],['cadDetails',prepared.details]]) {
@@ -33,6 +34,11 @@ function reconcile(previous,data,prepared) {
       const k=signature(item),prior=byKey.get(k);
       if(!prior){added++;continue;}
       item.id=prior.id; retained++;byKey.delete(k);
+    }
+    if(takeoffIds.size){
+      const activeIds=new Set(batch.map(item=>item.id));
+      const missing=old.filter(item=>takeoffIds.has(item.id)&&!activeIds.has(item.id));
+      if(missing.length)throw Error('Revisão bloqueada. Há objetos de um quantitativo adotado que foram alterados ou removidos. Confira os trechos vinculados antes de trocar o desenho.');
     }
     removed+=byKey.size;
     if(key==='roads')for(const item of byKey.values())if(roadIds.has(item.id))affected.push(item.name);

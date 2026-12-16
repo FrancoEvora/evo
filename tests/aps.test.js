@@ -5,6 +5,8 @@ import {crc32} from 'node:zlib';
 import handler from '../api/aps.js';
 import {ApsError,handleAps} from '../server/aps.js';
 import {listZipDrawings} from '../server/apsZip.js';
+import {originalParts} from '../src/cadFiles.js';
+import {apsPageSize,importedByHandle,dwgHandle} from '../src/apsMatch.js';
 
 const owner = '11111111-1111-4111-a111-111111111111';
 const projectId = '22222222-2222-4222-a222-222222222222';
@@ -55,6 +57,8 @@ function mock(bytes=dwg,type='dwg') {
         return Response.json([project]);
       }
       if (p==='/storage/v1/object/authenticated/manny-files/'+file.path) return new Response(bytes,{status:config.storageCode||200});
+      const part=file.parts?.find(part=>p==='/storage/v1/object/authenticated/manny-files/'+part.path);
+      if (part) return new Response(bytes.subarray(part.start,part.end-(config.short?1:0)));
     }
     if (hostname==='bucket.s3-accelerate.amazonaws.com') {
       assert.equal(method,'PUT');
@@ -66,7 +70,8 @@ function mock(bytes=dwg,type='dwg') {
     if (p==='/authentication/v2/token') {
       assert.equal(options.headers.Authorization,'Basic '+Buffer.from('client:private').toString('base64'));
       assert.equal(options.body.get('grant_type'),'client_credentials');
-      return Response.json({access_token:'server-only'});
+      config.scope=options.body.get('scope');
+      return Response.json({access_token:'server-only'},{status:config.oauthCode||200});
     }
     assert.equal(options.headers.Authorization,'Bearer server-only');
     if (p.endsWith('/details')) return Response.json({bucketOwner:'client',policyKey:'transient'},{status:config.bucket?200:404});
@@ -89,11 +94,18 @@ function mock(bytes=dwg,type='dwg') {
       return Response.json({result:'success'});
     }
     if (p.endsWith('/metadata')) return Response.json({data:{metadata:[{role:'2d',name:'Folha',guid:'1'},{role:'2d',name:'Model',guid:'2'}]}});
-    if (p.endsWith('/metadata/2/properties')) return Response.json({data:{collection:config.collection}},{status:config.propertiesCode||200});
+    if (/\/metadata\/[12]\/properties$/.test(p)) return Response.json({data:{collection:config.collection}},{status:config.propertiesCode||200});
+    if (p.endsWith('/metadata/2')) return Response.json({data:{objects:config.tree}},{status:config.treeCode||200});
+    if (p.endsWith('/metadata/2/properties:query')) {
+      assert.equal(method,'POST');
+      config.query=JSON.parse(options.body);
+      return Response.json({pagination:{totalResults:config.total},data:{collection:config.collection}});
+    }
     assert.fail('Chamada imprevista: '+url);
   };
   const run = (action,other={}) => handleAps({projectId,fileId,action,...other},session,{env,fetcher});
-  return {env,file,project,calls,jobs,config,run};
+  const setup=action=>handleAps({action},session,{env,fetcher});
+  return {env,file,project,calls,jobs,config,run,setup};
 }
 
 test('Endpoint exige POST, JSON e sessão, além de não armazenar respostas em cache',async()=>{
@@ -160,7 +172,7 @@ test('DWG por cadImport, envio simultâneo e manifesto existente não repetem a 
   assert.equal(jobs.length,1);
 });
 
-test('Metadados da vista Model são limitados, sem tokens ou referências de envio',async()=>{
+test('Todas as páginas e vistas ficam acessíveis sem tokens ou referências de envio',async()=>{
   const {config,run}=mock();
   config.manifest={status:'success',derivatives:[{children:[{messages:[{type:'warning',message:'confidencial.dwg'}]}]}]};
   config.propertiesCode=202;
@@ -171,9 +183,13 @@ test('Metadados da vista Model são limitados, sem tokens ou referências de env
   assert.equal(result.view,'Model');
   assert.match(result.message,/ressalvas/);
   assert.equal(result.total,30);
-  assert.equal(result.sample.length,20);
-  assert.equal(result.sample[0].properties[1].value,'200 mm');
-  assert.equal(result.truncated,true);
+  assert.equal(result.objects.length,apsPageSize);
+  assert.equal(result.objects[0].properties[1].value,'200 mm');
+  assert.equal(result.views.length,2);
+  const next=await run('properties',{page:2,viewId:'2'});
+  assert.equal(next.objects[0].id,apsPageSize+1);
+  assert.equal(next.objects.length,30-apsPageSize);
+  assert.equal((await run('properties',{viewId:'1'})).view,'Folha');
   assert.doesNotMatch(JSON.stringify(result),/server-only|private|amazonaws|confidencial/);
 });
 
@@ -190,4 +206,167 @@ test('ZIP aceita caminhos relativos, verifica a escolha da raiz e envia parâmet
   await run('start',{confirmed:true});
   assert.equal(jobs[0].input.rootFilename,root);
   assert.equal(jobs[0].input.compressedUrn,true);
+});
+
+test('Configuração confere sessão e autorização. Teste emite só um token de leitura, sem acessar projetos ou objetos',async()=>{
+  const {setup,env,config,calls}=mock();
+  config.session=false;
+  await assert.rejects(setup('status'),err(401));
+  config.session=true;
+  delete env.APS_CLIENT_SECRET;
+  const disabled=await setup('test');
+  assert.deepEqual(disabled.missing,['APS_CLIENT_SECRET']);
+  assert.equal(disabled.configured,false);
+  assert.equal(disabled.status,'disabled');
+  env.APS_CLIENT_SECRET='private';
+  env.APS_ALLOWED_USER_IDS=fileId;
+  await assert.rejects(setup('test'),err(403));
+  env.APS_ALLOWED_USER_IDS=owner;
+  assert.equal((await setup('status')).status,'ready');
+  assert.ok(calls.every(c=>c==='GET /auth/v1/user'));
+  calls.length=0;
+  const connected=await setup('test');
+  assert.equal(connected.status,'connected');
+  assert.equal(connected.configured,true);
+  assert.doesNotMatch(JSON.stringify(connected),/server-only|private|access_token|client/);
+  assert.doesNotMatch(config.scope,/write|create/);
+  assert.deepEqual(calls,['GET /auth/v1/user','POST /authentication/v2/token']);
+  config.oauthCode=401;
+  await assert.rejects(setup('test'),err(502));
+});
+
+test('DWG de 50 MiB é recomposto na ordem sem enviar partes ou caminhos ao APS',async()=>{
+  const bytes=Buffer.alloc(50*1024*1024);
+  dwg.copy(bytes);
+  for (let i=1024;i<bytes.length;i+=1024*1024) bytes[i]=i%59;
+  const {run,calls,file,jobs}=mock(bytes);
+  delete file.path;
+  Object.assign(file,originalParts(owner+'/'+projectId+'/'+fileId,file,'dwg'));
+  assert.equal(file.parts.length,9);
+  assert.equal((await run('status')).status,'not-started');
+  assert.ok(!calls.some(c=>c.includes('/storage/')));
+  await run('start',{confirmed:true,sourceHash:digest(bytes)});
+  assert.equal(calls.filter(c=>c.includes('/storage/')).length,9);
+  assert.equal(calls.filter(c=>c.startsWith('PUT ')).length,1);
+  assert.equal(jobs.length,1);
+});
+
+test('Partes adulteradas, trocadas, truncadas ou de outro projeto impedem envio',async()=>{
+  const bytes=Buffer.alloc(11*1024*1024);
+  dwg.copy(bytes);
+  const {run,file,config,calls}=mock(bytes);
+  delete file.path;
+  const {parts}=originalParts(owner+'/'+projectId+'/'+fileId,file,'dwg');
+  file.parts=parts;
+  const start=()=>run('start',{confirmed:true});
+  for(const bad of [
+    [parts[1],parts[0]],parts.slice(0,1),[parts[0],parts[0]],
+    [parts[0],{...parts[1],start:1}],
+    [parts[0],{...parts[1],path:parts[1].path.replace(owner,storedAs)}],
+    [parts[0],{...parts[1],path:parts[1].path.replace(projectId,storedAs)}],
+    [parts[0],{...parts[1],path:parts[1].path.replace(fileId,storedAs)}],
+    [parts[0],{...parts[1],path:parts[1].path+'?invalid'}]
+  ]) {
+    file.parts=bad;
+    await assert.rejects(start(),err(404));
+  }
+  file.parts=parts;
+  await assert.rejects(run('start',{confirmed:true,sourceHash:digest('antiga')}),err(409));
+  file.size=50*1024*1024+1;
+  await assert.rejects(start(),err(422));
+  file.size=bytes.length;
+  assert.ok(!calls.some(c=>c.includes('/storage/')||c.includes('/token')));
+  config.short=true;
+  await assert.rejects(start(),err(409));
+  config.short=false;
+  bytes[bytes.length-1]=1;
+  await assert.rejects(start(),err(409));
+  assert.ok(!calls.some(c=>c.includes('signeds3')||c.startsWith('PUT ')||c.endsWith('/job')));
+});
+
+test('Consulta por camada, propriedade, nome e ID com controle de vista e entrada',async()=>{
+  const {config,run,calls}=mock();
+  config.manifest={status:'success'};
+  config.collection.push({objectid:4,name:'Poço de visita',properties:{General:{Layer:'Rede pluvial',Material:'Concreto'}}});
+  for (const search of ['poço','POCO','Rede pluvial','concreto','#4']) {
+    const result=await run('properties',{search});
+    assert.deepEqual(result.objects.map(row=>row.id),[4]);
+  }
+  assert.equal((await run('properties',{search:'diametro'})).total,1);
+  assert.equal((await run('properties',{search:'inexistente'})).total,0);
+  await assert.rejects(run('properties',{viewId:'3'}),err(422));
+  for (const bad of [{page:0},{page:2.5},{viewId:'1/../2'},{viewId:['1']},{search:'#'+'9'.repeat(50)},
+    {search:'a'.repeat(101)},{targeted:'true'},{urn:'qualquer'},{query:{$eq:['name','abc']}}]) {
+    await assert.rejects(run('properties',bad),err(400));
+  }
+  assert.ok(!calls.some(c=>c.includes('/storage/')||c.startsWith('PUT ')||c.endsWith('/job')));
+});
+
+test('Vista muito grande permite paginação pela árvore e pesquisa diretamente na Autodesk',async()=>{
+  const {config,run}=mock();
+  config.manifest={status:'success'};
+  config.propertiesCode=413;
+  config.tree=[{objectid:1,objects:Array.from({length:26},(_,i)=>({objectid:i+1}))}];
+  let result=await run('properties',{page:2});
+  assert.equal(result.targeted,true);
+  assert.equal(result.total,26);
+  assert.deepEqual(config.query,{query:{$in:['objectid',26]},pagination:{offset:0,limit:25},payload:'text'});
+  config.treeCode=413;
+  result=await run('properties');
+  assert.equal(result.needsSearch,true);
+  config.total=200;
+  result=await run('properties',{page:3,search:'Tubo',targeted:true});
+  assert.equal(result.total,200);
+  assert.deepEqual(config.query.query,{$prefix:['name','Tubo']});
+  assert.deepEqual(config.query.pagination,{offset:50,limit:25});
+  await run('properties',{search:'#82',targeted:true});
+  assert.deepEqual(config.query.query,{$in:['objectid',82]});
+});
+
+test('Correlação exige handle explícito único, arquivo, revisão, espaço do modelo e origem DWG',async()=>{
+  const {config,file,run}=mock();
+  config.manifest={status:'success'};
+  file.cadImport={sha256:file.nativeSource.sha256};
+  config.collection=[
+    {objectid:1,name:'Tubo',properties:{General:{Handle:'00aB',Layer:'DRE'}}},
+    {objectid:2,name:'AC',externalId:'AC',properties:{General:{ID:'AC'}}},
+    {objectid:3,properties:{General:{Handle:'10/12'}}},
+    {objectid:4,properties:{General:{Handle:'BD'},Other:{Handle:'AB'}}},
+    {objectid:5,name:'duplo',properties:{General:{Handle:'CD'}}},
+    {objectid:6,name:'outro',properties:{General:{Handle:'CD'}}},
+    {objectid:7,properties:{General:{Handle:13}}},
+    {objectid:8,properties:{General:{Handle:'FF',Xref:'outro.dwg'}}}
+  ];
+  const result=await run('properties');
+  assert.deepEqual(result.objects.map(row=>row.handle),['AB','','','','','','','']);
+  assert.equal((await run('properties',{search:'duplo'})).objects[0].handle,'');
+  assert.equal(dwgHandle('0'),'');
+  const source={format:'dwg',fileId,sha256:digest(dwg),objectId:'AB',layer:'DRE'};
+  const data={cadDetails:[{name:'Linha de rede',source}]};
+  const find=(overrides={})=>importedByHandle(data,file,{...result,...overrides}).get('AB');
+  assert.equal(find().name,'Linha de rede');
+  for (const invalid of [{view:'Folha'},{targeted:true},{sourceHash:digest('outro')}]) assert.ok(!find(invalid));
+  for (const invalid of [{format:'dxf'},{objectId:'1/AB'},{fileId:owner},{sha256:digest('outro')}]) {
+    data.cadDetails[0].source={...source,...invalid}; assert.ok(!find());
+  }
+  data.cadDetails[0].source=source;
+  data.roads=[{source}];
+  assert.ok(!find());
+});
+
+test('Busca encontra propriedades fora do recorte e sinaliza quando há campos omitidos',async()=>{
+  const {config,run}=mock();
+  config.manifest={status:'success'};
+  const props=Object.fromEntries(Array.from({length:80},(_,i)=>['Campo '+i,'Valor '+i]));
+  config.collection=[{objectid:4,name:'Caixa',properties:{Dados:props}}];
+  const found=await run('properties',{search:'valor 79'});
+  assert.equal(found.total,1);
+  assert.equal(found.objects[0].properties[0].value,'Valor 79');
+  assert.equal(found.objects[0].properties.length,48);
+  assert.equal(found.objects[0].partial,true);
+  config.propertiesCode=404;
+  const unavailable=await run('properties');
+  assert.equal(unavailable.unavailable,true);
+  assert.equal(unavailable.views.length,2);
+  assert.deepEqual(unavailable.objects,[]);
 });
