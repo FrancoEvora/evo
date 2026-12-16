@@ -1,5 +1,5 @@
 import React from 'react';
-import {Calculator, LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, Save, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
+import {Calculator, LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, RefreshCw, Save, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
 import {today} from './model.js';
 import {dateLabel} from './projectStore.js';
 
@@ -66,6 +66,7 @@ export function Topbar({row,pending,view,projectList,openProject,toggle,auth,use
     {(saving||row)&&<span className={'save-status'+(error?' failed':'')} aria-live="polite">
       {saving?<><Loader2 size={15} className="spin"/>Salvando…</>:error?'Falha ao salvar':pending?'Alterações sem salvar':<><Cloud size={16}/>Salvo · {dateLabel(row.updated_at)}</>}
     </span>}
+    {row&&<button className="icon-button sync-now" title="Atualizar com a última versão salva na nuvem" aria-label="Atualizar obra" disabled={pending||saving||loading} onClick={()=>openProject(row.id,view)}><RefreshCw size={17} className={loading?'spin':''}/></button>}
     {row&&<button className={'save-now'+(error?' bad':'')} aria-label="Salvar obra" disabled={saving||loading} onClick={onSave}><Save size={15}/><span>Salvar</span></button>}
     {!row&&!loading&&!['projects','directory'].includes(view)&&<button className="new-project" onClick={create}><Plus size={16}/>Novo empreendimento</button>}
     <button className="avatar-button" aria-label="Minha conta" onClick={auth}>{user?.email?.slice(0,2).toUpperCase()||'EV'}</button>
@@ -74,7 +75,7 @@ export function Topbar({row,pending,view,projectList,openProject,toggle,auth,use
 }
 export function Heading({view,go,data,create,register,exportReport,addSection,importDrawings}){
  const date=new Date(today()+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
- const canLog=['overview','diary'].includes(view)&&!!data.sections.length;
+ const canLog=view==='overview';
  return <div className="page-heading">
   <div><h1>{labels[view]}</h1>{view==='overview'&&<p className="today-label">{date}</p>}</div>
   <div className="heading-actions">
@@ -83,13 +84,13 @@ export function Heading({view,go,data,create,register,exportReport,addSection,im
     {['resources','costs'].includes(view)&&<button className="btn secondary" onClick={()=>go('budget')}><Calculator size={16}/>Orçamento por trecho</button>}
     {['resources','costs','sections'].includes(view)&&<button className="btn secondary" onClick={exportReport}><Download size={16}/>Exportar custos</button>}
     {['directory','projects'].includes(view)&&<button className="btn primary" onClick={create}><Plus size={17}/>Novo empreendimento</button>}
-    {canLog&&<button className="btn primary" onClick={register}><Plus size={17}/>Registrar execução</button>}
+    {canLog&&<button className={data.sections.length?'btn primary':'btn secondary'} onClick={register}><Plus size={17}/>{data.sections.length?'Registrar execução':'Execução avulsa'}</button>}
   </div>
  </div>;
 }
 
 export function FieldNav({view,go,menu}){
- const shortcuts=[['overview','Painel',LayoutDashboard],['schedule','Planejar',CalendarDays],['order','Hoje',FileCheck2],['map','Planta',Map]];
+ const shortcuts=[['overview','Painel',LayoutDashboard],['schedule','Planejar',CalendarDays],['order','Hoje',FileCheck2],['map','Planta',Map],['diary','Diário',ClipboardList]];
  return <nav className="field-nav" aria-label="Atalhos de campo">
   {shortcuts.map(([id,title,Icon])=><button key={id} aria-current={(view==='define'?'takeoff':view)===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/>{title}</button>)}
   <button onClick={menu}><Menu size={19}/>Mais</button>

@@ -157,3 +157,27 @@ test('prévia salva só após confirmar o destino, com caminhos da conta e nova 
   assert.deepEqual(next.files.map(f=>f.path),paths.slice(0,2));
   assert.equal(batch.next.files[0].path,'temp/a');
 });
+
+test('tablet envia uma única revisão com a avulsa e a web a recupera apenas se mudou',async()=>{
+  const {addEntry,today}=await import('../src/model.js');
+  const {readNewerProject}=await import('../src/projectStore.js');
+  let stored=structuredClone(alpha);
+  const client=api((query,method,body)=>{
+    assert.equal(query.get('owner_id'),'eq.'+user.id);
+    assert.equal(query.get('id'),'eq.'+alpha.id);
+    if(method==='PATCH'){
+      assert.equal(query.get('revision'),'eq.1');
+      assert.equal(body.data.entries.length,0);
+      assert.equal(body.data.standaloneEntries.length,1);
+      stored={...stored,...body};
+    }
+    return {result:method==='PATCH'?summary(stored):[query.get('select')==='revision'?{revision:stored.revision}:stored]};
+  });
+  assert.equal(await readNewerProject(client,user,alpha),null);
+  const next=addEntry(alpha.data,{kind:'standalone',date:today(),activity:'Limpeza'});
+  const tablet=await writeProject(client,user,alpha,next,'Execução salva');
+  const web=await readNewerProject(client,user,alpha);
+  assert.equal(web.revision,2);
+  assert.deepEqual(web.data.entries,tablet.data.entries);
+  assert.equal(await readNewerProject(client,user,web),null);
+});

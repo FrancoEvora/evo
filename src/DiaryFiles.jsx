@@ -1,0 +1,178 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
+import {Camera,Download,Eye,FileText,Image as ImageIcon,Paperclip,X} from 'lucide-react';
+import {download} from './model.js';
+import {
+  diaryAccept,diaryFileType,diaryKinds,MAX_DIARY_FILES,prepareDiaryFile,retrieveDiaryFile
+} from './diaryFiles.js';
+import './diaryFiles.css';
+
+const sizeLabel = bytes => {
+  const mb=bytes>=1024*1024;
+  return (mb?bytes/1048576:Math.max(1,bytes/1024)).toLocaleString('pt-BR',{maximumFractionDigits:1})+(mb?' MB':' KB');
+};
+const isPhoto = mime=>mime.startsWith('image/');
+const previewable = mime => isPhoto(mime) || (
+  mime==='application/pdf' && typeof navigator!=='undefined' &&
+  navigator.pdfViewerEnabled && !globalThis.MannyAndroid &&
+  !/Android/i.test(navigator.userAgent+' '+navigator.userAgentData?.platform)
+);
+
+function ChooseFiles({icon:Icon,label,disabled,onFiles,...options}) {
+  const input=useRef(null);
+  return <>
+    <input type="file" hidden tabIndex={-1} ref={input} {...options} aria-label={label}
+      disabled={disabled} onChange={event=>{
+        const files=Array.from(event.target.files);
+        event.target.value='';
+        if(files.length) onFiles(files);
+      }}/>
+    <button type="button" className="btn secondary small" disabled={disabled} onClick={()=>input.current.click()}>
+      <Icon size={16} aria-hidden/>{label}
+    </button>
+  </>;
+}
+
+function useLocalURL(blob) {
+  const [url,setUrl]=useState(null);
+  useEffect(()=>{
+    if (!blob) return;
+    const current=URL.createObjectURL(blob);
+    setUrl(current);
+    return ()=>URL.revokeObjectURL(current);
+  },[blob]);
+  return url;
+}
+
+function Preview({blob,name,close}) {
+  const ref=useRef(null);
+  const url=useLocalURL(blob);
+  useEffect(()=>{
+    const dialog=ref.current;
+    dialog.showModal();
+    return ()=>dialog.close();
+  },[]);
+  return createPortal(
+    <dialog className="df-dialog" ref={ref} onCancel={close} aria-label={name}>
+      <div className="df-tools">
+        <strong>{name}</strong>
+        <button type="button" className="btn secondary small" onClick={()=>download(name,blob,blob.type)}>
+          <Download size={16}/>Baixar
+        </button>
+        <button type="button" className="icon-button" aria-label="Fechar visualização" onClick={close}><X size={19}/></button>
+      </div>
+      {url && (isPhoto(blob.type)?<img src={url} alt={name}/>:
+        <object data={url} type="application/pdf" aria-label={name}>
+            <p>Baixe o arquivo para abrir no leitor de PDF deste dispositivo.</p>
+          </object>)}
+    </dialog>,document.body
+  );
+}
+
+function NewFile({item,disabled,remove,changeKind}) {
+  const {file,kind}=item;
+  const [blob,setBlob]=useState(null),[error,setError]=useState(''),[open,setOpen]=useState(false);
+  const url=useLocalURL(blob && isPhoto(blob.type)?blob:null);
+  useEffect(()=>{
+    let active=true;
+    prepareDiaryFile(file).then(({mime})=>{
+      if (active && previewable(mime)) setBlob(file.slice(0,file.size,mime));
+    }).catch(err=>{if(active) setError(err.message);});
+    return ()=>{active=false;};
+  },[file]);
+  return <div className="df-row">
+    {blob?<button type="button" className="df-thumb" aria-label={'Visualizar '+file.name} onClick={()=>setOpen(true)}>
+      {url?<img src={url} alt=""/>:<Eye size={18}/>}
+    </button>:<FileText size={20} aria-hidden/>}
+    <div className="df-name">
+      <span>{file.name}</span>
+      {error?<span className="df-error" role="alert">{error}</span>:<small>{sizeLabel(file.size)}</small>}
+    </div>
+    <select value={kind} aria-label={'Tipo de registro de '+file.name} disabled={disabled}
+      onChange={event=>changeKind(event.target.value)}>
+      {diaryKinds.map(k=><option key={k}>{k}</option>)}
+    </select>
+    <button type="button" className="icon-button" aria-label={'Remover '+file.name} disabled={disabled} onClick={remove}>
+      <X size={18}/>
+    </button>
+    {open && <Preview blob={blob} name={file.name} close={()=>setOpen(false)}/>}
+  </div>;
+}
+
+export function DiaryFilePicker({value=[],onChange,disabled=false,canUpload=false,remaining=MAX_DIARY_FILES}) {
+  const [error,setError]=useState('');
+  const available=Math.max(0,Math.min(MAX_DIARY_FILES,remaining)-value.length);
+  const locked=disabled || !canUpload || !available;
+
+  function add(files) {
+    if (locked) return;
+    try {
+      if (files.length>available) throw Error('Selecione no máximo mais '+available+(available===1?' arquivo.':' arquivos.'));
+      const pending=files.map(file=>{
+        const {mime}=diaryFileType(file);
+        return {file,kind:isPhoto(mime)?'Foto':'Documento',key:crypto.randomUUID()};
+      });
+      setError('');
+      onChange([...value,...pending]);
+    } catch(err) { setError(err.message); }
+  }
+
+  return <section className="df-picker" aria-label="Anexos do diário">
+    <div className="df-title"><strong>Anexos</strong>
+      {canUpload && <span aria-live="polite">{MAX_DIARY_FILES-available} / {MAX_DIARY_FILES}</span>}
+    </div>
+    {canUpload?<div className="df-tools">
+      <ChooseFiles icon={Camera} label="Tirar foto" disabled={locked} onFiles={add} accept="image/*" capture="environment"/>
+      <ChooseFiles icon={ImageIcon} label="Galeria" disabled={locked} onFiles={add} multiple accept="image/jpeg,image/png,image/webp"/>
+      <ChooseFiles icon={Paperclip} label="Documento ou ART" disabled={locked} onFiles={add} multiple accept={diaryAccept}/>
+    </div>:<small>Acesse sua conta e abra o empreendimento para anexar fotos, ARTs e documentos.</small>}
+    {canUpload && <small>{available?'JPG, PNG, WebP, PDF, DOCX, XLSX ou PPTX. Até 10 MB por arquivo.':'Limite de 8 arquivos atingido.'}</small>}
+    {error && <div className="df-error" role="alert">{error}</div>}
+    {value.map((item,i)=><NewFile key={item.key} item={item} disabled={disabled || !canUpload}
+      changeKind={kind=>onChange(value.map((v,j)=>j===i?{...v,kind}:v))}
+      remove={()=>{setError('');onChange(value.filter((_,j)=>j!==i));}}/>)}
+  </section>;
+}
+
+function StoredFile({item,context}) {
+  const [blob,setBlob]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const active=useRef(true);
+  useEffect(()=>{active.current=true;return ()=>{active.current=false;};},[]);
+  const disabled=busy || !context?.client || !context.owner || !context.project;
+  const {name,mime,kind,size}=item;
+  async function access(preview) {
+    setBusy(true);
+    setError('');
+    try {
+      const file=await retrieveDiaryFile(context,item);
+      if(!active.current) return;
+      if(preview) setBlob(file);
+      else download(name,file,mime);
+    } catch(err) {
+      if(active.current) setError(err.message);
+    } finally {
+      if(active.current) setBusy(false);
+    }
+  }
+  return <div className="df-row" aria-busy={busy}>
+    {isPhoto(mime)?<ImageIcon size={17} aria-hidden/>:<FileText size={17} aria-hidden/>}
+    <div className="df-name">
+      <span>{name}</span>
+      <small>{kind} · {sizeLabel(size)}{busy?' · Abrindo…':''}</small>
+      {error && <span className="df-error" role="alert">{error}</span>}
+    </div>
+    {previewable(mime) && <button type="button" className="icon-button" aria-label={'Visualizar '+name}
+      title="Visualizar" disabled={disabled} onClick={()=>access(true)}><Eye size={18}/></button>}
+    <button type="button" className="icon-button" aria-label={'Baixar '+name}
+      title="Baixar" disabled={disabled} onClick={()=>access(false)}><Download size={18}/></button>
+    {blob && <Preview blob={blob} name={name} close={()=>setBlob(null)}/>}
+  </div>;
+}
+
+export function DiaryAttachments({attachments=[],context}) {
+  if (!attachments.length) return null;
+  return <div className="df-stored">
+    {attachments.map(item=><StoredFile key={[context?.owner,context?.project,item.path,item.sha256].join(':')}
+      item={item} context={context}/>)}
+  </div>;
+}

@@ -203,7 +203,7 @@ button.op-discipline:hover,button.ops-line:hover,.op-todo:hover{background:#f5f9
 .hub-notice{padding:12px 20px;background:#fff5e0;color:#79531d;font-size:12px;line-height:1.55}
 .field-nav{display:none}
 @media(max-width:1050px){
- .field-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;position:fixed;bottom:0;width:100%;left:0;background:#fff;border-top:1px solid #ccd9e2;padding:5px 10px calc(5px + env(safe-area-inset-bottom));z-index:20;box-shadow:0 -2px 12px #18304c08}
+ .field-nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;position:fixed;bottom:0;width:100%;left:0;background:#fff;border-top:1px solid #ccd9e2;padding:5px 10px calc(5px + env(safe-area-inset-bottom));z-index:20;box-shadow:0 -2px 12px #18304c08}
  .field-nav button{background:transparent;color:#566c7e;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;min-height:48px;font-size:11px;font-weight:550;border:0;border-radius:7px}
  .field-nav button[aria-current=page]{background:#e8f6f2;color:var(--green);font-weight:680}
  .main-shell{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
@@ -219,3 +219,13 @@ button.op-discipline:hover,button.ops-line:hover,.op-todo:hover{background:#f5f9
  .hub .file-row>div{min-width:55%}
 }
 @media print{.field-nav{display:none!important}.main-shell{padding-bottom:0!important}}
+.topbar .sync-now{width:38px;height:38px;color:#155950}
+@media(max-width:450px){
+ .field-nav{padding-inline:4px;gap:1px}
+ .field-nav button{padding-inline:0;min-width:0;font-size:10px}
+ .topbar .sync-now{width:32px;min-width:32px;height:36px}
+}
+.diary-login{background:#edf7f4;border:1px solid #cee3dc;border-radius:12px;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.diary-login>div{display:grid;gap:5px;flex:1 1 240px;font-size:14px;color:var(--ink)}
+.diary-login span{font-size:12px;color:#48635f;line-height:1.5}
+.diary-login button{min-height:42px}

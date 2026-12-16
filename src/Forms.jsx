@@ -5,16 +5,11 @@ import {resourceUnits,draftSuggestedResource} from './resourceCatalog';
 import {X,Loader2} from 'lucide-react';
 import {workDraft} from './workForms.js';
 import {disciplines,units} from './model';
-export function Modal({title,subtitle,children,onClose,wide=false}){useEffect(()=>{const f=e=>{if(e.key==='Escape')onClose();};document.addEventListener('keydown',f);return()=>document.removeEventListener('keydown',f);},[onClose]);return <div className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget)onClose();}}><section role="dialog" aria-modal="true" aria-label={title} className={`modal ${wide?'wide':''}`}><div className="modal-heading"><div><h2>{title}</h2>{subtitle&&<p>{subtitle}</p>}</div><button className="icon-button" aria-label="Fechar janela" onClick={onClose}><X size={21}/></button></div>{children}</section></div>;}
+export function Modal({title,subtitle,children,onClose,wide=false}){useEffect(()=>{const f=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))onClose();};document.addEventListener('keydown',f);return()=>document.removeEventListener('keydown',f);},[onClose]);return <div className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget)onClose();}}><section role="dialog" aria-modal="true" aria-label={title} className={`modal ${wide?'wide':''}`}><div className="modal-heading"><div><h2>{title}</h2>{subtitle&&<p>{subtitle}</p>}</div><button className="icon-button" aria-label="Fechar janela" onClick={onClose}><X size={21}/></button></div>{children}</section></div>;}
 export function Field({label,name,form,set,type='text',options,disabled=false,required=false,min,step,placeholder,children}){return <label className="field"><span>{label}{required&&' *'}</span>{options?<select name={name} disabled={disabled} value={form[name]??''} onChange={e=>set({...form,[name]:e.target.value})} required={required}><option value="">Selecione</option>{options.map(o=><option key={typeof o==='string'?o:o.value} value={typeof o==='string'?o:o.value}>{typeof o==='string'?o:o.label}</option>)}</select>:type==='textarea'?<textarea name={name} value={form[name]??''} onChange={e=>set({...form,[name]:e.target.value})} rows="3" required={required} maxLength="2000" placeholder={placeholder}/>:<input name={name} disabled={disabled} type={type} value={form[name]??''} onChange={e=>set({...form,[name]:e.target.value})} required={required} min={min} step={step} maxLength={type==='text'?200:undefined} placeholder={placeholder}/ >}{children}</label>;}
 export function EditForm({type,initial={},sections,resources=[],onSubmit,onClose}){
  const [f,set]=useState(()=>workDraft(type,initial,sections)),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const setForm=next=>{
- if(type==='entry'&&next.sectionId!==f.sectionId){
-   const to=sections.find(s=>s.id===next.sectionId);
-   set({...next,team:to?.responsible||'',quantity:''});
-   return;
- }
  if(type==='resource'&&!initial.id&&next.sectionId!==f.sectionId&&f.catalogId)set({...next,name:'',unit:'m',quantity:'',price:'',used:0,stock:0,source:'',catalogId:null,stage:'',catalogNote:'',executionProfile:''});else set(next);};
  const field=(label,name,props={})=><Field label={label} name={name} form={f} set={setForm} {...props}/>;
  const sOptions=sections.map(s=>({label:serviceLabel(s),value:s.id}));
@@ -38,7 +33,6 @@ export function EditForm({type,initial={},sections,resources=[],onSubmit,onClose
    <label className="check"><input type="checkbox" checked={!!f.blocked} onChange={e=>set({...f,blocked:e.target.checked})}/>{initial.areaId?'Serviço':'Trecho'} com impedimento</label>
    {f.blocked&&field('Motivo do impedimento','blockReason',{required:true})}
  </>}
- {type==='entry'&&<><div className="form-grid">{field(sectionLabel,'sectionId',{options:sOptions,required:true})}{field('Data da execução','date',{type:'date',required:true})}{field(`Quantidade executada (${sections.find(s=>s.id===f.sectionId)?.unit||'un'})`,'quantity',{type:'number',step:'any',min:.001,required:true})}{field('Equipe ou responsável','team',{required:true})}</div>{field('Descrição do serviço e observações','note',{type:'textarea',required:true,placeholder:'Informe o serviço executado e as condições de campo.'})}<p className="form-hint">O registro ficará aguardando conferência. O avanço aprovado só muda após a aprovação.</p></>}
  {type==='resource'&&<>
  <div className="form-grid">{field(sectionLabel,'sectionId',{options:sOptions,required:true})}</div>
  {!initial.id&&<ResourceSuggestions key={`${f.sectionId}-${sections.find(s=>s.id===f.sectionId)?.discipline}`} section={sections.find(s=>s.id===f.sectionId)} selectedId={f.catalogId} resources={resources} onSelect={item=>set(draftSuggestedResource(f,item))}/>}

@@ -1,0 +1,208 @@
+package br.com.evora.mannyobras;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.Intent;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+import android.window.OnBackInvokedDispatcher;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+
+public final class MainActivity extends Activity {
+    private static final int PICK = 201;
+    private static final int CAMERA_GRANT =
+        Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION;
+    private final ArrayList<Uri> photos = new ArrayList<>();
+    private WebView web;
+    private DeviceActions actions;
+    private Uri camera;
+    private ValueCallback<Uri[]> chooser;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        clearAbandonedFiles();
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(getColor(R.color.navy));
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        WebView.setWebContentsDebuggingEnabled(false);
+        web = new WebView(this);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        WebSettings settings = web.getSettings();
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        web.setWebViewClient(new BundledApp(this));
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+                openPicker(callback, params);
+                return true;
+            }
+        });
+        actions = new DeviceActions(this, web);
+        web.addJavascriptInterface(actions, "MannyAndroid");
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
+        web.loadUrl(BundledApp.START);
+    }
+
+    private void clearAbandonedFiles() {
+        File[] files = getCacheDir().listFiles();
+        if (files == null) return;
+        long cutoff = System.currentTimeMillis() - 86400000L;
+        for (File file : files) {
+            if (file.isFile() && file.lastModified() < cutoff
+                    && file.getName().matches("foto-[a-f0-9-]{36}\\.jpg|manny-export-.*\\.tmp")) file.delete();
+        }
+    }
+
+    private void openPicker(ValueCallback<Uri[]> callback, WebChromeClient.FileChooserParams params) {
+        if (chooser != null) {
+            callback.onReceiveValue(null);
+            return;
+        }
+        chooser = callback;
+        try {
+            Intent intent;
+            if (params.isCaptureEnabled()) {
+                camera = PhotoProvider.create(this);
+                intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                    .putExtra(MediaStore.EXTRA_OUTPUT, camera).addFlags(CAMERA_GRANT);
+                intent.setClipData(ClipData.newRawUri("Foto da obra", camera));
+            } else {
+                String[] accepts = params.getAcceptTypes();
+                boolean onlyImages = accepts.length > 0;
+                for (String type : accepts) {
+                    if (type == null || !type.startsWith("image/")) onlyImages = false;
+                }
+                intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(onlyImages ? "image/*" : "*/*")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                        params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
+            }
+            startActivityForResult(intent, PICK);
+        } catch (IOException | RuntimeException ex) {
+            finishPicker(false, null);
+            toast("Não foi possível abrir a câmera ou o seletor de arquivos.");
+        }
+    }
+
+    static boolean isExternalDocument(Uri uri) {
+        return uri != null && "content".equals(uri.getScheme()) && uri.getAuthority() != null
+            && !PhotoProvider.AUTHORITY.equals(uri.getAuthority()) && uri.getUserInfo() == null;
+    }
+
+    private void finishPicker(boolean success, Intent intent) {
+        LinkedHashSet<Uri> result = new LinkedHashSet<>();
+        if (camera != null) {
+            revokeUriPermission(camera, CAMERA_GRANT);
+            if (success) {
+                try {
+                    long bytes = PhotoProvider.file(this, camera).length();
+                    if (bytes > 0 && bytes <= 10 * 1024 * 1024) {
+                        photos.add(camera);
+                        result.add(camera);
+                    } else {
+                        toast("Use uma foto com conteúdo e até 10 MB.");
+                    }
+                } catch (IOException e) {
+                    toast("Não foi possível ler a foto. Tente novamente.");
+                }
+            }
+            if (result.isEmpty()) PhotoProvider.remove(this, camera);
+            camera = null;
+        } else if (success && intent != null) {
+            ClipData selection = intent.getClipData();
+            if (selection != null) {
+                for (int i = 0; i < selection.getItemCount(); i++) {
+                    Uri uri = selection.getItemAt(i).getUri();
+                    if (isExternalDocument(uri)) result.add(uri);
+                }
+            }
+            if (isExternalDocument(intent.getData())) result.add(intent.getData());
+            if (result.isEmpty()) toast("Escolha um documento disponível no tablet.");
+        }
+        ValueCallback<Uri[]> callback = chooser;
+        chooser = null;
+        if (callback != null) callback.onReceiveValue(result.isEmpty() ? null : result.toArray(new Uri[0]));
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent intent) {
+        super.onActivityResult(code, result, intent);
+        if (code == PICK) finishPicker(result == RESULT_OK, intent);
+        if (code == DeviceActions.EXPORT) {
+            if (result == RESULT_OK && intent != null) actions.writeTo(intent.getData());
+            else actions.cancel();
+        }
+    }
+
+    private void toast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    @Override public void onBackPressed() { handleBack(); }
+
+    private void handleBack() {
+        web.evaluateJavascript("document.querySelector('dialog[open]') ? 3 : document.querySelector('[role=dialog]') ? 1 : "
+            + "document.querySelector('.sidebar.open') ? 2 : 0", value -> {
+            if (isDestroyed() || isFinishing()) return;
+            if ("3".equals(value)) {
+                web.evaluateJavascript("document.querySelector('dialog[open]')?.dispatchEvent(new Event('cancel'))", null);
+            } else if ("1".equals(value)) {
+                new AlertDialog.Builder(this).setTitle("Fechar janela?")
+                    .setMessage("Os dados ainda não salvos podem ser perdidos.")
+                    .setNegativeButton("Continuar", null)
+                    .setPositiveButton("Fechar", (dialog, which) -> escape()).show();
+            } else if ("2".equals(value)) escape();
+            else if (web.canGoBack()) web.goBack();
+            else moveTaskToBack(true);
+        });
+    }
+
+    private void escape() {
+        web.evaluateJavascript("document.dispatchEvent(new KeyboardEvent('keydown',"
+            + "{key:'Escape',bubbles:true}))", null);
+    }
+
+    @Override protected void onDestroy() {
+        if (chooser != null) finishPicker(false, null);
+        actions.cancel();
+        web.removeJavascriptInterface("MannyAndroid");
+        ((ViewGroup) web.getParent()).removeView(web);
+        web.destroy();
+        for (Uri photo : photos) PhotoProvider.remove(this, photo);
+        super.onDestroy();
+    }
+}

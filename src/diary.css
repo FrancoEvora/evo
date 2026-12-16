@@ -1,0 +1,151 @@
+.work-log {
+  display:grid;
+  gap:14px;
+  grid-template-columns:minmax(0,1fr);
+}
+.log-toolbar,.log-toolbar>div,.log-status,.log-kind,.log-review,
+.log-record header,.log-record footer,.log-meta,.log-meta span,.log-switch button,
+.log-consumption>div,.log-target {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:9px;
+}
+.log-toolbar,.log-record footer,.log-consumption>div {justify-content:space-between}
+.log-toolbar>div:first-child {font-size:14px;gap:15px}
+.work-log .btn,.log-form .btn {white-space:normal;min-height:40px}
+.work-log .btn.small {font-size:12px;min-height:40px}
+.log-filters {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+  font-size:13px;
+}
+.log-filters input,.log-filters select {min-height:42px}
+.log-search {position:relative;flex:1 1 280px;min-width:0}
+.log-search svg {position:absolute;left:12px;top:12px;color:var(--muted)}
+.log-search input {padding-left:37px;width:100%}
+.log-status,.log-switch {border-radius:9px;padding:3px;gap:3px;background:#e4ebf1}
+.log-status button,.log-switch button {
+  border:0;
+  padding:9px 11px;
+  background:transparent;
+  border-radius:7px;
+  color:#496176;
+  font-size:12px;
+  font-weight:580;
+  min-height:36px;
+}
+.log-status button[aria-pressed=true],.log-switch button[aria-pressed=true] {
+  box-shadow:0 1px 3px #172d4017;
+  background:white;
+  color:var(--green);
+  font-weight:680;
+}
+.log-status button:hover,.log-switch button:hover {color:var(--green)}
+.log-section {overflow-wrap:anywhere}
+.log-record.diary-entry {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
+  padding:18px 22px;
+  margin:0 0 13px;
+  overflow-wrap:anywhere;
+}
+.log-record header,.log-record footer,.log-meta,.log-consumption {font-size:13px;color:#4c6275}
+.log-record header {gap:12px;font-size:12px}
+.log-record time {font-weight:620;color:var(--ink)}
+.log-kind {gap:5px;padding-left:10px;border-left:1px solid var(--border)}
+.log-record .badge {margin-left:auto;font-weight:580}
+.log-record .badge.amber {color:#81520f;background:#fff2d7}
+.log-record .badge.red {color:#983829}
+.log-record h3 {font-size:17px;letter-spacing:-.02em}
+.log-meta {gap:8px 20px}
+.log-meta span {gap:6px;min-width:0}
+.log-meta svg {flex-shrink:0}
+.log-meta strong,.log-consumption strong {color:var(--ink)}
+.log-note,.work-log .empty p {font-size:14px;color:#41586c;line-height:1.55;white-space:pre-line}
+.log-consumption {background:#f4f7fa;padding:0 12px;border-radius:7px}
+.log-consumption summary {cursor:pointer;padding:12px 0;font-weight:610;color:var(--ink)}
+.log-consumption>div {padding:10px 0;border-top:1px solid var(--border)}
+.log-record footer {border-top:1px solid #e5ebf0;padding-top:12px;margin-top:3px}
+.log-record footer:empty {display:none}
+.log-record footer small,.log-archive {font-size:12px;color:var(--muted);line-height:1.5}
+.log-review {margin-left:auto}
+.work-log .empty h3 {color:var(--ink)}
+.work-log .empty svg {color:var(--green)}
+
+.log-form fieldset {
+  margin:0;
+  border:0;
+  padding:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  min-inline-size:0;
+  gap:14px;
+}
+.log-form .field {min-width:0;color:#3b5468;margin:0;gap:6px;font-size:13px;font-weight:550}
+.log-form .field input,.log-form .field select,.log-form .field textarea {width:100%;font-weight:430;min-height:42px}
+.log-form .field textarea {min-height:64px;height:64px}
+.log-grid,.log-switch,.log-amount {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.log-switch {gap:3px}
+.log-switch button {justify-content:center;font-size:13px;min-height:40px}
+.log-resources {display:grid;gap:10px;border-top:1px solid var(--border);padding:14px 0 3px}
+.log-resources>.btn {justify-self:start}
+.log-item {
+  display:grid;
+  grid-template-columns:1fr .75fr 1fr 40px;
+  gap:12px;
+  padding:12px;
+  background:#f4f7fa;
+  border-radius:8px;
+  align-items:end;
+}
+.log-item .field:first-child {grid-column:1/-2}
+.log-item .icon-button {color:var(--red);min-height:42px;min-width:40px}
+.log-item .field:last-child {grid-column:3/-1}
+.log-amount>span {align-self:center;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.log-amount strong {display:block;color:var(--green);font-size:18px;margin-top:3px}
+.log-form .form-hint,.log-resources p,.log-target {color:var(--muted);font-size:13px;line-height:1.5}
+.log-target {justify-content:space-between;overflow-wrap:anywhere}
+.log-target strong {color:var(--ink);font-size:15px}
+.log-target .df-stored {flex-basis:100%}
+.log-form .modal-actions {margin-top:16px;padding-top:16px;border-color:var(--border)}
+
+@media (pointer:coarse) {
+  .work-log .btn,.work-log .btn.small,.log-filters input,.log-filters select,.log-switch button,.log-form .btn,.log-form .btn.small,
+  .log-form .field input,.log-form .field select,.log-status button {min-height:44px}
+}
+@media (max-width:720px) {
+  .log-toolbar>div:last-child {width:100%}
+  .log-toolbar .btn {flex:1;padding:9px;font-size:12px}
+  .log-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .log-filters .log-section,.log-search,.log-status {grid-column:1/-1}
+  .log-filters select,.log-filters input[type=date] {padding-inline:7px;font-size:12px}
+  .log-status {display:grid;grid-template-columns:auto repeat(3,1fr)}
+  .log-status button {padding-inline:5px}
+  .log-record.diary-entry {padding:16px}
+  .log-record header {gap:8px}
+  .log-record h3 {font-size:16px}
+}
+@media (max-width:520px) {
+  .log-toolbar>div:first-child {order:1}
+  .log-grid,.log-amount {grid-template-columns:minmax(0,1fr)}
+  .log-item {grid-template-columns:1fr 1fr 40px}
+  .log-item .field:nth-child(4) {grid-column:2/-1}
+  .log-item .field:last-child {grid-column:1/-1}
+  .log-review {display:grid;grid-template-columns:auto 1fr;width:100%}
+  .log-record footer>.btn {width:100%}
+  .log-form .modal-actions .btn {padding:10px}
+  .log-switch button {gap:5px;padding-inline:5px}
+  .log-status button {font-size:11px}
+}
+@media (max-width:380px) {
+  .log-status {grid-template-columns:1fr 1fr}
+  .log-review {grid-template-columns:minmax(0,1fr)}
+  .log-record .badge {margin-left:0}
+}
+@media print {
+  .log-toolbar,.log-filters,.log-record footer button,.work-log .btn {display:none}
+}

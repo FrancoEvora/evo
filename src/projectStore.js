@@ -1,3 +1,4 @@
+import {serializeDiary,openDiary} from './diary.js';
 import {areaCount} from './areaSchema.js';
 import {validateData, uid} from './model.js';
 import {originalParts,uploadOriginal} from './cadFiles.js';
@@ -67,8 +68,8 @@ export async function readProject(client,user,id,allowTrash=false){
  if(!row||row.id!==id)throw Error(gone);
  assertOwner(user,row);
  if(row.data?.deletedAt&&!allowTrash)throw new ProjectConflict('Este empreendimento está na lixeira. Restaure-o antes de abrir.');
- validateData(row.data);
- return {...row,data:{...row.data,demo:false,name:row.name}};
+ const project=validateData(openDiary(row.data));
+ return {...row,data:{...project,demo:false,name:row.name}};
 }
 export function withAudit(data,action,user){
  const entry={id:uid(),date:new Date().toISOString(),action,actor:user?.email||'Demonstração'};
@@ -83,7 +84,7 @@ export async function createProject(client,user,id,data,action='Empreendimento c
  assertOwner(user);
  const next=prepare(data,user,action);
  delete next.deletedAt;
- const {data:row,error}=await client.from(table).insert({id,owner_id:user.id,name:next.name,data:next}).select(fields).single();
+ const {data:row,error}=await client.from(table).insert({id,owner_id:user.id,name:next.name,data:serializeDiary(next)}).select(fields).single();
  if(error)throw projectError(error);
  if(!row||row.id!==id||row.owner_id!==user.id||row.revision!==1)throw Error('Inclusão sem confirmação. Atualize a lista de empreendimentos.');
  return {...row,data:next};
@@ -97,7 +98,7 @@ export async function writeProject(client,user,row,data,action,mode='save'){
  if(mode==='trash')next.deletedAt=new Date().toISOString();
  else delete next.deletedAt;
  const revision=row.revision+1;
- const {data:saved,error}=await client.from(table).update({data:next,name:next.name,revision})
+ const {data:saved,error}=await client.from(table).update({data:serializeDiary(next),name:next.name,revision})
    .eq('id',row.id).eq('owner_id',user.id).eq('revision',row.revision).select(fields).maybeSingle();
  if(error)throw projectError(error);
  if(!saved||saved.id!==row.id||saved.owner_id!==user.id||saved.revision!==revision)throw new ProjectConflict(conflict);
@@ -127,4 +128,14 @@ export async function uploadPreview(client,user,projectId,batch){
    await uploadOriginal(storage,doc,step.upload.file,step.completed??=new Set());
  }
  return next;
+}
+
+// Fetch only the revision on resume. Large project geometries are downloaded
+// again only after an actual change and only when the UI has no draft open.
+export async function readNewerProject(client,user,row){
+ assertOwner(user,row);
+ const {data,error}=await client.from(table).select('revision').eq('id',row.id).eq('owner_id',user.id).maybeSingle();
+ if(error)throw projectError(error);
+ if(!data)throw Error(gone);
+ return data.revision>row.revision?readProject(client,user,row.id):null;
 }

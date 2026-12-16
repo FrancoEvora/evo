@@ -152,7 +152,7 @@ export default function FieldOrder({data,onAction,date,onDateChange}) {
           {owner && !people.includes(owner) && <option value={owner}>{owner}</option>}
           {people.map(name=><option key={name}>{name}</option>)}
         </select>
-        <button className="fo-btn fo-primary" disabled={!orders.length&&!areas.length} onClick={()=>window.print()}>
+        <button className="fo-btn fo-primary" disabled={!orders.length&&!areas.length} onClick={()=>window.MannyAndroid?.printDocument?window.MannyAndroid.printDocument():window.print()}>
           <Printer size={16}/>Imprimir / PDF
         </button>
       </div>

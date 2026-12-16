@@ -7,6 +7,7 @@ import Plan from './Plan.jsx';
 import {serviceLabel} from './serviceLabel.js';
 import {areaRows} from './workAreas.js';
 import {estimateAreas} from './areaBudget.js';
+import Consumption from './Consumption.jsx';
 import './operationsAreas.css';
 
 const pct=n=>n==null?'—':num(Math.round(n*10)/10)+'%';
@@ -52,18 +53,19 @@ function Week({week,act,setWeek,asOf}){
     :<div className="op-empty"><CalendarClock size={25}/><h3>Semana sem programação</h3><p>Defina a equipe, a meta física e a data de cada serviço.</p><button className="btn secondary" onClick={()=>act({type:'schedule',day:week.start})}>Planejar serviços</button></div>}
  </section>;
 }
-function Priorities({summary:s,act}){
+function Priorities({summary:s,estimate,act}){
  const items=[];
  const single=(list,type)=>({type,id:list[0].id,sectionId:list[0].id});
  if(s.overdue.length)items.push([Clock3,'Prazo vencido',serviceLabel(s.overdue[0]),s.overdue.length,'red',single(s.overdue,'section')]);
  if(s.blocked.length)items.push([AlertTriangle,s.blocked.length===1?'Serviço bloqueado':'Serviços bloqueados',[serviceLabel(s.blocked[0]),s.blocked[0].blockReason].filter(Boolean).join(' · '),s.blocked.length,'red',single(s.blocked,'section')]);
- if(s.pending.length)items.push([ClipboardList,'Medições a conferir','Aprovar ou rejeitar no diário de obra',s.pending.length,'amber',{type:'diary',filter:'Aguardando'}]);
+ if(s.pending.length)items.push([ClipboardList,'Registros a conferir','Aprovar ou rejeitar no diário de obra',s.pending.length,'amber',{type:'diary',filter:'Aguardando'}]);
  if(s.review.length)items.push([FileStack,'Quantidades a conferir','Validar a meta e a unidade do serviço',s.review.length,'amber',single(s.review,'takeoff')]);
  const over=s.week.rows.filter(r=>!r.complete&&!r.blocked&&(r.overCapacity||r.late));
  if(over.length)items.push([CalendarClock,'Rever programação',serviceLabel(over[0].section),over.length,'amber',{type:'schedule',id:over[0].id}]);
  const short=s.week.rows.filter(r=>r.shortage&&!r.complete);
  if(short.length)items.push([Package,'Possível falta de material',short.length===1?serviceLabel(short[0].section):'Conferir estoque por compromisso',short.length,'blue',{type:'schedule',filter:'Falta de material'}]);
- if(s.unpriced.length)items.push([Wallet,'Serviços sem orçamento','Cadastrar recursos e preços',s.unpriced.length,'blue',single(s.unpriced,'resource')]);
+ const gaps=estimate.rows.filter(row=>row.services.length&&!row.complete);
+ if(gaps.length)items.push([Wallet,'Orçamento incompleto','Conferir preços e recursos dos trechos',gaps.length,'blue',{type:'budget',areaId:gaps[0].area.id}]);
  if(s.uncovered.length)items.push([HardHat,'Sem programação futura',serviceLabel(s.uncovered[0]),s.uncovered.length,'blue',single(s.uncovered,'schedule')]);
  const due=s.week.rows.filter(r=>r.dueToday);
  const live=s.week.rows.filter(r=>r.start<=today()&&r.end>=today()&&!r.complete);
@@ -140,28 +142,33 @@ export default function Operations({data,onAction:act,background}){
  const estimate=useMemo(()=>estimateAreas(data),[data]);
  const sections=data.sections.length,areas=catalog.length;
  const tally=areas+(areas===1?' trecho':' trechos')+' · '+sections+(sections===1?' serviço':' serviços');
- if(!areas)return <div className="op-welcome">
+ const consumption=<Consumption data={data} estimate={estimate} act={act}/>;
+ if(!areas)return <div className="operations">
+   {consumption}
+   <div className="op-welcome">
    {[[FileStack,'01','Trazer os projetos','Comece pelo urbanístico. Confira a escala, as camadas e a sobreposição das redes.','import'],
      [MapIcon,'02','Definir trecho','Selecione os objetos do projeto na planta ou na lista e dê um nome ao trecho.','define'],
      [CalendarClock,'03','Programar a execução','Organize os trechos em sequência e marque a data de cada um.','schedule']].map(([Icon,n,title,detail,type])=>
      <button key={n} className="op-panel" onClick={()=>act({type})}><Icon size={24}/><b>{n}</b><h2>{title}</h2><p>{detail}</p><ArrowUpRight size={20}/></button>)}
-   </div>;
+   </div>
+ </div>;
  return <div className="operations">
    {sections>0&&<div className="op-kpis">
-    <Indicator primary icon={Activity} label="Avanço físico" amount={pct(progress)} hint={covered===sections?'Ponderado pelo orçamento':covered+' de '+sections+' serviços com peso válido'} onClick={()=>act({type:'sections'})}/>
+    <Indicator primary icon={Activity} label="Avanço físico" amount={pct(progress)} hint={covered===sections?'Ponderado por recursos orçados':covered+' de '+sections+' serviços com peso válido'} onClick={()=>act({type:'sections'})}/>
     <Indicator icon={ClipboardCheck} label="Plano cumprido" amount={pct(week.ppc)} hint={week.closed?week.closed===1?week.met+' de 1 compromisso encerrado':week.met+' de '+week.closed+' metas encerradas na semana':'Sem metas encerradas nesta semana'} onClick={()=>act({type:'schedule'})}/>
     <Indicator icon={Wallet} label="Custo incorrido" amount={money(actual)} hint={budget?'Recursos orçados · '+money(budget):'Sem recursos orçados'} onClick={()=>act({type:'costs'})}/>
     <Indicator icon={HardHat} label="Frentes em execução" amount={summary.active.length+' / '+sections} hint={summary.blocked.length+(summary.blocked.length===1?' bloqueada · ':' bloqueadas · ')+summary.overdue.length+' em atraso'} onClick={()=>act({type:'sections'})} danger={summary.overdue.length>0}/>
    </div>}
+   {consumption}
    <AreaOverview areas={catalog} estimate={estimate} asOf={asOf} act={act}/>
-   {sections>0&&<div className="op-work"><Week week={selectedWeek} act={act} asOf={asOf} setWeek={setWeek}/><Priorities summary={summary} act={act}/></div>}
+   {sections>0&&<div className="op-work"><Week week={selectedWeek} act={act} asOf={asOf} setWeek={setWeek}/><Priorities summary={summary} estimate={estimate} act={act}/></div>}
    <div className="op-work op-bottom">
     {sections>0?<section className="op-panel"><div className="op-title"><h2>Avanço por disciplina</h2><button className="op-open" onClick={()=>act({type:'costs'})}>Custos <ArrowRight size={15}/></button></div>
      <div className="op-discipline op-labels"><span>Disciplina</span><span>Avanço físico</span><span>Incorrido</span></div>
      {byDiscipline.map(d=><button className="op-discipline" key={d.name} onClick={()=>act({type:'sections',discipline:d.name})}>
        <span>{d.name}{d.coverage<d.count&&<small>Peso em {d.coverage}/{d.count} serviços</small>}</span><span><i><i style={{width:(d.progress||0)+'%'}}/></i>{pct(d.progress)}</span><span>{money(d.actual)}</span>
      </button>)}
-     <div className="op-base"><span>{unpriced.length?'Previsão parcial':'Previsão final'}</span><b>{budget?money(forecast):'—'}</b></div>
+     <div className="op-base"><span>{unpriced.length?'Previsão parcial dos serviços':'Previsão dos serviços'}</span><b>{budget?money(forecast):'—'}</b></div>
     </section>:<section className="op-panel">
       <div className="op-title"><h2>Serviços por trecho</h2></div>
       <div className="op-empty"><HardHat size={22}/>

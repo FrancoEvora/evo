@@ -1,6 +1,27 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 2.4 para definição de trechos em Quantitativos, orçamento e cronograma. O painel apresenta avanço, produção semanal, custos, bloqueios e medições pendentes. A demonstração usa dados fictícios. Obras salvas na conta são privadas e o uso de Autodesk Platform Services (APS) exige ativação separada.
+Versão 2.5 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Diário, execução avulsa e anexos
+
+1. Entre na conta e selecione o empreendimento. Em **Diário de obra → Nova execução avulsa**, preencha a atividade e a data. É possível começar mesmo sem desenhos, trechos ou serviços. Local, equipe, observações e a medição com unidade são opcionais. A execução avulsa mantém as metas físicas, a planta, o cronograma e o PPC dos trechos inalterados.
+2. Para uma avulsa, lance o consumo de cada recurso com unidade e preço opcional. O **Gasto total** substitui a soma dos recursos na estimativa. Deixe em branco para usar essa soma. Um zero informado é um gasto declarado de zero. Para medir uma meta de serviço, escolha **Com trecho**.
+3. Use **Tirar foto**, **Galeria** ou **Documento ou ART**. Selecione a classificação de cada arquivo. Também é possível usar **Adicionar anexos** no histórico, mesmo depois da conferência. Busque pelo nome do arquivo, tipo, atividade, equipe ou local. Oito arquivos por registro, até 10 MB cada. Formatos aceitos são JPG, PNG, WebP, PDF, DOCX, XLSX e PPTX. A classificação ART serve para arquivar o documento fornecido. Não emite ou valida uma ART.
+4. Confira o registro e aprove ou rejeite. Só os aprovados entram em **Painel da obra → Consumo e custo da execução**. Uma limpeza de 4,5 horas a R$ 87,00 por hora entra com R$ 391,50. Se for informado um gasto total de R$ 500,00, o lançamento entra com R$ 500,00.
+
+### Como interpretar o painel
+
+O avanço aprovado de um serviço multiplica o respectivo orçamento e cada quantidade prevista de recurso. O preço do serviço tem prioridade sobre a soma dos insumos. Se o trecho tiver preço global e vários serviços, seu valor entra quando todos atingirem a meta. Para acompanhar o custo parcial desse trecho, detalhe os preços por serviço. O painel identifica subtotais incompletos e dados sem preço.
+
+**Lançado** reúne quantidades de uso registradas nos serviços e recursos das avulsas aprovadas. **Despesas registradas** representa o valor incorrido informado separadamente em Custos e despesas. O painel mantém os três indicadores separados para evitar dupla contagem. Os preços atuais da obra servem de base às estimativas. Para conferir desembolsos, use os pagamentos registrados.
+
+## Galaxy Tab S6 e versão web
+
+Instale o APK assinado, abra o Manny e entre com a mesma conta da versão web 2.5. Selecione a mesma obra. A conexão com a internet é necessária. O diário e o painel consultam a revisão ao retornar ao primeiro plano e a cada 45 segundos enquanto ativos, sem formulários em edição. O ícone **Atualizar obra** permite conferir imediatamente a versão salva. Se outra pessoa salvar durante o envio, o sistema tenta reaplicar apenas o acréscimo ao diário na revisão mais recente e reconfere metas e saldo. Diante de conflito incompatível, a versão mais recente é preservada.
+
+O banco mantém as avulsas em `data.standaloneEntries` e as medições em `data.entries` na mesma revisão para preservar a leitura em versões antigas. O cliente 2.5 reúne as duas listas ao abrir. As versões antigas não exibem as avulsas. Os anexos ficam no bucket privado `manny-files`, em pastas da conta e da obra. O aplicativo verifica os bytes pelo SHA-256. O backup JSON traz os nomes dos anexos, sem copiar os arquivos privados. Um envio interrompido antes de salvar a revisão pode deixar um arquivo privado sem vínculo. A tentativa seguinte no mesmo formulário reutiliza o envio confirmado.
+
+Veja [compilação e assinatura do Android](android/README.md) para gerar atualizações. O APK inclui a interface compilada e recebe os dados de gestão pela nuvem. Alterações de código exigem atualização do APK.
 
 ## Trechos e metas de execução
 

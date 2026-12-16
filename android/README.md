@@ -1,0 +1,36 @@
+# Manny Obras 2.5.0 no Android
+
+O aplicativo híbrido inclui a interface web compilada no APK. A conta, os empreendimentos e os anexos privados usam o projeto Supabase da compilação. É preciso ter internet para entrar, consultar e salvar na nuvem. Abra a mesma obra e toque em **Atualizar obra** para obter as mudanças salvas no outro aparelho. Enquanto o aplicativo estiver aberto, conclua o lançamento antes de alternar de dispositivo.
+
+No Galaxy Tab S6, mantenha o Android System WebView atualizado. Abra o APK assinado para instalar. O Android pode solicitar permissão de instalação para o aplicativo que abriu o arquivo. Use a mesma conta da versão web. No diário, **Tirar foto** aciona a câmera do tablet e **Documento ou ART** abre o seletor do Android. A câmera precisa gerar um JPEG de até 10 MB. O seletor também aceita arquivos de provedores de armazenamento instalados. Os downloads pedem uma pasta de destino e as ordens de serviço usam o diálogo de impressão do sistema.
+
+## Compilação
+
+Use Linux com Bash 4+, Python 3, zip, JDK 17, Node.js compatível com o projeto e Android SDK com a plataforma 35 e Build Tools 35.0.0. No diretório raiz, defina `ANDROID_HOME`, `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente de compilação. Use somente a chave pública do mesmo projeto Supabase da versão web. Nunca inclua credenciais de servidor no cliente.
+
+```bash
+npm ci
+npm run build
+bash android/build.sh /tmp/Manny-unsigned.apk
+```
+
+O script copia a distribuição em uma pasta temporária, valida os tipos de arquivo e gera o domínio permitido a partir do bundle. Ele aceita `ANDROID_JAR` e `BUILD_TOOLS` para locais alternativos do SDK. Para testar uma compilação isolada sem configuração de nuvem, use `MANNY_ANDROID_ALLOW_DEMO=1` apenas em desenvolvimento.
+
+Assine com a chave de distribuição mantida pela empresa. Informe o caminho em `KEYSTORE` e use a senha solicitada pelo assinador. Guarde a chave e a senha fora do repositório.
+
+```bash
+tools="$ANDROID_HOME/build-tools/35.0.0"
+apk=/tmp/Manny-Obras-2.5.0.apk
+"$tools/apksigner" sign --ks "$KEYSTORE" --out "$apk" /tmp/Manny-unsigned.apk
+"$tools/apksigner" verify --verbose --print-certs "$apk"
+"$tools/zipalign" -c 4 "$apk"
+"$tools/aapt2" dump badging "$apk"
+```
+
+Para atualizar o aplicativo já instalado, mantenha o pacote `br.com.evora.mannyobras` e a mesma chave de assinatura. Incremente o `versionCode` e recompile quando a interface mudar. Os dados compartilhados são atualizados pela nuvem, enquanto as novas versões da interface exigem a instalação do APK atualizado.
+
+## Isolamento e conferência
+
+A página é servida internamente por HTTPS em `appassets.androidplatform.net`. Apenas arquivos locais podem executar scripts. O cliente acessa o domínio específico da obra no Supabase. A integração Autodesk permanece desativada no tablet. O APK solicita apenas internet, delega a câmera ao sistema com acesso temporário a uma foto e usa o seletor do sistema para as importações e exportações. A interface Android fornece `MannyAndroid.saveFile(nome, tipo, base64)` e `MannyAndroid.printDocument()`.
+
+Antes de distribuir uma nova versão, confira no aparelho em retrato e paisagem o login, a abertura de um empreendimento de teste, o registro com foto e ART, a aprovação, o painel de consumo, o download do PDF e a impressão. Atualize a mesma obra na web para conferir o lançamento. Edite na web e atualize no tablet para confirmar o caminho inverso.
