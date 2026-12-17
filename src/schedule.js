@@ -1,3 +1,4 @@
+import {commitmentGoal,goalPercent} from './commitmentGoal.js';
 import {serviceLabel} from './serviceLabel.js';
 import {csvCell, quantityText as num, today, uid} from './model.js';
 
@@ -209,9 +210,11 @@ export function saveCommitment(data, input, asOf=today()) {
   if (!allowance || (previous && previous.sectionId!==input.sectionId)) throw Error('Selecione um serviço válido.');
   const {section,maximum} = allowance;
   if (section.needsQuantityReview) throw Error('Confira o quantitativo e a unidade do serviço antes de planejar.');
+  const goal=commitmentGoal(input,section.target);
+  if(goal.error)throw Error(goal.error);
   const row = {
     id:previous?.id||uid(), sectionId:section.id, unit:section.unit,
-    quantity:Number(input.quantity), start:input.start, end:input.end,
+    quantity:goal.quantity, start:input.start, end:input.end,
     responsible:input.responsible?.trim(), capacity:input.capacity==null || input.capacity==='' ? null : Number(input.capacity),
     predecessorId:input.predecessorId||'', blocked:!!input.blocked, reason:input.blocked?input.reason?.trim():'',
     note:input.note?.trim()||'', originId:previous?.originId||input.originId||''
@@ -225,7 +228,7 @@ export function saveCommitment(data, input, asOf=today()) {
       throw Error('Já há produção neste período. Preserve a meta e reprograme o saldo.');
   }
   if (row.quantity>maximum+EPS && !(previous && row.quantity===previous.quantity && row.start===previous.start && row.end===previous.end))
-    throw Error('A meta ultrapassa o saldo disponível de '+num(maximum)+' '+row.unit+'.');
+    throw Error('A meta ultrapassa o saldo disponível de '+num(maximum)+' '+row.unit+' ('+goalPercent(maximum,section.target)+' do serviço).');
   checkDependency(next,row,asOf);
   return next;
 }
@@ -239,10 +242,10 @@ export function removeCommitment(data, id, asOf=today()) {
 
 export function scheduleCSV(rows, areasBySection) {
   const hasServices = rows.some(r=>r.section.areaId);
-  const columns = [...(areasBySection?['Código do trecho']:[]),'Trecho','Rua ou setor','Disciplina',...(hasServices?['Serviço']:[]),'Responsável','Início','Fim','Unidade','Meta','Aprovado','A conferir','Falta executar','Capacidade por dia','Ritmo necessário por dia','Atrasado','Impedimento','Pré-requisito','Material com déficit estimado','Observação'];
+  const columns = [...(areasBySection?['Código do trecho']:[]),'Trecho','Rua ou setor','Disciplina',...(hasServices?['Serviço']:[]),'Responsável','Início','Fim','Unidade','Meta','Meta (% do serviço)','Aprovado','A conferir','Falta executar','Capacidade por dia','Ritmo necessário por dia','Atrasado','Impedimento','Pré-requisito','Material com déficit estimado','Observação'];
   return '\uFEFF'+[columns,...rows.map(r=>[
     ...(areasBySection?[areasBySection.get(r.sectionId)?.code||'']:[]),r.section.name,r.section.street,r.section.discipline,...(hasServices?[r.section.service||'']:[]),r.responsible,r.start,r.end,r.unit,
-    num(r.quantity),num(r.approved),num(r.pending),num(r.remaining),r.capacity?num(r.capacity):'',r.pace!=null?num(r.pace):'',
+    num(r.quantity),goalPercent(r.quantity,r.section.target),num(r.approved),num(r.pending),num(r.remaining),r.capacity?num(r.capacity):'',r.pace!=null?num(r.pace):'',
     r.late?'Sim':'Não',r.reason,serviceLabel(r.predecessor),
     r.materials.filter(m=>m.missing>EPS).map(m=>m.name+' ('+num(m.missing)+' '+m.unit+')').join(', '),r.note
   ])].map(row=>row.map(csvCell).join(';')).join('\r\n');

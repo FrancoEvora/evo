@@ -1,6 +1,12 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 2.5 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 2.5.1 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Metas por quantidade ou percentual
+
+Em **Planejamento → Novo compromisso**, selecione o serviço e o período. Em **Meta do compromisso**, preencha **Quantidade** ou **Percentual**. O outro campo acompanha a digitação. Para um serviço de 500 m, 20% equivalem a 100 m e 125 m equivalem a 25%. A vírgula e o ponto são aceitos como separadores decimais.
+
+O quantitativo total do serviço representa 100%. Se já houver 125 m reservados em outro período, **Usar saldo** preenche os 375 m restantes, equivalentes a 75% do total. Uma reprogramação também respeita o limite do compromisso de origem. O aplicativo grava a quantidade física, preserva as medições e recalcula o percentual exibido sobre o total vigente. A equivalência acompanha a agenda, o detalhe do compromisso, a Ordem do dia e o CSV semanal. Alterações da meta e das datas ficam bloqueadas quando o período já tem produção informada.
 
 ## Diário, execução avulsa e anexos
 

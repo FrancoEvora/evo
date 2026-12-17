@@ -22,10 +22,34 @@ trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp"/{assets,gen,classes,dex}
 
 # No .env, source map, uploaded document or dynamic JavaScript from a remote server.
-python3 - "$dist" "$tmp" <<'PY'
+python3 - "$dist" "$tmp" "$project/AndroidManifest.xml" <<'PY'
 from pathlib import Path
 import base64, json, os, re, shutil, sys
-dist, tmp = map(Path, sys.argv[1:])
+from xml.etree import ElementTree as ET
+dist, tmp, manifest = map(Path, sys.argv[1:])
+variant = os.environ.get('MANNY_ANDROID_VARIANT','standard')
+if variant not in ('standard','campo'):
+    sys.exit('Escolha a distribuição standard ou campo.')
+namespace='http://schemas.android.com/apk/res/android'
+ET.register_namespace('android',namespace)
+attr='{'+namespace+'}'
+xml=ET.parse(manifest)
+root=xml.getroot()
+package=root.get('package')
+app_id=package if variant=='standard' else package+'.campo'
+provider=app_id+'.capture'
+if variant=='campo':
+    root.set('package',app_id)
+    application=root.find('application')
+    application.set(attr+'label','Manny Obras Campo')
+    for component in ('activity','provider'):
+        node=application.find(component)
+        name=node.get(attr+'name')
+        if name.startswith('.'):node.set(attr+'name',package+name)
+root.find('application/provider').set(attr+'authorities',provider)
+xml.write(tmp/'AndroidManifest.xml',encoding='utf-8',xml_declaration=True)
+(tmp/'gen'/'CaptureAuthority.java').write_text(
+    'package br.com.evora.mannyobras; final class CaptureAuthority { static final String NAME = "' + provider + '"; }')
 paths = [f for f in dist.rglob('*') if f.is_file() or f.is_symlink()]
 names = ('index.html','icon.svg','manifest.webmanifest','font-licenses.txt','acad-ts-LICENSE.txt')
 hosts = set()
@@ -61,7 +85,7 @@ elif len(hosts) != 1 or not public_key:
 PY
 
 "$tools/aapt2" compile --dir "$project/res" -o "$tmp/resources.zip"
-"$tools/aapt2" link --manifest "$project/AndroidManifest.xml" -I "$android" \
+"$tools/aapt2" link --manifest "$tmp/AndroidManifest.xml" --custom-package br.com.evora.mannyobras -I "$android" \
     --java "$tmp/gen" -A "$tmp/assets" -o "$tmp/app.apk" "$tmp/resources.zip"
 mapfile -d '' -t sources < <(find "$project/src" "$tmp/gen" -type f -name '*.java' -print0)
 java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -Xlint:-options -encoding UTF-8 \

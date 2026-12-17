@@ -282,3 +282,5 @@
   .fo-check { padding-block:9px 16px; break-inside:avoid; break-before:avoid }
   .fo-check span:last-child { width:100%; border-bottom:1px solid black; padding-bottom:10px }
 }
+
+.fo-measures dd small {display:block;font-size:.75em;font-weight:500;color:var(--fo-sub);margin-top:3px;overflow-wrap:anywhere}

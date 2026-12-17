@@ -16,7 +16,7 @@ import java.util.UUID;
 
 /** Exposes one pre-created JPEG per explicit, temporary camera URI grant. */
 public final class PhotoProvider extends ContentProvider {
-    static final String AUTHORITY = "br.com.evora.mannyobras.capture";
+    static final String AUTHORITY = CaptureAuthority.NAME;
 
     static Uri create(Context context) throws IOException {
         String name = "foto-" + UUID.randomUUID() + ".jpg";

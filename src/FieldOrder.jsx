@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import {today} from './model.js';
 import {shiftDay} from './schedule.js';
+import {goalPercent} from './commitmentGoal.js';
 import {fieldOrder} from './fieldOrder.js';
 import './fieldOrder.css';
 
@@ -71,7 +72,7 @@ function Order({row,onAction}) {
         <span>Informado no dia <b>{qty(row.reportedToday,unit)}</b></span>
       </div>
       <dl className="fo-measures">
-        <div><dt>Meta do período</dt><dd>{qty(row.quantity,unit)}</dd></div>
+        <div><dt>Meta do período</dt><dd>{qty(row.quantity,unit)} <small>({goalPercent(row.quantity,section.target)} do serviço)</small></dd></div>
         <div><dt>Aprovado</dt><dd>{qty(row.approved,unit)}</dd></div>
         <div><dt>A conferir</dt><dd className={row.pending>0?'fo-warning':''}>{qty(row.pending,unit)}</dd></div>
         <div><dt>Falta executar</dt><dd>{qty(row.remaining,unit)}</dd></div>

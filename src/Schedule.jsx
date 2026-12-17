@@ -3,7 +3,7 @@ import {areaLabel,areaQuantity,filters,scheduleCatalog,scheduleFocus,scheduleLab
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import AreaCalendar from './AreaCalendar.jsx';
 import {
-  AlertCircle, ArrowRight, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight,
+  AlertCircle, ArrowRight, ArrowLeftRight, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight,
   CircleCheck, Clock3, Download, HardHat, Map as MapIcon, Pencil, Plus, Trash2, Layers, Calculator
 } from 'lucide-react';
 import {Field, Modal} from './Forms.jsx';
@@ -12,6 +12,7 @@ import {
   dayCount, removeCommitment, saveCommitment, scheduleAllowance,
   scheduleCSV, shiftDay, weeklySchedule
 } from './schedule.js';
+import {commitmentGoal,goalNumber,goalPercent} from './commitmentGoal.js';
 import './schedule.css';
 
 const dayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -58,6 +59,7 @@ function Row({row, week, now, show, catalog}) {
     </span>
     <span className="sc-volume">
       <b>{num(row.approved)}</b> / {qty(row.quantity,row)}
+      <small className="sc-share">Meta de {goalPercent(row.quantity,row.section.target)} do serviço</small>
       <small>{row.pending>0 ? '+'+qty(row.pending,row)+' a conferir' : row.complete ? 'Meta atingida' :
         row.pace!=null ? qty(row.pace,row)+'/dia' : qty(row.remaining,row)+' em aberto'}</small>
     </span>
@@ -90,7 +92,8 @@ function Details({row, original, now, close, edit, replan, onAction, data, catal
       </div>
       <div className="sc-facts">
         {[['Meta',row.quantity],['Aprovado',row.approved],['A conferir',row.pending],['Falta executar',row.remaining]].map(([label,n])=>
-          <div key={label}><span>{label}</span><b>{qty(n,row)}</b></div>)}
+          <div key={label}><span>{label}</span><b>{qty(n,row)}</b>
+            {label==='Meta'&&<small>{goalPercent(n,row.section.target)} do serviço</small>}</div>)}
       </div>
       {!!row.daysLeft && !!row.remaining && <p>Para cumprir a meta, a equipe precisa executar <b>{qty(row.pace,row)}/dia</b> em {row.daysLeft===1?'um dia':row.daysLeft+' dias corridos'}.
         {row.capacity ? ' Capacidade informada de '+qty(row.capacity,row)+'/dia.' : ''}</p>}
@@ -192,6 +195,42 @@ function AreaPanel({catalog,area,choose,counts,program,onAction,addService}) {
   </section>;
 }
 
+function GoalFields({form,change,goal,allowance,above}) {
+  const {section,maximum}=allowance;
+  const byPercent=form.percentage!=null;
+  const warning=goal.empty?'':goal.error||(above?'O saldo disponível é de '+qty(maximum,section)+' ('+goalPercent(maximum,section.target)+').':'');
+  const setValue=(name,text)=>change({...form,quantity:undefined,percentage:undefined,[name]:text});
+  const input=(name,label,suffix,active)=><label className="field">
+    <span>{label}</span>
+    <span className="sc-amount">
+      <input name={name} inputMode="decimal" autoComplete="off" placeholder="0" aria-label={label}
+        aria-describedby="sc-goal-info" aria-invalid={!!warning&&active} required={active}
+        value={active&&typeof form[name]==='string'?form[name]:goalNumber(goal[name])}
+        onChange={e=>setValue(name,e.target.value)}/>
+      <b aria-hidden="true" data-long={suffix?.length>3?true:undefined}>{suffix}</b>
+    </span>
+  </label>;
+  return <div className="sc-goal" role="group" aria-label="Meta do compromisso">
+    <div className="sc-goal-top">
+      <strong>Meta do compromisso</strong>
+      <span>100% = {qty(section.target,section)}</span>
+    </div>
+    <div className="sc-goal-values">
+      {input('quantity','Quantidade',section.unit,!byPercent)}
+      <ArrowLeftRight size={18} aria-hidden="true"/>
+      {input('percentage','Percentual','%',byPercent)}
+    </div>
+    <div className="sc-goal-bottom">
+      <span id="sc-goal-info" aria-live="polite" className={warning?'sc-goal-error':''}>
+        {warning||(goal.empty?'Preencha um dos campos para calcular o outro.':
+          goalNumber(goal.quantity)+' '+section.unit+' = '+goalNumber(goal.percentage)+'% do serviço.')}
+      </span>
+      {maximum>0&&!allowance.overlap&&<button type="button" className="text-button"
+        onClick={()=>setValue('quantity',maximum)}>Usar saldo</button>}
+    </div>
+  </div>;
+}
+
 function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
   const [scope,setScope] = useState(areaId);
   const area = catalog.byId.get(scope);
@@ -207,12 +246,15 @@ function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
   const options = services.map(option);
   const predecessors = catalog.services.filter(s=>s.id!==f.sectionId).map(option);
   const days = dayCount(f.start>now?f.start:now,f.end);
-  const rhythm = days>0 && allowance ? Math.max(0,Number(f.quantity)-allowance.period.reported)/days : 0;
+  const goal=commitmentGoal(removing?initial:f,section?.target);
+  const unchanged=!!initial.id&&initial.quantity===goal.quantity&&initial.start===f.start&&initial.end===f.end;
+  const above=!!allowance&&!unchanged&&goal.quantity!=null&&goal.quantity>allowance.maximum+1e-7;
+  const rhythm = days>0 && allowance && !goal.error && !above ? Math.max(0,goal.quantity-allowance.period.reported)/days : 0;
   const change = next => {
     setError('');
     if (next.sectionId!==f.sectionId) {
       const s = data.sections.find(s=>s.id===next.sectionId);
-      next = {...next,responsible:s?.responsible||'',predecessorId:'',capacity:'',quantity:''};
+      next = {...next,responsible:s?.responsible||'',predecessorId:'',capacity:'',quantity:'',percentage:undefined};
     }
     if (next.start!==f.start && (next.start>f.end || f.end===f.start)) next.end=next.start;
     set(next);
@@ -233,8 +275,8 @@ function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
       if (!services.some(s=>s.id===f.sectionId)) throw Error('Selecione o trecho e o serviço.');
       const next = removing ? removeCommitment(data,f.id,now) : saveCommitment(data,f,now);
       const verb = removing?'Excluído':f.id?'Atualizado':f.originId?'Reprogramado':'Planejado';
-      const action = verb+' · '+scheduleLabel(catalog,section)+' · '+period(f)+' · '+qty(f.quantity,section)+' · '+f.responsible+
-        (f.blocked?' · Impedimento de '+f.reason:'')+(f.note?' · '+f.note:'');
+      const action = verb+' · '+scheduleLabel(catalog,section)+' · '+period(removing?initial:f)+' · '+qty(goal.quantity,section)+' ('+goalPercent(goal.quantity,section.target)+') · '+(removing?initial.responsible:f.responsible)+
+        (!removing&&f.blocked?' · Impedimento de '+f.reason:'')+(!removing&&f.note?' · '+f.note:'');
       await save(next,action,f.id || next.schedule.at(-1).id,removing,scope);
     } catch(err) {setError(err.message);}
     finally {setBusy(false);}
@@ -242,7 +284,7 @@ function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
   const title = removing ? 'Excluir compromisso?' : f.id ? 'Editar compromisso' : f.originId ? 'Reprogramar saldo' : 'Novo compromisso';
   return <Modal title={title} wide onClose={()=>{if(!busy)close();}}>
     <form className="sc-editor" onSubmit={submit}>
-      {removing ? <p>Excluir {qty(f.quantity,section)} de {scheduleLabel(catalog,section)} em {period(f)}? O histórico de medições será mantido.</p> :
+      {removing ? <p>Excluir {qty(initial.quantity,section)} ({goalPercent(initial.quantity,section.target)}) de {scheduleLabel(catalog,section)} em {period(initial)}? O histórico de medições será mantido.</p> :
       <>
         {f.id || f.originId ? <h3>{scheduleLabel(catalog,section)}</h3> : <>
           <AreaSelect label="Trecho" {...{catalog,area}} onChange={changeArea}/>
@@ -254,23 +296,23 @@ function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
         </>}
         {!!options.length && <>
         {section && <div className="sc-hint">
-          <b>{allowance.overlap?'Intervalo já reservado':qty(allowance.maximum,section)+' disponíveis para a meta'}</b>
+          <b>{allowance.overlap?'Intervalo já reservado':qty(allowance.maximum,section)+' disponíveis para a meta · '+goalPercent(allowance.maximum,section.target)+' do serviço'}</b>
           <span>{qty(section.target,section)} previstos · {qty(allowance.approved,section)} aprovados · {qty(allowance.pending,section)} a conferir · {qty(allowance.reserved,section)} em outros compromissos</span>
           {allowance.period.reported>0 && <span>A meta inclui {qty(allowance.period.reported,section)} já lançados neste intervalo.</span>}
           {allowance.average!=null && <span>Média do serviço de {qty(allowance.average,section)}/dia nos dias com medição aprovada.</span>}
           {section.needsQuantityReview && <span>Confira antes o quantitativo no cadastro do serviço.</span>}
         </div>}
-        {progress ? <p>Meta de <b>{qty(f.quantity,section)}</b> em {period(f)}. As datas e a meta estão preservadas porque há medições no período.</p> :
+        {progress ? <p>Meta de <b>{qty(f.quantity,section)} ({goalPercent(f.quantity,section.target)} do serviço)</b> em {period(f)}. As datas e a meta estão preservadas porque há medições no período.</p> :
           <div className="form-grid">
             {field('start','Início',{type:'date',required:true})}
             {field('end','Entrega',{type:'date',required:true,min:f.start>now?f.start:now})}
           </div>}
+        {!progress&&section&&<GoalFields form={f} {...{change,goal,allowance,above}}/>}
         <div className="form-grid">
-          {!progress && field('quantity','Meta ('+(section?.unit||'un')+')',{type:'number',required:true,step:'any',min:0})}
           {field('capacity','Capacidade ('+(section?.unit||'un')+'/dia)',{type:'number',min:0,step:'any',placeholder:'Ritmo da equipe'})}
           {field('responsible','Responsável',{required:true})}
-          {field('predecessorId','Serviço a concluir antes',{options:predecessors})}
         </div>
+        {field('predecessorId','Serviço a concluir antes',{options:predecessors})}
         {rhythm>0 && <p>Ritmo mínimo de <b>{qty(rhythm,section)}/dia</b> em {days} {days===1?'dia corrido':'dias corridos'}.
           {Number(f.capacity)>0 && rhythm>Number(f.capacity) && ' A capacidade informada é insuficiente.'}</p>}
         {allowance?.overlap ? <p className="sc-alert">Já há compromisso para este serviço em {period(allowance.overlap)}.</p> :
@@ -285,7 +327,7 @@ function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
       <div className="sc-buttons">
         {f.id && !progress && !removing && <button className="btn secondary sc-delete" type="button" disabled={busy} onClick={()=>{remove(true);setError('');}}><Trash2 size={15}/>Excluir</button>}
         <button className="btn secondary" type="button" disabled={busy} onClick={()=>removing?remove(false):close()}>Cancelar</button>
-        <button className={'btn '+(removing?'danger':'primary')} disabled={busy||!options.length}>{busy?'Salvando…':removing?'Confirmar exclusão':'Salvar compromisso'}</button>
+        <button className={'btn '+(removing?'danger':'primary')} disabled={busy||!options.length||(!removing&&(above||!!goal.error))}>{busy?'Salvando…':removing?'Confirmar exclusão':'Salvar compromisso'}</button>
       </div>
     </form>
   </Modal>;

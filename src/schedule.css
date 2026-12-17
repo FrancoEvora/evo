@@ -284,3 +284,41 @@
   .sc-calendar {font-size:12px}
   .sc-command .btn {font-size:12px;padding-inline:8px}
 }
+
+/* One physical goal with two editable representations. */
+.sc-goal {
+  display:grid;gap:10px;padding:14px 16px 9px;border-radius:10px;
+  background:#f3faf8;border:1px solid #c3e1da;min-width:0
+}
+.sc-goal-top,.sc-goal-bottom {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sc-goal-top strong {font-size:14px;color:var(--sc-text)}
+.sc-goal-top span {font-weight:600;color:var(--sc-teal);font-size:12px}
+.sc-goal-values {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:12px}
+.sc-goal-values>svg {margin-bottom:14px;color:var(--sc-teal)}
+.sc .sc-goal-values .field {gap:5px;color:#335369;font-size:12px;font-weight:600}
+.sc-amount {display:block;position:relative;min-width:0}
+.sc .sc-amount input {
+  font-size:17px;font-weight:600;width:100%;min-width:0;height:46px;
+  padding:9px 55px 9px 12px;background:white;color:var(--sc-text);border:1px solid #bcd4ce
+}
+.sc .sc-amount input:focus {border-color:var(--sc-teal);box-shadow:0 0 0 3px #00695712;outline:0}
+.sc .sc-amount input[aria-invalid=true] {border-color:#ad4632}
+.sc-amount b {position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--sc-teal);pointer-events:none}
+.sc-goal-bottom {font-size:12px;color:var(--sc-muted);min-height:34px}
+.sc-goal-bottom span {flex:1 1 145px;overflow-wrap:anywhere}
+.sc .sc-goal-bottom button {background:transparent;border:none;padding:4px 2px;min-height:36px}
+.sc-goal-bottom .sc-goal-error {color:#922d1c;font-weight:580}
+.sc .sc-volume .sc-share {color:var(--sc-teal);white-space:normal;overflow-wrap:anywhere}
+.sc-facts>div {overflow-wrap:anywhere}
+@media(max-width:520px) {
+  .sc-goal {padding:12px 10px 7px}
+  .sc-goal-values {gap:6px}
+  .sc .sc-amount input {font-size:16px;padding-inline:8px 34px}
+  .sc-amount b {right:7px;font-size:11px}
+  .sc .sc-amount:has(b[data-long]) input {padding-right:49px}
+  .sc-goal-values>svg {width:15px}
+}
+@media(max-width:365px) {
+  .sc-goal-values {grid-template-columns:minmax(0,1fr)}
+  .sc-goal-values>svg {display:none}
+}
