@@ -12,6 +12,7 @@ import {NATIVE_ACCEPT,inspectNativeFile,nativeSourceMetadata,nativeFormat,valida
 import {cleanLine} from './roads';
 import {attachToEntry,detachDiaryFiles,openDiary,serializeDiary,mergeDiaryAddition} from './diary.js';
 import {uploadDiaryFiles} from './diaryFiles.js';
+const Vision=React.lazy(()=>import('./Vision.jsx'));
 const Diary=React.lazy(()=>import('./Diary.jsx'));
 const DiaryDialog=React.lazy(()=>import('./Diary.jsx').then(m=>({default:m.DiaryDialog})));
 const CadBatch=React.lazy(()=>import('./CadBatch'));
@@ -293,10 +294,10 @@ function App(){
    else{intent.current=draft;setDialog({type:'auth'});}
  }
  function go(v,refresh=true){setGeoFocus(null);if(refresh&&v==='directory'&&user&&!lock.current)loadProjects();focus(null);filterPlan('Todos');openDay(undefined);setDrawRequest(0);setView(v);setMenu(false);setScope('Todos');setDiscipline('Todas');setDiarySection(null);setDiaryFilter('Todos');setWorkDay(today());window.scrollTo(0,0);}
- function onAction({type,id,sectionId,areaId,filter,team,day,discipline:category,objectName,geo,comparison}){
+ function onAction({type,id,sectionId,areaId,filter,team,day,discipline:category,objectName,geo,comparison,vision}){
    if(keepDrafts())return;
    if(type==='geoMap'){go('map');setGeoFocus({geo,project:row?.id,key:uid()});return;}
-   if(type==='occurrence')return setDialog({type,geo,areaId,comparison});
+   if(type==='occurrence')return setDialog({type,geo,areaId,comparison,vision});
    if(['standalone','attach','reject'].includes(type))return setDialog({type,id,geo});
    if(type==='areaSaved'){
      setSelected(sectionId||id);return;
@@ -438,9 +439,9 @@ function App(){
  </select>;
 
  return <div className="app-shell">
-  <Sidebar {...{data,view,menu,setMenu,user,auth}} go={navigate}/>
+  {view!=='vision'&&<Sidebar {...{data,view,menu,setMenu,user,auth}} go={navigate}/>}
  <div className="main-shell">
-   <Topbar pending={hasDrafts} {...{row,view,openProject,user,saving,auth}} create={openCreateProject} projectList={activeProjects} loading={loading} error={saveError} onSave={manualSave} toggle={()=>setMenu(!menu)}/>
+   {view!=='vision'&&<Topbar pending={hasDrafts} {...{row,view,openProject,user,saving,auth}} create={openCreateProject} projectList={activeProjects} loading={loading} error={saveError} onSave={manualSave} toggle={()=>setMenu(!menu)}/>}
  <main aria-busy={loading} inert={loading||undefined}>
   {!user&&cloud&&['overview','diary'].includes(view)&&<div className="diary-login">
     <div><strong>Você está na demonstração</strong><span>Entre com a mesma conta no tablet e na web para acessar as obras e os anexos.</span></div>
@@ -448,7 +449,10 @@ function App(){
   </div>}
   {saveError&&row&&<div className="danger-save" role="alert"><span>{saveError}</span><button className="btn secondary" disabled={saving||loading} onClick={()=>openProject(row.id)}>Reabrir versão salva</button></div>}
   {loading&&<div className="project-info" role="status">Carregando empreendimentos…</div>}
-  <Heading data={active} {...{view,go,exportReport}} register={()=>newEntry()} create={openCreateProject} addSection={()=>go('define')} importDrawings={chooseCadFile}/>
+  {view!=='vision'&&<Heading data={active} {...{view,go,exportReport}} register={()=>newEntry()} create={openCreateProject} addSection={()=>go('define')} importDrawings={chooseCadFile}/>}
+  {view==='vision'&&<React.Suspense fallback={<div role="status">Abrindo Manny Vision…</div>}>
+    <Vision key={row?.id||'demo'} {...{data,onSave,onAction}} context={attachmentContext} dialogOpen={!!dialog}/>
+  </React.Suspense>}
   {view==='directory'&&<Projects projects={projects} activeId={row?.id} user={user} busy={loading||saving}
     onOpen={id=>openProject(id,'projects')} onCreate={openCreateProject} onLogin={auth}
     onTrash={project=>setDialog({type:'trash',project})} onRestore={project=>setDialog({type:'trash',project,restore:true})}
@@ -488,9 +492,9 @@ function App(){
    restore={()=>backupRef.current.click()} guide={()=>setDialog({type:'cad-guide'})}
    read={doc=>useOriginal(doc,true)} download={doc=>useOriginal(doc)} aps={file=>setDialog({type:'aps',file})}
    define={()=>go('define')} openMap={()=>go('map')} measure={()=>go('takeoff')}/>}
- <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 2.6.0</span></footer>
+ <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 3.0.0</span></footer>
  </main></div>
- <FieldNav view={view} go={navigate} menu={()=>setMenu(true)}/>
+ {view!=='vision'&&<FieldNav view={view} go={navigate} menu={()=>setMenu(true)}/>}
  <input type="file" ref={cadRef} className="hidden" multiple accept=".dwg,.xml,.landxml,.dxf" onChange={e=>importFile(e,'cad')}/>
  <React.Suspense fallback={<Modal title="Abrindo projetos" onClose={()=>setDialog(null)}><Loader2 className="spin"/></Modal>}>
  {dialog?.type==='occurrence'&&<OccurrenceDialog {...{data,dialog,onSave}} context={attachmentContext} onClose={()=>!saving&&setDialog(null)}/>}

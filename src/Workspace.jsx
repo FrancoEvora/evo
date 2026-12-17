@@ -1,5 +1,5 @@
 import React from 'react';
-import {Calculator, LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, RefreshCw, Save, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
+import {ScanLine,Calculator, LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, RefreshCw, Save, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
 import {today} from './model.js';
 import {dateLabel} from './projectStore.js';
 
@@ -14,6 +14,7 @@ const groups=[
   ['Engenharia',[
     ['projects','Projetos e arquivos',FileStack],
     ['map','Planta da obra',Map],
+    ['vision','Manny Vision',ScanLine],
     ['takeoff','Quantitativos',Ruler],
     ['sections','Trechos e execução',HardHat],
   ]],

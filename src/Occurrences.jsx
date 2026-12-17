@@ -31,9 +31,9 @@ export function OccurrenceDialog({data,context,onSave,dialog,onClose}){
   const areas=useMemo(()=>areaRows(data),[data]);
   const {geo,comparison}=dialog;
   const [id]=useState(uid);
-  const [form,setForm]=useState(()=>({date:today(),title:'',note:'',responsible:'',
+  const [form,setForm]=useState(()=>({date:today(),title:'',note:dialog.vision?.description||'',responsible:'',
     areaId:areas.some(area=>area.id===dialog.areaId)?dialog.areaId:''}));
-  const [files,setFiles]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [files,setFiles]=useState(()=>dialog.vision?.files||[]),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const bind={form,set:setForm};
   const canUpload=!!(context?.client?.storage&&context.owner&&context.project);
 

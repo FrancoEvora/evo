@@ -1,0 +1,174 @@
+import {planToMeters} from './geoReference.js';
+import {metricPlan} from './geoRecords.js';
+import {planCatalog} from './planCad.js';
+import {normalizeLayer} from './cadIntelligence.js';
+import {areaRows} from './areaSchema.js';
+import {takeoffInventory,takeoffChanged} from './takeoff.js';
+import {today} from './model.js';
+
+// High contrast against live video. Keep the same classification keys as the plan.
+export const visionKindLabels={
+  roads:'Eixos viários',viario:'Eixos a conferir',pavimentacao:'Pavimentação',
+  lots:'Lotes',quadra:'Quadras',urbanismo:'Urbanismo',institucional:'Áreas institucionais',
+  verde:'Áreas verdes',sinalizacao:'Sinalização',terraplanagem:'Terraplenagem',
+  agua:'Água',esgoto:'Esgoto',drenagem:'Drenagem',energia:'Energia',rede:'Redes',
+  outros:'Outras referências',trecho:'Trechos'
+};
+const colors={
+  roads:'#42eaff',viario:'#8be7ff',pavimentacao:'#ffdc53',lots:'#fff6c7',quadra:'#ffad66',
+  urbanismo:'#96ffdd',institucional:'#ffb89b',verde:'#82ff9c',sinalizacao:'#ffab37',
+  terraplanagem:'#ef9f74',agua:'#5eeaff',esgoto:'#ff91db',drenagem:'#60aaff',
+  energia:'#ffe046',rede:'#c3abff',outros:'#dce9f6',trecho:'#56f4c8'
+};
+export const visionStatusColors={
+  'Concluído':'#47ee97','Pendente':'#ffda4a','Sem serviço':'#ffda4a',
+  'Bloqueado':'#ff5959','Em atraso':'#ff5959'
+};
+const networkKinds=new Set(['agua','esgoto','drenagem','energia','rede']);
+const networks=new Map([['storm','drenagem'],['sanitary','esgoto'],['water','agua']]);
+const eps=1e-7;
+
+function inForce(data) {
+  const sources=new Map((data.cadSources||[]).filter(s=>s.fileId).map(s=>[s.fileId,s]));
+  const retired=new Set((data.files||[]).filter(f=>f.cadImport?.supersededBy).map(f=>f.id));
+  return ({source})=>{
+    if(!source)return true;
+    const origin=sources.get(source.fileId);
+    return !(source.supersededBy||origin?.supersededBy||retired.has(source.fileId)||
+      source.classification?.role==='ignore'||
+      (source.revision!=null&&origin?.revision!=null&&origin.revision!==source.revision)||
+      (source.sha256&&origin?.sha256&&origin.sha256!==source.sha256));
+  };
+}
+
+function cadPaths(data,mode,represented) {
+  const isCurrent=inForce(data),seen=new Set();
+  const visible=items=>(items||[]).filter(item=>item.points?.length&&!represented.has(item.points)&&isCurrent(item));
+  const networksOnly=mode==='underground';
+  const {entries}=planCatalog(networksOnly?[]:visible(data.roads),networksOnly?[]:visible(data.lots),visible(data.cadDetails));
+  const paths=[];
+  for(const {item,kind:category,layer} of entries){
+    const {source,semantic,properties}=item;
+    const native=['pipe','structure'].includes(source?.sourceType);
+    let kind=category;
+    // A support outline in a utility drawing is not a utility. Require the
+    // individual object's classification or a native network entity.
+    if(native&&!networkKinds.has(semantic))kind=networks.get(properties?.networkType)||'rede';
+    else if(networkKinds.has(kind)&&!networkKinds.has(semantic))kind='outros';
+    if(networksOnly){
+      if(!networkKinds.has(kind))continue;
+      const name=normalizeLayer([layer,item.name,properties?.block].filter(Boolean).join(' '));
+      if(/\b(AERE[AO]S?|POSTES?|LUMINARIAS?|ILUMINACAO)\b/.test(name)&&
+        !/\b(SUBTERRANE[AO]S?|ELETRODUTOS?|DUTOS?|ENTERRAD[AO]S?)\b/.test(name))continue;
+    }
+    const origin=source?.fileId||source?.sha256;
+    const key=origin&&source?.objectId?JSON.stringify([origin,source.objectId]):item.id;
+    if(seen.has(key))continue;
+    seen.add(key);
+    const label=data.cadAliases?.[item.id]?.name||item.label||item.name||properties?.network||layer;
+    paths.push({id:'cad:'+item.id,label:String(label),kind,kindLabel:visionKindLabels[kind],
+      color:colors[kind],layer,closed:!!item.closed||kind==='lots',dash:kind==='viario'||!!source?.classification?.review,
+      points:item.points.map(p=>planToMeters(data.mapReference,p))});
+  }
+  return paths;
+}
+
+function groupByService(items) {
+  const rows=new Map();
+  for(const item of items){
+    if(!rows.has(item.sectionId))rows.set(item.sectionId,[]);
+    rows.get(item.sectionId).push(item);
+  }
+  return rows;
+}
+
+// Compare each target to its own approved units. A pending or rejected
+// measurement cannot turn a service green or complete another service.
+function serviceState(data,asOf){
+  const approved=groupByService((data.entries||[]).filter(e=>e.sectionId&&e.state==='approved'&&(!e.date||e.date<=asOf)));
+  const plans=groupByService(data.schedule||[]);
+  const shifted=new Map();
+  for(const row of data.schedule||[])if(row.originId)
+    shifted.set(row.originId,(shifted.get(row.originId)||0)+row.quantity);
+  return (service,date)=>{
+    if(service.blocked)return 'Bloqueado';
+    const entries=approved.get(service.id)||[];
+    const done=entries.reduce((n,e)=>n+e.quantity,0);
+    if(!service.needsQuantityReview&&service.target>0&&done+eps>=service.target)return 'Concluído';
+    const commitments=plans.get(service.id)||[];
+    const deadline=service.deadline||(!commitments.length&&date);
+    let late=deadline&&deadline<asOf;
+    for(const row of commitments){
+      if(!row.blocked&&row.end>=asOf)continue;
+      const measured=entries.reduce((sum,e)=>sum+(row.start<=e.date&&e.date<=row.end?e.quantity:0),0);
+      if(measured+eps+(shifted.get(row.id)||0)>=row.quantity)continue;
+      if(row.blocked)return 'Bloqueado';
+      if(row.end<asOf)late=true;
+    }
+    return late?'Em atraso':'Pendente';
+  };
+}
+
+// Index once for the entire project. Pass just the selected inventory
+// rows to the same revision/geometry checks used by the map. In particular,
+// two paired pipe edges may identify just one adopted centreline.
+function areaShapes(data,areas){
+  const isCurrent=inForce(data);
+  const objects=new Map();
+  if(areas.some(area=>area.selection)){
+    for(const row of takeoffInventory(data).rows){
+      if(!isCurrent(row.item)||(row.pair&&!isCurrent(row.pair)))continue;
+      objects.set(row.id,row);
+      if(row.pair)objects.set(row.pair.id,row);
+    }
+  }
+  return area=>{
+    const selection=area.selection;
+    if(!selection){
+      const anchor=area.services.find(s=>s.id===area.anchorSectionId)||area.services[0];
+      return anchor?.points?.length&&isCurrent(anchor)?[{points:anchor.points}]:[];
+    }
+    if(!Array.isArray(selection.items)||!selection.items.length)return [];
+    const rows=[...new Set(selection.items.map(item=>objects.get(item?.id)))];
+    const source=area.legacy?area.services[0]:{takeoff:selection,unit:selection.unit,target:selection.target};
+    if(rows.includes(undefined)||takeoffChanged(source,rows))return [];
+    return rows.map(row=>({points:row.points,closed:row.unit==='m²',estimated:!!row.pair}));
+  };
+}
+
+function areaPaths(data,mode,represented,{discipline='Todas',asOf=today()}){
+  const state=serviceState(data,asOf);
+  const paths=[];
+  const areas=areaRows(data);
+  const shapesFor=areaShapes(data,areas);
+  for(const area of areas){
+    const services=area.services.filter(s=>discipline==='Todas'||s.discipline===discipline);
+    if(!services.length&&discipline!=='Todas')continue;
+    const states=new Set(services.map(s=>state(s,area.date)));
+    const status=['Bloqueado','Em atraso','Pendente','Concluído'].find(s=>states.has(s))||'Sem serviço';
+    const service=services.length===1?services[0]:null;
+    for(const [i,shape] of shapesFor(area).entries()){
+      represented.add(shape.points);
+      paths.push({
+        id:'area:'+area.id+':'+i,areaId:area.id,serviceId:service?.id,
+        label:area.code+' · '+area.name+(shape.estimated?' · Eixo estimado':''),kind:'trecho',kindLabel:visionKindLabels.trecho,
+        layer:area.selection?.layer||'Trechos',discipline:[...new Set(services.map(s=>s.discipline).filter(Boolean))].join(' · '),
+        status,color:mode==='planning'?visionStatusColors[status]:colors.trecho,
+        closed:!!shape.closed,dash:!services.length||!!shape.estimated,
+        points:shape.points.map(p=>planToMeters(data.mapReference,p))
+      });
+    }
+  }
+  return paths;
+}
+
+// Build once per revision/filter, not inside a camera animation frame.
+// Always return horizontal coordinates in the project's own metric frame.
+export function visionLayers(data,mode='project',options={}){
+  if(!metricPlan(data))return [];
+  const represented=new Set();
+  if(mode==='project'||mode==='underground')return cadPaths(data,mode,represented);
+  if(mode!=='planning'&&mode!=='inspection')return [];
+  const areas=areaPaths(data,mode,represented,options);
+  return mode==='planning'?areas:[...cadPaths(data,mode,represented),...areas];
+}

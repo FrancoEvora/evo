@@ -1,8 +1,16 @@
-# Manny Obras 2.6.0 no Android
+# Manny Obras 3.0.0 no Android
 
 O aplicativo híbrido inclui a interface web compilada no APK. A conta, os empreendimentos e os anexos privados usam o projeto Supabase da compilação. É preciso ter internet para entrar, consultar e salvar na nuvem. Abra a mesma obra e toque em **Atualizar obra** para obter as mudanças salvas no outro aparelho. Enquanto o aplicativo estiver aberto, conclua o lançamento antes de alternar de dispositivo.
 
 No Galaxy Tab S6, mantenha o Android System WebView atualizado. Abra o APK assinado para instalar. O Android pode solicitar permissão de instalação para o aplicativo que abriu o arquivo. Use a mesma conta da versão web. No diário, **Tirar foto** aciona a câmera do tablet e **Documento ou ART** abre o seletor do Android. A câmera precisa gerar um JPEG de até 10 MB. O seletor também aceita arquivos de provedores de armazenamento instalados. Os downloads pedem uma pasta de destino e as ordens de serviço usam o diálogo de impressão do sistema.
+
+## Manny Vision
+
+Abra a obra e entre no Manny Vision. Ao ativar o vídeo, autorize a câmera enquanto o aplicativo estiver em uso. Para mudar essa escolha, abra **Configurações → Aplicativos → Manny Obras Campo → Permissões → Câmera**. A câmera também pode ser solicitada ao tirar uma foto do diário. A galeria e o seletor de documentos funcionam independentemente dessa permissão.
+
+Use a lente traseira. A sobreposição serve para orientação visual. Faça a calibração com pontos de controle da obra, confira um ponto independente e repita o ajuste ao mudar de posição ou enquadramento. Metal, veículos e equipamentos podem desviar a bússola. A estimativa do campo de visão depende dos metadados da lente e pode variar com o recorte do vídeo. Uma referência relativa pode derivar com o tempo. Use os instrumentos topográficos adequados para locação e verificação de cotas.
+
+O vídeo é solicitado sem áudio e limitado ao documento local do aplicativo. Ao passar para outro aplicativo, a ponte interrompe os sensores e sinaliza a parada do vídeo. Para retomar, volte à tela e abra a câmera novamente.
 
 ## Localização e ortofotos
 
@@ -32,7 +40,7 @@ Assine com a chave de distribuição mantida pela empresa. Informe o caminho em 
 
 ```bash
 tools="$ANDROID_HOME/build-tools/35.0.0"
-apk=/tmp/Manny-Obras-Campo-2.6.0.apk
+apk=/tmp/Manny-Obras-Campo-3.0.0.apk
 "$tools/apksigner" sign --ks "$KEYSTORE" --out "$apk" /tmp/Manny-unsigned.apk
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/zipalign" -c 4 "$apk"
@@ -43,10 +51,18 @@ Para atualizar **Manny Obras Campo**, mantenha `MANNY_ANDROID_VARIANT=campo` e s
 
 ## Isolamento e conferência
 
-A página é servida internamente por HTTPS em `appassets.androidplatform.net`. Apenas arquivos locais podem executar scripts. O cliente acessa o domínio específico da obra no Supabase. A integração Autodesk permanece desativada no tablet. O APK delega a câmera ao sistema com acesso temporário a uma foto e usa o seletor do sistema para as importações e exportações. A interface Android fornece `MannyAndroid.saveFile(nome, tipo, base64)` e `MannyAndroid.printDocument()`.
+A página é servida internamente por HTTPS em `appassets.androidplatform.net`. Apenas arquivos locais podem executar scripts. O cliente acessa o domínio específico da obra no Supabase. A integração Autodesk permanece desativada no tablet. O APK delega fotos do diário ao sistema com acesso temporário a uma foto, usa o seletor do sistema para as importações e exportações e autoriza somente vídeo no visor local. A interface Android fornece `MannyAndroid.saveFile(nome, tipo, base64)` e `MannyAndroid.printDocument()`.
 
-O manifesto declara `INTERNET`, `ACCESS_COARSE_LOCATION` e `ACCESS_FINE_LOCATION`. O GPS é opcional. A origem local é conferida antes de conceder acesso a `navigator.geolocation.getCurrentPosition` e `watchPosition`. O WebView não memoriza a decisão de acesso ao site. Em `onStop`, o Android sinaliza `manny-background` para que a interface interrompa a leitura com `clearWatch`, desabilita a localização do WebView e pausa a página. Não há permissão nem serviço para rastreamento em segundo plano.
+O manifesto declara `INTERNET`, `CAMERA`, `ACCESS_COARSE_LOCATION` e `ACCESS_FINE_LOCATION`. A lista de permissões exclui o microfone. O GPS é opcional. A origem local é conferida antes de conceder acesso a `navigator.geolocation.getCurrentPosition` e `watchPosition`. O WebView não memoriza a decisão de acesso ao site. Em `onStop`, o Android sinaliza `manny-background` para que a interface interrompa a leitura com `clearWatch`, desabilita a localização do WebView e pausa a página. Não há permissão nem serviço para rastreamento em segundo plano.
 
 Antes de distribuir uma nova versão, confira no aparelho em retrato e paisagem o login, a abertura de um empreendimento de teste, o registro com foto e ART, a aprovação, o painel de consumo, o download do PDF e a impressão. Atualize a mesma obra na web para conferir o lançamento. Edite na web e atualize no tablet para confirmar o caminho inverso.
 
 Teste também a abertura sem pedido de localização, a recusa, a permissão aproximada, a precisa e o GPS desligado. Com o acompanhamento ativo, abra a câmera, volte e confira que a posição exige nova ativação. Verifique a importação da ortofoto e de seu arquivo de posição.
+
+
+### Verificação da câmera e dos sensores
+
+- Confira a abertura da obra sem pedido de câmera. Teste recusa, reativação nas configurações, captura do diário e seleção da galeria. Verifique que a solicitação de câmera e GPS em sequência não perde callbacks.
+- Teste o visor com o tablet em retrato e paisagem e confira a orientação em um alinhamento conhecido. Mude de aplicativo e verifique que o indicador da câmera se apaga.
+- A interface `MannyAndroid.visionSensors(true)` inicia eventos `manny-orientation` enquanto o documento local está visível e a câmera está autorizada. Passe `false` ao sair. Os vetores `right`, `up` e `forward` trazem as bases da câmera traseira na orientação atual da tela. Com `absolute=true`, o referencial é leste, norte magnético e vertical. Com `absolute=false`, só a vertical tem referência física. A precisão categórica `accuracy` vai de 0 a 3 e `headingAccuracy` usa graus ou `null`.
+- `visionFov(videoWidth,videoHeight)` estima o ângulo horizontal em graus para o quadro bruto, ou retorna 0. `visionDeclination(latitude,longitude)` calcula a declinação no modelo geomagnético local do Android em graus, com sinal positivo a leste, ou retorna uma string vazia. A precisão do modelo depende da versão do sistema e da data.

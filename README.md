@@ -1,6 +1,22 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 2.6.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 3.0.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Manny Vision
+
+Abra um empreendimento com planta em metros e acesse **Engenharia → Manny Vision** ou use o botão da **Planta da obra**. Em **Projeto**, escolha os traçados em **Camadas**. **Planejamento** usa os trechos definidos em Quantitativos, seus serviços e as medições aprovadas. **Subterrâneo** exibe as redes identificadas em planta, sem indicar profundidade.
+
+Para caminhar por uma obra georreferenciada em UTM, use **Abrir câmera → Ativar GPS**. Confira o raio de precisão e a orientação. O desenho usa uma estimativa da posição, da altura da câmera e do campo de visão. A bússola pode sofrer interferência de veículos, máquinas e ferragens.
+
+### Calibrar a partir de uma posição fixa
+
+1. Em **Marcos**, cadastre pontos do levantamento ou importe o CSV no formato `nome;leste;norte;cota`. Use o mesmo sistema de coordenadas da planta. Os marcos ficam vinculados à obra. A cota é opcional e informativa.
+2. Escolha pelo menos quatro marcos visíveis, bem distribuídos ao redor do trecho e no mesmo plano do terreno. Mantenha o tablet parado e use **Abrir câmera → Congelar e calibrar**. Também é possível usar uma foto do terreno.
+3. Selecione o nome de cada marco e toque na imagem sobre o ponto correspondente. Corrija a posição com as setas. Reserve um quinto ponto como **Verificação** para medir o erro fora do ajuste. Com apenas quatro pontos, mesmo um erro de ajuste próximo de zero não comprova precisão.
+4. Confira o erro em metros e compare com outros pontos conhecidos. Use **Aplicar ao quadro** ou, com sensores disponíveis, **Ao vivo no mesmo ponto**. Nesse modo apenas gire o tablet, mantendo a câmera no mesmo lugar. Refaça a calibração ao mudar de estação, trocar a lente ou perceber desvio. A correspondência entre imagem e marcos vale apenas para aquela sessão.
+5. Em **Inspeção**, toque no terreno para conferir a distância horizontal estimada ao traçado visível. **Salvar imagem** exporta uma cópia. Para anexar a imagem com a projeção à obra, use **Ocorrência com imagem**, revise e salve. Esse registro não altera a produção.
+
+A projeção é plana e serve para orientação visual. Desníveis, pontos mal identificados, mudanças de posição e erros dos sensores deslocam o desenho. Para locação, controle de cotas e escavação, confirme a posição e a profundidade em campo com a equipe técnica.
 
 ## Localização e registros de campo
 

@@ -15,6 +15,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -31,6 +32,7 @@ import java.util.LinkedHashSet;
 public final class MainActivity extends Activity {
     private static final int PICK = 201;
     private static final int LOCATION = 203;
+    private static final int CAMERA = 204;
     private static final int CAMERA_GRANT =
         Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION;
     private final ArrayList<Uri> photos = new ArrayList<>();
@@ -38,8 +40,11 @@ public final class MainActivity extends Activity {
     private DeviceActions actions;
     private Uri camera;
     private ValueCallback<Uri[]> chooser;
-    private boolean visible;
-    private boolean requestingLocation;
+    private volatile boolean visible;
+    private int requesting;
+    private boolean pendingPhoto;
+    private PermissionRequest videoPrompt;
+    private VisionSensors vision;
     private String locationOrigin;
     private GeolocationPermissions.Callback locationPrompt;
 
@@ -68,9 +73,25 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setGeolocationEnabled(false);
+        settings.setMediaPlaybackRequiresUserGesture(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new BundledApp(this));
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                String[] resources = request.getResources();
+                if (!trusted(request.getOrigin().toString()) || videoPrompt != null || chooser != null
+                        || resources.length != 1 || !PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resources[0])) {
+                    request.deny();
+                    return;
+                }
+                videoPrompt = request;
+                dispatchPermission();
+            }
+
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (request == videoPrompt) videoPrompt = null;
+            }
+
             @Override public void onGeolocationPermissionsShowPrompt(String origin,
                     GeolocationPermissions.Callback callback) {
                 requestLocation(origin, callback);
@@ -88,7 +109,8 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        actions = new DeviceActions(this, web);
+        vision = new VisionSensors(this, web);
+        actions = new DeviceActions(this, web, vision);
         web.addJavascriptInterface(actions, "MannyAndroid");
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -97,9 +119,13 @@ public final class MainActivity extends Activity {
         web.loadUrl(BundledApp.START);
     }
 
-    private boolean canLocate(String origin) {
+    private boolean trusted(String origin) {
         return visible && !isFinishing() && !isDestroyed()
-            && BundledApp.canLocate(origin, web.getUrl());
+            && BundledApp.trustedRequest(origin, web.getUrl());
+    }
+
+    boolean cameraAvailable() {
+        return visible && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
     }
 
     private boolean hasLocation() {
@@ -108,24 +134,59 @@ public final class MainActivity extends Activity {
     }
 
     private void requestLocation(String origin, GeolocationPermissions.Callback callback) {
-        if (!canLocate(origin) || requestingLocation) {
+        if (!trusted(origin) || locationPrompt != null) {
             callback.invoke(origin, false, false);
-            return;
-        }
-        if (hasLocation()) {
-            callback.invoke(origin, true, false);
             return;
         }
         locationPrompt = callback;
         locationOrigin = origin;
-        requestingLocation = true;
+        dispatchPermission();
+    }
+
+    // Android handles a single runtime prompt at a time. A request for
+    // location can arrive as the viewfinder opens, or vice versa.
+    private void dispatchPermission() {
+        if (!visible || requesting != 0) return;
         try {
-            // Request both together so Android can offer the approximate-only option.
-            requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION }, LOCATION);
+            if (videoPrompt != null || pendingPhoto) {
+                if (!cameraAvailable()) {
+                    requesting = CAMERA;
+                    requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMERA);
+                    return;
+                }
+                finishCamera(true);
+            }
+            if (locationPrompt != null) {
+                if (hasLocation()) finishLocation(true);
+                else {
+                    requesting = LOCATION;
+                    requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION }, LOCATION);
+                }
+            }
         } catch (RuntimeException e) {
-            requestingLocation = false;
+            requesting = 0;
+            finishCamera(false);
             finishLocation(false);
+        }
+    }
+
+    private void finishCamera(boolean granted) {
+        PermissionRequest request = videoPrompt;
+        videoPrompt = null;
+        boolean allowed = granted && cameraAvailable() && !isFinishing() && !isDestroyed();
+        if (request != null) {
+            if (allowed && trusted(request.getOrigin().toString())) {
+                request.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+            } else request.deny();
+        }
+        if (pendingPhoto) {
+            pendingPhoto = false;
+            if (allowed && BundledApp.bundledDocument(web.getUrl())) launchPicker(null);
+            else {
+                finishPicker(false, null);
+                if (visible) toast("Autorize a câmera para tirar uma foto ou escolha uma imagem da galeria.");
+            }
         }
     }
 
@@ -134,15 +195,18 @@ public final class MainActivity extends Activity {
         String origin = locationOrigin;
         locationPrompt = null;
         locationOrigin = null;
-        if (callback != null) callback.invoke(origin, granted && canLocate(origin) && hasLocation(), false);
+        if (callback != null) callback.invoke(origin, granted && trusted(origin) && hasLocation(), false);
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
-        if (code == LOCATION) {
-            requestingLocation = false;
-            finishLocation(results.length > 0);
+        if (code != requesting) return;
+        requesting = 0;
+        if (code == LOCATION) finishLocation(results.length > 0);
+        if (code == CAMERA) {
+            finishCamera(results.length == 1 && results[0] == PackageManager.PERMISSION_GRANTED);
         }
+        dispatchPermission();
     }
 
     @Override protected void onStart() {
@@ -154,8 +218,11 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         visible = false;
+        vision.stop();
+        finishCamera(false);
         finishLocation(false);
-        web.evaluateJavascript("window.dispatchEvent(new Event('manny-background'))", null);
+        web.evaluateJavascript("window.dispatchEvent(new Event('manny-background'));"
+            + "document.querySelectorAll('video').forEach(v=>v.srcObject?.getTracks().forEach(t=>t.stop()))", null);
         web.getSettings().setGeolocationEnabled(false);
         web.onPause();
         super.onStop();
@@ -172,14 +239,23 @@ public final class MainActivity extends Activity {
     }
 
     private void openPicker(ValueCallback<Uri[]> callback, WebChromeClient.FileChooserParams params) {
-        if (chooser != null) {
+        if (chooser != null || videoPrompt != null || !visible || !BundledApp.bundledDocument(web.getUrl())) {
             callback.onReceiveValue(null);
             return;
         }
         chooser = callback;
+        // ACTION_IMAGE_CAPTURE also requires CAMERA once it is declared
+        // by the host. Permission is never needed to open the gallery.
+        if (params.isCaptureEnabled()) {
+            pendingPhoto = true;
+            dispatchPermission();
+        } else launchPicker(params);
+    }
+
+    private void launchPicker(WebChromeClient.FileChooserParams params) {
         try {
             Intent intent;
-            if (params.isCaptureEnabled()) {
+            if (params == null) {
                 camera = PhotoProvider.create(this);
                 intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
                     .putExtra(MediaStore.EXTRA_OUTPUT, camera).addFlags(CAMERA_GRANT);
@@ -261,7 +337,7 @@ public final class MainActivity extends Activity {
 
     private void handleBack() {
         web.evaluateJavascript("document.querySelector('dialog[open]') ? 3 : document.querySelector('[role=dialog]') ? 1 : "
-            + "document.querySelector('.sidebar.open') ? 2 : 0", value -> {
+            + "document.querySelector('.sidebar.open,[data-vision]') ? 2 : 0", value -> {
             if (isDestroyed() || isFinishing()) return;
             if ("3".equals(value)) {
                 web.evaluateJavascript("document.querySelector('dialog[open]')?.dispatchEvent(new Event('cancel'))", null);
@@ -283,6 +359,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         visible = false;
+        vision.stop();
+        finishCamera(false);
         finishLocation(false);
         if (chooser != null) finishPicker(false, null);
         actions.cancel();

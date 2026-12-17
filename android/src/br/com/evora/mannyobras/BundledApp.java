@@ -24,7 +24,7 @@ final class BundledApp extends WebViewClient {
     static final String START = ORIGIN + "/index.html";
     private static final String POLICY = "default-src 'none'; base-uri 'none'; object-src 'none'; "
         + "frame-src 'none'; frame-ancestors 'none'; form-action 'none'; "
-        + "script-src 'self'; worker-src 'self'; font-src 'self'; manifest-src 'self'; "
+        + "script-src 'self'; worker-src 'self'; font-src 'self'; manifest-src 'self'; media-src 'self' blob:; "
         + "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://" + CloudHost.HOST + "; "
         + "connect-src 'self' blob: https://" + CloudHost.HOST + " wss://" + CloudHost.HOST;
     private final Activity activity;
@@ -39,9 +39,12 @@ final class BundledApp extends WebViewClient {
             && uri.getEncodedQuery() == null;
     }
 
-    static boolean canLocate(String origin, String document) {
-        return (ORIGIN.equals(origin) || (ORIGIN + "/").equals(origin))
-            && document != null && isDocument(Uri.parse(document));
+    static boolean bundledDocument(String document) {
+        return document != null && isDocument(Uri.parse(document));
+    }
+
+    static boolean trustedRequest(String origin, String document) {
+        return (ORIGIN.equals(origin) || (ORIGIN + "/").equals(origin)) && bundledDocument(document);
     }
 
     @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -104,7 +107,8 @@ final class BundledApp extends WebViewClient {
     private static WebResourceResponse response(String mime, int code, InputStream body) {
         Map<String,String> headers = new HashMap<>();
         headers.put("Content-Security-Policy", POLICY);
-        headers.put("Permissions-Policy", "geolocation=(self)");
+        headers.put("Permissions-Policy", "geolocation=(self), camera=(self), microphone=(), "
+            + "accelerometer=(self), gyroscope=(self), magnetometer=(self)");
         headers.put("Content-Type", mime);
         headers.put("Cache-Control", "no-store");
         headers.put("Referrer-Policy", "no-referrer");

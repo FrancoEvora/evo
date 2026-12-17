@@ -234,6 +234,7 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,...props
           <Crosshair size={16}/>Centralizar</button>}
         {pins.length>0&&<button type="button" className="btn secondary" aria-pressed={showPins}
           onClick={()=>togglePins(!showPins)}>Registros ({pins.length})</button>}
+        <button type="button" className="btn secondary" onClick={()=>onAction({type:'vision'})}><ScanLine size={16}/>Manny Vision</button>
         <OrthoControls {...{data,context,onSave}} onLayer={setOrtho}/>
       </div>
       {metric&&!ref.crs&&<FieldReference {...{data,onSave}}/>}

@@ -1,0 +1,23 @@
+.vc-panel,.vc-panel form,.vc-panel label,.vc-panel .vc-row,.vc-panel .vc-coords{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.vc-panel{background:#fff;color:#152d40;font-size:13px;line-height:1.45;text-align:left;border-radius:10px;padding:14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.vc-panel .vc-heading,.vc-panel .vc-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.vc-panel .vc-heading h2{flex:1;margin:0;font-size:16px;color:#142e40;min-width:90px}
+.vc-panel .vc-actions button:first-child{flex:1}
+.vc-panel button{display:inline-flex;justify-content:center;align-items:center;gap:6px;min-width:40px;min-height:42px;padding:8px 10px;font:600 12px/1.3 Inter,Arial,sans-serif;color:#09594e;background:#fff;border:1px solid #cedce3;border-radius:8px;white-space:normal}
+.vc-panel button:disabled{opacity:.55}
+.vc-panel button.vc-primary{color:white;background:#006957;border-color:#006957}
+.vc-panel button.vc-remove,.vc-panel [role=alert]{color:#9f3631}
+.vc-panel button svg{width:16px;height:16px;flex:none}
+.vc-panel p,.vc-panel small{margin:0;color:#506577;font-size:12px;line-height:1.5}
+.vc-panel .vc-ref,.vc-panel [role=status]{background:#eaf6f2;color:#0d5749;padding:10px;border-radius:8px}
+.vc-panel .vc-ref p{margin-top:4px}
+.vc-panel [role=alert]{padding:10px;background:#fff0eb;border-radius:8px}
+.vc-panel details{border:1px solid #e1e8ee;border-radius:8px;padding-inline:10px}
+.vc-panel details summary{cursor:pointer;line-height:1.4;font-weight:600;padding-block:12px}
+.vc-panel details code{display:block;margin:8px 0;font-size:12px}
+.vc-panel details button{margin-bottom:10px}
+.vc-panel .vc-coords{gap:2px}
+.vc-panel .vc-row{border-top:1px solid #e2e9ee;padding-top:10px;gap:6px}
+.vc-panel label{font-weight:620;font-size:12px;gap:4px}
+.vc-panel input:not([hidden]){min-width:0;width:100%;min-height:44px;padding:9px 11px;font-size:16px;color:#14374c;border-radius:6px;border:1px solid #c8d4df;background:#fff}
+.vc-panel input[hidden]{display:none}

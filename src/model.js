@@ -1,6 +1,7 @@
 import {checkExecutionDate,standaloneRecord,validateStandalone} from './diary.js';
 import {resolveCRS} from './geoReference.js';
 import {validateGeo} from './geoRecords.js';
+import {validateVisionControls} from './visionControls.js';
 import {validateOccurrences} from './occurrences.js';
 import {validateOrthophoto} from './ortho.js';
 import {validateDiaryAttachments} from './diaryFiles.js';
@@ -50,6 +51,7 @@ export function validateData(d){if(!d||d.schemaVersion!==1)throw Error('Arquivo 
 const projection=d.mapReference?.fieldCrs;
 if(projection!==undefined&&(typeof projection!=='string'||resolveCRS(projection)?.code!==projection))
   throw Error('Projeção de campo inválida.');
+validateVisionControls(d);
 validateOccurrences(d);
 validateOrthophoto(d.orthophoto);
 const latest=today();

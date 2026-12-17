@@ -20,11 +20,28 @@ public final class DeviceActions {
     static final int EXPORT = 202;
     private final Activity activity;
     private final WebView web;
+    private final VisionSensors vision;
     private File pending;
 
-    DeviceActions(Activity activity, WebView web) {
+    DeviceActions(Activity activity, WebView web, VisionSensors vision) {
         this.activity = activity;
         this.web = web;
+        this.vision = vision;
+    }
+
+    @JavascriptInterface public void visionSensors(boolean enable) {
+        activity.runOnUiThread(() -> {
+            if (enable) vision.start();
+            else vision.stop();
+        });
+    }
+
+    @JavascriptInterface public double visionFov(int width, int height) {
+        return vision.horizontalFov(width, height);
+    }
+
+    @JavascriptInterface public String visionDeclination(double latitude, double longitude) {
+        return VisionSensors.declination(latitude, longitude);
     }
 
     private void message(String text) {
