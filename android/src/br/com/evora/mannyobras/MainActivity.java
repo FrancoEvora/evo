@@ -1,9 +1,11 @@
 package br.com.evora.mannyobras;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -12,6 +14,7 @@ import android.provider.MediaStore;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -27,6 +30,7 @@ import java.util.LinkedHashSet;
 
 public final class MainActivity extends Activity {
     private static final int PICK = 201;
+    private static final int LOCATION = 203;
     private static final int CAMERA_GRANT =
         Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION;
     private final ArrayList<Uri> photos = new ArrayList<>();
@@ -34,6 +38,10 @@ public final class MainActivity extends Activity {
     private DeviceActions actions;
     private Uri camera;
     private ValueCallback<Uri[]> chooser;
+    private boolean visible;
+    private boolean requestingLocation;
+    private String locationOrigin;
+    private GeolocationPermissions.Callback locationPrompt;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -59,9 +67,21 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setGeolocationEnabled(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new BundledApp(this));
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onGeolocationPermissionsShowPrompt(String origin,
+                    GeolocationPermissions.Callback callback) {
+                requestLocation(origin, callback);
+            }
+
+            @Override public void onGeolocationPermissionsHidePrompt() {
+                // WebView cancelled the request. A later Android result must not revive it.
+                locationPrompt = null;
+                locationOrigin = null;
+            }
+
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                     FileChooserParams params) {
                 openPicker(callback, params);
@@ -75,6 +95,70 @@ public final class MainActivity extends Activity {
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         }
         web.loadUrl(BundledApp.START);
+    }
+
+    private boolean canLocate(String origin) {
+        return visible && !isFinishing() && !isDestroyed()
+            && BundledApp.canLocate(origin, web.getUrl());
+    }
+
+    private boolean hasLocation() {
+        return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestLocation(String origin, GeolocationPermissions.Callback callback) {
+        if (!canLocate(origin) || requestingLocation) {
+            callback.invoke(origin, false, false);
+            return;
+        }
+        if (hasLocation()) {
+            callback.invoke(origin, true, false);
+            return;
+        }
+        locationPrompt = callback;
+        locationOrigin = origin;
+        requestingLocation = true;
+        try {
+            // Request both together so Android can offer the approximate-only option.
+            requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION }, LOCATION);
+        } catch (RuntimeException e) {
+            requestingLocation = false;
+            finishLocation(false);
+        }
+    }
+
+    private void finishLocation(boolean granted) {
+        GeolocationPermissions.Callback callback = locationPrompt;
+        String origin = locationOrigin;
+        locationPrompt = null;
+        locationOrigin = null;
+        if (callback != null) callback.invoke(origin, granted && canLocate(origin) && hasLocation(), false);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == LOCATION) {
+            requestingLocation = false;
+            finishLocation(results.length > 0);
+        }
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        visible = true;
+        web.getSettings().setGeolocationEnabled(true);
+        web.onResume();
+    }
+
+    @Override protected void onStop() {
+        visible = false;
+        finishLocation(false);
+        web.evaluateJavascript("window.dispatchEvent(new Event('manny-background'))", null);
+        web.getSettings().setGeolocationEnabled(false);
+        web.onPause();
+        super.onStop();
     }
 
     private void clearAbandonedFiles() {
@@ -102,6 +186,8 @@ public final class MainActivity extends Activity {
                 intent.setClipData(ClipData.newRawUri("Foto da obra", camera));
             } else {
                 String[] accepts = params.getAcceptTypes();
+                boolean multiple = params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
+                // Keep the gallery filter. World files may lack a MIME type in Android.
                 boolean onlyImages = accepts.length > 0;
                 for (String type : accepts) {
                     if (type == null || !type.startsWith("image/")) onlyImages = false;
@@ -109,8 +195,7 @@ public final class MainActivity extends Activity {
                 intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(onlyImages ? "image/*" : "*/*")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
-                        params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
             }
             startActivityForResult(intent, PICK);
         } catch (IOException | RuntimeException ex) {
@@ -197,6 +282,8 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        visible = false;
+        finishLocation(false);
         if (chooser != null) finishPicker(false, null);
         actions.cancel();
         web.removeJavascriptInterface("MannyAndroid");

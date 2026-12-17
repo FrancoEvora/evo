@@ -1,11 +1,13 @@
-import React,{useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {
-  Check, ClipboardList, HardHat, Layers, Loader2, MapPin, Paperclip, PenLine, Plus,
+  Check, ClipboardList, HardHat, Layers, Loader2, LocateFixed, MapPin, Paperclip, PenLine, Plus,
   Ruler, Search, Trash2, X
 } from 'lucide-react';
 import {Field,Modal} from './Forms.jsx';
-import {DiaryFilePicker,DiaryAttachments} from './DiaryFiles.jsx';
+import {DiaryFilePicker,DiaryAttachments,DiaryLocation} from './DiaryFiles.jsx';
 import {MAX_DIARY_FILES} from './diaryFiles.js';
+import {canLocate,locateOnce} from './geoRecords.js';
+import {MAX_ACCURACY_M} from './fieldMatch.js';
 import {exactMoney,quantityText,today} from './model.js';
 import {workDraft} from './workForms.js';
 import {resourceUnits} from './resourceCatalog.js';
@@ -62,6 +64,7 @@ function DiaryEntry({entry,section,attachmentContext,onAction,review,saving}){
       {hasValue(entry.quantity)&&<span><Ruler size={15}/>{quantityText(entry.quantity)} {standalone?entry.unit:section?.unit}</span>}
       {standalone&&<Cost entry={entry}/>}
     </div>
+    <DiaryLocation geo={entry.geo} onAction={onAction}/>
     {entry.note&&<p className="log-note">{entry.note}</p>}
     {!!entry.resources?.length&&<details className="log-consumption">
       <summary>Recursos consumidos ({entry.resources.length})</summary>
@@ -73,7 +76,7 @@ function DiaryEntry({entry,section,attachmentContext,onAction,review,saving}){
     {!!entry.archivedFiles?.length&&<small className="log-archive">
       Anexos na obra de origem · {entry.archivedFiles.join(' · ')}. Adicione os arquivos novamente para consultá-los aqui.
     </small>}
-    <DiaryAttachments attachments={attachments} context={attachmentContext}/>
+    <DiaryAttachments attachments={attachments} context={attachmentContext} onAction={onAction}/>
     <footer>
       {attachments.length<MAX_DIARY_FILES&&<button className="btn secondary small" disabled={saving} onClick={()=>onAction({type:'attach',id:entry.id})}>
         <Paperclip size={16}/>Adicionar anexos
@@ -253,12 +256,75 @@ function LinkedFields({form,set,sections}){
   </>;
 }
 
+function LocationPicker({data,geo,setGeo,locating,setLocating,attach,original}){
+  const pending=useRef(null);
+  const [error,setError]=useState('');
+  const available=canLocate(data);
+  useEffect(()=>()=>pending.current?.abort(),[]);
+  function choose(point){
+    setError('');
+    setGeo(point);
+  }
+  function cancel(){
+    pending.current?.abort();
+    pending.current=null;
+    setLocating(false);
+  }
+  async function locate(){
+    if(pending.current)return;
+    const controller=new AbortController();
+    pending.current=controller;
+    setError('');
+    setLocating(true);
+    try{
+      const point=await locateOnce(data,controller.signal);
+      if(!controller.signal.aborted)choose(point);
+    }catch(err){
+      if(!controller.signal.aborted)setError(err.message||'Não foi possível obter a localização.');
+    }finally{
+      if(!controller.signal.aborted){
+        pending.current=null;
+        setLocating(false);
+      }
+    }
+  }
+  return <section className="log-geo-picker" aria-label="Localização opcional">
+    <div className="log-geo-actions">
+      <strong>{attach?'Ponto para novas fotos':'Localização da execução'} · opcional</strong>
+      {locating?<button type="button" className="btn secondary small" onClick={cancel}>
+        <Loader2 className="spin" size={16}/>Cancelar GPS
+      </button>:<>
+        {available&&<button type="button" className="btn secondary small" onClick={locate}>
+          <LocateFixed size={16}/>{geo?.source==='gps'?'Atualizar GPS':'Usar GPS'}
+        </button>}
+        {original&&original!==geo&&<button type="button" className="btn secondary small" onClick={()=>choose(original)}>
+          <MapPin size={16}/>Usar ponto da execução
+        </button>}
+        {geo&&<button type="button" className="btn secondary small" onClick={()=>choose(null)}>
+          <X size={16}/>Remover ponto
+        </button>}
+      </>}
+    </div>
+    <div role="status">
+      {locating&&<small>Buscando posição…</small>}
+      <DiaryLocation geo={geo}/>
+      {!available&&!geo&&!original&&<small>O GPS requer uma planta com referência geográfica compatível.</small>}
+      {available&&!geo&&!locating&&!error&&<small>Use o GPS para obter uma única posição aproximada.</small>}
+      {attach&&geo&&<small>Associe o ponto às fotos abaixo. A localização da execução será mantida.</small>}
+      {geo?.source==='gps'&&geo.accuracy>MAX_ACCURACY_M&&<small className="log-geo-warning">Precisão baixa. Confira o ponto ou atualize o GPS.</small>}
+    </div>
+    {error&&<small className="df-error" role="alert">{error}</small>}
+  </section>;
+}
+
 export function DiaryDialog({dialog,data,onSubmit,onClose,attachmentContext}){
   const attach=dialog.type==='attach';
   const entry=attach?data.entries.find(item=>item.id===dialog.id):null;
   const remaining=MAX_DIARY_FILES-(entry?.attachments?.length||0);
   const canUpload=!!attachmentContext?.project;
   const [drafts,setDrafts]=useState([]);
+  const [geo,setGeo]=useState(dialog.geo??null);
+  const [locating,setLocating]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [standalone,setStandalone]=useState(dialog.type==='standalone'||!data.sections.length);
@@ -272,14 +338,14 @@ export function DiaryDialog({dialog,data,onSubmit,onClose,attachmentContext}){
     setError('');
     setStandalone(value);
   }
-  const submitDisabled=busy||(attach&&(!entry||!canUpload||!drafts.length));
+  const submitDisabled=busy||locating||(attach&&(!entry||!canUpload||!drafts.length));
   async function submit(event){
     event.preventDefault();
     if(submitDisabled)return;
     setBusy(true);
     setError('');
     try{
-      await onSubmit(attach?{}:standalone?standaloneValues(free):linked,drafts);
+      await onSubmit(attach?{}:standalone?standaloneValues(free):linked,drafts,attach?undefined:geo);
     }catch(err){
       setError(err.message||'Não foi possível salvar o registro.');
     }finally{
@@ -304,7 +370,10 @@ export function DiaryDialog({dialog,data,onSubmit,onClose,attachmentContext}){
           </div>
           {standalone?<StandaloneFields form={free} set={setFree}/>:<LinkedFields form={linked} set={setLinked} sections={data.sections}/>}
         </>}
-        {(!attach||entry)&&<DiaryFilePicker value={drafts} onChange={setDrafts} disabled={busy} canUpload={canUpload} remaining={remaining}/>}
+        {(!attach||(entry&&canUpload))&&<LocationPicker data={data} geo={geo} setGeo={setGeo}
+          locating={locating} setLocating={setLocating} attach={attach} original={entry?.geo}/>}
+        {(!attach||entry)&&<DiaryFilePicker value={drafts} onChange={setDrafts} disabled={busy||locating}
+          canUpload={canUpload} remaining={remaining} geo={geo}/>}
       </fieldset>
       {!attach&&<p className="form-hint">{standalone?'Após aprovação, os gastos e consumos entram no painel. A execução avulsa não altera as metas dos trechos.':'O registro ficará aguardando conferência. O avanço aprovado só muda após a aprovação.'}</p>}
       {error&&<div className="form-error" role="alert">{error}</div>}

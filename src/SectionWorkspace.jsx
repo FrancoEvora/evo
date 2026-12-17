@@ -143,6 +143,7 @@ export default function SectionWorkspace({data:source,selected,onSelect,discipli
    frame({id});
    card.current?.scrollIntoView({block:'nearest'});
  }
+ const panel=<SectionPanel key={current?.id||'none'} section={current} label={labels.get(current?.id)} located={shapes.has(current?.id)} data={source} {...{onAction,locate,services,area}}/>;
  const linked=!!(area?.selection||current?.takeoff);
  return <>
   <div className="map-layout work-map">
@@ -159,7 +160,10 @@ export default function SectionWorkspace({data:source,selected,onSelect,discipli
     <Plan {...{data,selected,onSelect,discipline,labels,shapes,focusRequest,showCodes}} {...planProps}
       onDraw={linked?undefined:onDraw} drawRequest={linked?0:drawRequest}/>
    </section>
-   <SectionPanel key={current?.id||'none'} section={current} label={labels.get(current?.id)} located={shapes.has(current?.id)} data={source} {...{onAction,locate,services,area}}/>
+   {planProps.field?.panel?<aside className="field-side">
+     {planProps.field.panel}
+     {current&&<details key={current.id}><summary>Ver trecho selecionado · {current.name}</summary>{panel}</details>}
+   </aside>:panel}
   </div>
   {!!sections.length&&<section className="card work-index">
     <div className="between"><h2>Trechos · {matches.length}</h2>

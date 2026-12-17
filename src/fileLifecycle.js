@@ -1,3 +1,4 @@
+import {conflictingCRS} from './geoReference.js';
 import { validateData } from './model.js';
 import { geometryKey } from './roads.js';
 
@@ -160,7 +161,7 @@ function compatibleReference(data,ref){
   if(!ref || (!current && hasGeometry(data)))throw Error('A planta e o desenho não compartilham uma referência espacial.');
   if(!current)return ref;
   const different=['coordinateMode','minX','minY','scale','ratio','metersPerUnit'].some(k=>current[k]!==ref[k]);
-  if(different || (current.crs && ref.crs && current.crs!==ref.crs))
+  if(different || conflictingCRS(current.crs||current.fieldCrs,ref.crs||ref.fieldCrs))
     throw Error('A origem, a escala ou a projeção da planta mudou. Restaure a base compatível antes deste desenho.');
   return !current.crs&&ref.crs ? {...current,crs:ref.crs}:current;
 }

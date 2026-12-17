@@ -20,7 +20,8 @@ import java.util.Map;
 /** Only the packaged HTML can own the WebView and its Android bridge. */
 final class BundledApp extends WebViewClient {
     private static final String HOST = "appassets.androidplatform.net";
-    static final String START = "https://" + HOST + "/index.html";
+    private static final String ORIGIN = "https://" + HOST;
+    static final String START = ORIGIN + "/index.html";
     private static final String POLICY = "default-src 'none'; base-uri 'none'; object-src 'none'; "
         + "frame-src 'none'; frame-ancestors 'none'; form-action 'none'; "
         + "script-src 'self'; worker-src 'self'; font-src 'self'; manifest-src 'self'; "
@@ -36,6 +37,11 @@ final class BundledApp extends WebViewClient {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getEncodedAuthority())
             && ("/index.html".equals(uri.getEncodedPath()) || "/".equals(uri.getEncodedPath()))
             && uri.getEncodedQuery() == null;
+    }
+
+    static boolean canLocate(String origin, String document) {
+        return (ORIGIN.equals(origin) || (ORIGIN + "/").equals(origin))
+            && document != null && isDocument(Uri.parse(document));
     }
 
     @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -98,6 +104,7 @@ final class BundledApp extends WebViewClient {
     private static WebResourceResponse response(String mime, int code, InputStream body) {
         Map<String,String> headers = new HashMap<>();
         headers.put("Content-Security-Policy", POLICY);
+        headers.put("Permissions-Policy", "geolocation=(self)");
         headers.put("Content-Type", mime);
         headers.put("Cache-Control", "no-store");
         headers.put("Referrer-Policy", "no-referrer");

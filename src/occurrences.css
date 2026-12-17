@@ -1,0 +1,53 @@
+.occ-panel {
+  width:100%; min-width:0; grid-column:1/-1; background:white;
+  border:1px solid var(--border); border-radius:var(--radius); color:var(--ink);
+  font-size:13px; line-height:1.45; overflow-wrap:anywhere; container-type:inline-size;
+}
+.occ-heading,.occ-summary,.occ-filter,.occ-footer {
+  display:flex; align-items:center; gap:10px;
+}
+.occ-heading,.occ-summary {
+  width:100%; border:0; background:transparent; color:inherit;
+  padding:12px 15px; min-height:46px; text-align:left;
+}
+.occ-heading {font-size:14px; border-radius:var(--radius)}
+.occ-heading>strong,.occ-summary>span:first-child {flex:1; min-width:0}
+.occ-heading>svg:first-child {color:var(--green)}
+.occ-panel>p {padding:0 15px 14px; color:var(--muted)}
+.occ-panel button[aria-expanded=true]>svg:last-child {transform:rotate(180deg)}
+.occ-panel button[aria-expanded]:hover,.occ-summary[aria-expanded=true] {background:#f4f8fa}
+.occ-panel .badge {flex:none}
+.occ-filter,.occ-item {border-top:1px solid var(--border)}
+.occ-filter {padding:7px 15px; color:var(--muted); justify-content:space-between}
+.occ-filter select {max-width:65%; min-height:37px; padding:6px 35px 6px 10px; font-size:13px}
+.occ-summary {scroll-margin-block:90px}
+.occ-summary>span:first-child {display:grid; gap:3px; overflow-wrap:anywhere}
+.occ-summary>span:not(:first-child):not(.badge) {display:flex; gap:3px; align-items:center; color:var(--muted)}
+.occ-panel small {color:var(--muted); line-height:1.5}
+.occ-detail {display:grid; gap:10px; padding:12px 15px 15px; grid-template-columns:minmax(0,1fr)}
+.occ-detail p {white-space:pre-wrap}
+.occ-position {
+  display:grid; min-width:0; gap:5px; padding:10px; border-radius:8px;
+  background:#f1f7f4; font-size:12px; line-height:1.5; color:#3a5464;
+}
+.occ-position>strong {font-size:13px; color:var(--ink)}
+.occ-footer {flex-wrap:wrap; justify-content:flex-end}
+.occ-footer small {margin-right:auto}
+.occ-panel .occ-more {min-height:44px; margin:0 15px}
+.occ-form fieldset {padding:0; margin:16px 0 0; border:0; min-inline-size:0}
+.occ-form .field,.occ-form input,.occ-form select {min-width:0; max-width:100%}
+.occ-form .modal-actions {flex-wrap:wrap}
+@container (max-width:420px) {
+  .occ-heading,.occ-summary {padding-inline:10px; gap:6px}
+  .occ-summary {display:grid; grid-template-columns:1fr auto auto}
+  .occ-summary>span:first-child {grid-column:1/3; grid-row:1}
+  .occ-summary>svg {grid-column:3; grid-row:1/3}
+  .occ-summary>.badge {grid-column:2; justify-self:end}
+  .occ-detail {padding:10px}
+}
+@media (pointer:coarse) {
+  .occ-filter select,.occ-footer .btn,.occ-form .btn {min-height:44px}
+}
+@media print {
+  .occ-filter,.occ-footer .btn,.occ-more {display:none}
+}

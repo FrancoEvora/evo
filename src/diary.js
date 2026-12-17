@@ -79,7 +79,13 @@ export function openDiary(data){
 // A management backup is portable. It cannot grant access to private files
 // from the original project or silently link a copy to another owner.
 export function detachDiaryFiles(data){
-  return {...data,entries:data.entries.map(entry=>{
+  const {orthophoto,...portable}=data;
+  if(data.occurrences)portable.occurrences=data.occurrences.map(item=>{
+    const {attachments,...rest}=item;
+    if(!attachments?.length)return item;
+    return {...rest,archivedFiles:[...(rest.archivedFiles||[]),...attachments.map(a=>a.kind+' · '+a.name)]};
+  });
+  return {...portable,entries:data.entries.map(entry=>{
     if(!entry.attachments?.length)return entry;
     const {attachments,...rest}=entry;
     const names=attachments.map(a=>a.kind+' · '+a.name).join(', ');

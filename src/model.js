@@ -1,4 +1,8 @@
 import {checkExecutionDate,standaloneRecord,validateStandalone} from './diary.js';
+import {resolveCRS} from './geoReference.js';
+import {validateGeo} from './geoRecords.js';
+import {validateOccurrences} from './occurrences.js';
+import {validateOrthophoto} from './ortho.js';
 import {validateDiaryAttachments} from './diaryFiles.js';
 import {validateAreaEstimates} from './areaEstimateSchema.js';
 import {validateWorkAreas} from './areaSchema.js';
@@ -26,7 +30,7 @@ export function sectionMetrics(data,s){
  return {approved,reported,pending:reported-approved,budget,remaining,actual,paid,payable:actual-paid,forecast:actual+remaining,pct,status,resources};
 }
 export function totals(data,sections=data.sections){return sections.reduce((t,s)=>{const m=sectionMetrics(data,s);for(const k of ['budget','remaining','actual','paid','payable','forecast'])t[k]+=m[k];t.weight+=m.budget;t.earned+=m.budget*m.pct/100;t.pending+=m.pending>0?1:0;t.active+=m.status==='Em execução'?1:0;t.blocked+=s.blocked?1:0;return t;},{budget:0,remaining:0,actual:0,paid:0,payable:0,forecast:0,weight:0,earned:0,pending:0,active:0,blocked:0});}
-export function addEntry(data,input,id=uid()){
+export function addEntry(data,input,id=uid(),geo){
  let entry;
  if(input.kind==='standalone')entry=standaloneRecord(input,today());
  else{
@@ -40,12 +44,18 @@ export function addEntry(data,input,id=uid()){
    checkExecutionDate(input.date,today());
    entry={...input,quantity};
  }
- return {...data,entries:[{...entry,id,state:'pending',createdAt:new Date().toISOString()},...data.entries]};
+ return {...data,entries:[{...entry,...(geo?{geo:validateGeo(geo)}:{}),id,state:'pending',createdAt:new Date().toISOString()},...data.entries]};
 }
 export function validateData(d){if(!d||d.schemaVersion!==1)throw Error('Arquivo de projeto incompatível.');for(const k of ['sections','resources','entries','expenses','files'])if(!Array.isArray(d[k]))throw Error(`Campo ${k} inválido.`);if(d.sections.length>1000||d.resources.length>10000||d.entries.length>10000||d.expenses.length>10000)throw Error('O arquivo excede o limite desta versão.');for(const key of ['resources','entries','expenses']){const seen=new Set();for(const item of d[key]){if(!item.id||seen.has(item.id))throw Error('Identificadores ausentes ou duplicados.');seen.add(item.id);for(const prop of ['quantity','price','used','stock','amount'])if(prop in item && typeof item[prop]!=='number' && !(key==='entries'&&item.kind==='standalone'&&item[prop]===null&&['quantity','amount'].includes(prop)))throw Error('Quantidades e valores devem ser números.');}}if(d.roads!==undefined){if(!Array.isArray(d.roads)||d.roads.length>3000)throw Error('Sistema viário inválido.');const roadIds=new Set();for(const r of d.roads){if(!r.id||roadIds.has(r.id)||typeof r.name!=='string'||!Array.isArray(r.points)||r.points.length<2||r.points.length>5000||r.points.some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isFinite(n))))throw Error('Eixo viário inválido.');roadIds.add(r.id);if(!Number.isInteger(r.level??0)||Math.abs(r.level??0)>20)throw Error('Nível viário inválido.');}}for(const k of ['cadDetails','lots'])if(d[k]!==undefined){if(!Array.isArray(d[k])||d[k].length>(k==='cadDetails'?12000:5000))throw Error('Elementos da planta inválidos.');for(const f of d[k])if(!f.id||!Array.isArray(f.points)||f.points.length<(k==='cadDetails'&&f.source?.sourceType==='structure'?1:2)||f.points.length>5000||f.points.some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isFinite(n))))throw Error('Geometria de referência inválida.');}if(d.cadLayerRules!==undefined&&(!Array.isArray(d.cadLayerRules)||d.cadLayerRules.length>500||d.cadLayerRules.some(r=>!r||typeof r.layer!=='string'||!r.layer.trim()||!['roads','lots','reference','ignore'].includes(r.role))))throw Error('Classificações de camadas inválidas.');if(d.cadSources!==undefined&&!Array.isArray(d.cadSources))throw Error('Fontes CAD inválidas.');if(d.mapReference){const r=d.mapReference;if(!['unscaled','meters','geographic'].includes(r.coordinateMode)||!Number.isFinite(r.minX)||!Number.isFinite(r.minY)||!Number.isFinite(r.scale)||r.scale<=0||!Number.isFinite(r.ratio)||r.ratio<=0||(r.metersPerUnit!==null&&(!Number.isFinite(r.metersPerUnit)||r.metersPerUnit<=0)))throw Error('Referência espacial inválida.');}const ids=new Set();for(const s of d.sections){if(!s.id||ids.has(s.id)||!s.name?.trim())throw Error('Trechos sem identificação ou duplicados.');ids.add(s.id);if(typeof s.target!=='number')throw Error('Quantidade prevista deve ser numérica.');numeric(s.target,'Quantidade prevista',true);if(!Array.isArray(s.points)||s.points.some(p=>!Array.isArray(p)||p.length<2||p.some(n=>!Number.isFinite(n))))throw Error('Geometria inválida.');}for(const r of d.resources){if(!ids.has(r.sectionId))throw Error('Recurso sem trecho.');numeric(r.quantity);numeric(r.used);numeric(r.price);numeric(r.stock||0);}
+const projection=d.mapReference?.fieldCrs;
+if(projection!==undefined&&(typeof projection!=='string'||resolveCRS(projection)?.code!==projection))
+  throw Error('Projeção de campo inválida.');
+validateOccurrences(d);
+validateOrthophoto(d.orthophoto);
 const latest=today();
 for(const e of d.entries){
  if(!['pending','approved','rejected'].includes(e.state))throw Error('Medição inválida.');
+ validateGeo(e.geo);
  validateDiaryAttachments(e.attachments);
  if(e.archivedFiles!==undefined&&(!Array.isArray(e.archivedFiles)||e.archivedFiles.some(v=>typeof v!=='string')))
    throw Error('Referências de anexos inválidas.');

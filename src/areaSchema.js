@@ -66,6 +66,8 @@ function validateAreaPlan(data){
 // must not change and its position, price and date must travel with the area.
 export function moveAreaReferences(data,prior,id){
   let next=data;
+  if(data.occurrences?.some(item=>item.areaId===prior))
+    next={...next,occurrences:data.occurrences.map(item=>item.areaId===prior?{...item,areaId:id}:item)};
   if(data.areaOrder?.includes(prior))
     next={...next,areaOrder:data.areaOrder.map(value=>value===prior?id:value)};
   if(Object.hasOwn(data.areaPlan||{},prior)){

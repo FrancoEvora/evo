@@ -1,3 +1,4 @@
+import {conflictingCRS} from './geoReference.js';
 import {uid} from './model.js';
 import {geometryKey} from './roads.js';
 import {ownValue} from './cadIntelligence.js';
@@ -36,7 +37,8 @@ export function prepareCadImport(data,parsed,{selected=[],layers={},roles,classi
  if(hasGeometry&&!data.mapReference)throw Error('Esta planta não possui referência espacial de importação. Use um projeto vazio para esta base.');
  if(hasGeometry&&!confirmedReference)throw Error('Confirme que os arquivos usam a mesma origem e sistema de coordenadas.');
  if(data.mapReference?.coordinateMode&&data.mapReference.coordinateMode!=='meters')throw Error('A base atual não está em coordenadas projetadas métricas. Use um projeto vazio.');
- const crs=parsed.crs?.trim();if(crs&&data.mapReference?.crs&&crs!==data.mapReference.crs)throw Error('Os sistemas de coordenadas informados são diferentes. Reprojete no Civil 3D antes da importação.');
+ const crs=parsed.crs?.trim(),baseCrs=data.mapReference?.crs||data.mapReference?.fieldCrs;
+ if(conflictingCRS(crs,baseCrs))throw Error('Os sistemas de coordenadas informados são diferentes. Reprojete no Civil 3D antes da importação.');
  if(source.sha256&&(data.cadSources||[]).some(s=>!s.supersededBy&&s.name?.toLowerCase()===source.name?.toLowerCase()&&s.sha256!==source.sha256))throw Error('Já existe outra revisão deste arquivo. Indique o arquivo anterior na opção de revisão.');
  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
  for(const f of features)for(const [x,y] of f.points){if(!Number.isFinite(x)||!Number.isFinite(y))throw Error('Coordenadas inválidas.');minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}

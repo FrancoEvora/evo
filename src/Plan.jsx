@@ -67,7 +67,7 @@ function CadInfo({entry,close,alias}) {
  </div>;
 }
 
-export default function Plan({data:source,selected,onSelect,discipline='Todas',technical=false,compact=false,onDraw,background,editPoints,onEditPoints,editVertex,onEditVertex,drawRequest=0,onDrawingEnd,labels:providedLabels,shapes:providedShapes,focusRequest,showCodes=true}){
+export default function Plan({data:source,selected,onSelect,discipline='Todas',technical=false,compact=false,onDraw,background,editPoints,onEditPoints,editVertex,onEditVertex,drawRequest=0,onDrawingEnd,labels:providedLabels,shapes:providedShapes,focusRequest,showCodes=true,field}){
  const data=useMemo(()=>compact?mapView(source,discipline,selected):source,[compact,source,discipline,selected]);
  const [zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0}),[drawing,setDrawing]=useState(false),[points,setPoints]=useState([]),[lot,setLot]=useState(null);const svg=useRef(null),drag=useRef(null);
  const canDraw=!!onDraw;
@@ -122,6 +122,16 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
    setHidden(prev=>{const next=new Set(prev);next.delete('sections');return next;});
    setInspection(null);setLayersOpen(false);frame(targets,true);
  },[focusRequest]);
+ useLayoutEffect(()=>{
+   if(!field?.center)return;
+   setInspection(null);setLayersOpen(false);setLot(null);
+   frame([{points:field.center}],true);
+ },[field?.center]);
+ useEffect(()=>{
+   if(!field?.onPick)return;
+   setLot(null);inspect(null);
+   if(drawing){setDrawing(false);setPoints([]);onDrawingEnd?.();}
+ },[!!field?.onPick]);
  useEffect(()=>{setChoices([]);},[discipline,hidden,data.sections]);
  const pointers=useRef(new Map());
  const latest=useRef();
@@ -150,6 +160,7 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
    pointers.current.delete(e.pointerId);
    const gesture=drag.current;drag.current=null;
    if(drawing||editing||gesture?.kind!=='pan'||gesture.moved||Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>5)return;
+   if(field?.onPick){field.onPick(gesture.start);return;}
    // A direct hit inside the saved polygon wins over a nearby line's
    // touch tolerance. Strokes and intersections still use distance.
    if(gesture.badge||gesture.interior){select(gesture.badge||gesture.interior);return;}
@@ -179,7 +190,7 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
   if(editing&&e.target.hasAttribute('data-vertex')){const index=Number(e.target.getAttribute('data-vertex'));onEditVertex(index);drag.current={kind:'vertex',index};e.currentTarget.setPointerCapture(e.pointerId);return;}
   if(e.target.hasAttribute('data-midpoint'))return;
   if(drawing){setPoints(p=>[...p,coords(e)]);return;}
-  if(!editing&&e.target.closest('[data-hit="lot"]'))return;
+  if(!editing&&!field?.onPick&&e.target.closest('[data-hit="lot"]'))return;
   pointers.current.set(e.pointerId,screen(e));e.currentTarget.setPointerCapture(e.pointerId);
   if(pointers.current.size>=2){
     drag.current={kind:'pinch',start:pinch(),zoom,pan};return;
@@ -208,7 +219,7 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
  }
  const trees=Array.from({length:155},(_,i)=>{let x,y;if(i<58){x=62+(i*43)%1080;y=42+(i*17)%35;}else if(i<100){x=58+(i*7)%42;y=90+((i-58)*14)%620;}else if(i<132){x=1040+(i*13)%95;y=120+(i*27)%570;}else{x=580+(i*31)%250;y=310+(i*17)%120;}return {x,y,r:10+(i%5)*2};});
  return <div onKeyDown={cadKey} className={`plan-canvas ${compact?'compact':''}`}>
- <svg ref={svg} viewBox="0 0 1200 800" role="group" aria-label="Planta humanizada interativa" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{pointers.current.clear();drag.current=null;}} style={{cursor:drawing?'crosshair':'grab',touchAction:'none'}}>
+ <svg ref={svg} viewBox="0 0 1200 800" role="group" aria-label="Planta humanizada interativa" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{pointers.current.clear();drag.current=null;}} style={{cursor:drawing||field?.onPick?'crosshair':'grab',touchAction:'none'}}>
  <defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#b6c0b6" strokeWidth=".5"/></pattern><pattern id="grass" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#c9d5ad"/><path d="M2 3l2 1m7 6l2-1M1 13h2" stroke="#b7c69d" strokeWidth=".8" opacity=".6"/></pattern><linearGradient id="water" x1="0" x2="1" y2="1"><stop stopColor="#8cbdac"/><stop offset="1" stopColor="#4a8984"/></linearGradient><radialGradient id="tree"><stop stopColor="#779756"/><stop offset=".7" stopColor="#54783d"/><stop offset="1" stopColor="#426738"/></radialGradient><filter id="treeShadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="4" dy="5" stdDeviation="2" floodColor="#23402b" floodOpacity=".22"/></filter><filter id="soft"><feDropShadow dx="1" dy="2" stdDeviation="2" floodOpacity=".12"/></filter></defs>
  <rect width="1200" height="800" fill={technical?'#edf1ec':'#e0e6d6'}/><rect width="1200" height="800" fill="url(#grid)" opacity=".2"/>
  <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
@@ -233,11 +244,13 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
  {data.demo&&<>
  {data.cadDetails?.map(d=><polyline key={d.id} points={d.points.map(p=>p.join(',')).join(' ')} fill="none" stroke={technical?'#74867c':'#9ba98c'} strokeWidth="1.5" opacity=".75"><title>{d.name} • referência</title></polyline>)}
  {projectRoads(data).map(r=><polyline key={r.id} points={r.points.map(p=>p.join(',')).join(' ')} fill="none" stroke={technical?'#9da99f':'#bec5b7'} strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" opacity=".65"><title>{r.name} • eixo viário</title></polyline>)}
- {data.lots?.map((p,i)=><g key={p.id} data-hit="lot" role="button" tabIndex="0" aria-label={`Lote ${p.label||i+1}`} onClick={()=>{if(!drawing&&!editing)setLot(p);}} onKeyDown={e=>{if(e.key==='Enter')setLot(p);}} className="lot"><polygon points={p.points.map(p=>p.join(',')).join(' ')} fill={technical?'#fafcf8':i%4===0?'#c8cfaa':'#d3d6b8'} stroke={technical?'#94a788':'#fbf9ec'} strokeWidth="1.2"/>{compact?null:<text x={p.points.reduce((n,p)=>n+p[0],0)/p.points.length} y={p.points.reduce((n,p)=>n+p[1],0)/p.points.length+3} textAnchor="middle" fontSize="9" fill="#72826a">{p.label}</text>}</g>)}
+ {data.lots?.map((p,i)=><g key={p.id} data-hit="lot" role="button" tabIndex="0" aria-label={`Lote ${p.label||i+1}`} onClick={()=>{if(!drawing&&!editing&&!field?.onPick)setLot(p);}} onKeyDown={e=>{if(e.key==='Enter')setLot(p);}} className="lot"><polygon points={p.points.map(p=>p.join(',')).join(' ')} fill={technical?'#fafcf8':i%4===0?'#c8cfaa':'#d3d6b8'} stroke={technical?'#94a788':'#fbf9ec'} strokeWidth="1.2"/>{compact?null:<text x={p.points.reduce((n,p)=>n+p[0],0)/p.points.length} y={p.points.reduce((n,p)=>n+p[1],0)/p.points.length+3} textAnchor="middle" fontSize="9" fill="#72826a">{p.label}</text>}</g>)}
  </>}
  {data.demo&&!background&&!technical&&<g filter="url(#treeShadow)">{trees.map((t,i)=><g key={i}><ellipse cx={t.x+4} cy={t.y+4} rx={t.r} ry={t.r*.8} fill="#445e37" opacity=".15"/><circle cx={t.x} cy={t.y} r={t.r} fill="url(#tree)"/><circle cx={t.x-3} cy={t.y-3} r={t.r*.45} fill="#8da863" opacity=".4"/></g>)}</g>}
  {data.demo&&!background&&<g fontFamily="Arial" fill="#536351" fontSize="13" letterSpacing="2"><text x="355" y="245" textAnchor="middle">ALAMEDA DOS IPÊS</text><text x="315" y="630" textAnchor="middle">RUA DOS JACARANDÁS</text><text x="695" y="397" textAnchor="middle" fontSize="12">PRAÇA CENTRAL</text><text x="1010" y="485" textAnchor="middle" fill="#e8f2e7" fontSize="14">REPRESA</text></g>}
+ {field?.ortho}
  <SectionLayer items={items} selected={selected} badges={badges} scale={scale} editing={drawing||editing} select={select}/>
+ {!editing&&!drawing&&field?.render(scale)}
  {editing&&<g className="geometry-handles"><polyline vectorEffect="non-scaling-stroke" points={editPoints.map(p=>p.join(',')).join(' ')} fill="none" stroke="#163d34" strokeWidth="5"/>{editPoints.slice(1).map((p,i)=><circle key={'mid'+i} vectorEffect="non-scaling-stroke" data-midpoint={i} cx={(p[0]+editPoints[i][0])/2} cy={(p[1]+editPoints[i][1])/2} r={6/scale} fill="white" stroke="#173f35" strokeWidth="2" role="button" tabIndex="0" aria-label={`Inserir ponto entre ${i+1} e ${i+2}`} onClick={()=>{const next=[...editPoints];next.splice(i+1,0,[(p[0]+editPoints[i][0])/2,(p[1]+editPoints[i][1])/2]);onEditPoints(next);onEditVertex(i+1);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();const next=[...editPoints];next.splice(i+1,0,[(p[0]+editPoints[i][0])/2,(p[1]+editPoints[i][1])/2]);onEditPoints(next);onEditVertex(i+1);}}}/>)}{editPoints.map((p,i)=><circle key={i} data-vertex={i} cx={p[0]} cy={p[1]} vectorEffect="non-scaling-stroke" r={(editVertex===i?10:7)/scale} fill={editVertex===i?'#bc9855':'#173f35'} stroke="white" strokeWidth="3" role="button" tabIndex="0" aria-label={`Mover ponto ${i+1}`} onKeyDown={e=>{if(e.key==='Enter'){onEditVertex(i);return;}const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(delta){e.preventDefault();onEditVertex(i);onEditPoints(editPoints.map((q,j)=>i===j?[q[0]+delta[0]*(e.shiftKey?10:1),q[1]+delta[1]*(e.shiftKey?10:1)]:q));}}}/> )}</g>}
  {drawing&&<><polyline vectorEffect="non-scaling-stroke" points={points.map(p=>p.join(',')).join(' ')} fill="none" stroke="#244f41" strokeWidth="5"/>{points.map((p,i)=><circle key={i} cx={p[0]} cy={p[1]} r={5/scale} fill="#bc9855" stroke="white" strokeWidth="2"/>)}</>}
  </g>
@@ -254,7 +267,7 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
   {choices.map(id=>{const label=labels.get(id);return label&&<button type="button" key={id} onClick={()=>select(id)}><b>{label.code} · {label.name}</b><small>{label.subtitle}</small></button>})}
  </div>}
  {inspection&&!editing&&!drawing&&visible.includes(inspection)&&<CadInfo entry={inspection} alias={data.cadAliases?.[inspection.item.id]?.name} close={()=>inspect(null)}/>}
- <div className="map-controls"><button aria-label="Aproximar planta" onClick={()=>changeZoom(1.25)}><Plus size={18}/></button><button aria-label="Afastar planta" onClick={()=>changeZoom(.8)}><Minus size={18}/></button><button aria-label="Enquadrar planta" onClick={fit}><Maximize2 size={17}/></button>{onDraw&&!editing&&<button className={drawing?'selected':''} aria-label="Desenhar trecho" onClick={()=>{setDrawing(!drawing);inspect(null);setPoints([]);if(drawing)onDrawingEnd?.();}}><PenLine size={18}/></button>}</div>
+ <div className="map-controls"><button aria-label="Aproximar planta" onClick={()=>changeZoom(1.25)}><Plus size={18}/></button><button aria-label="Afastar planta" onClick={()=>changeZoom(.8)}><Minus size={18}/></button><button aria-label="Enquadrar planta" onClick={fit}><Maximize2 size={17}/></button>{onDraw&&!field?.onPick&&!editing&&<button className={drawing?'selected':''} aria-label="Desenhar trecho" onClick={()=>{setDrawing(!drawing);inspect(null);setPoints([]);if(drawing)onDrawingEnd?.();}}><PenLine size={18}/></button>}</div>
  {drawing&&<div className="drawing-banner">Clique nos pontos do trecho <button disabled={!points.length} onClick={()=>setPoints(points.slice(0,-1))}>Desfazer ponto</button><button disabled={points.length<2} onClick={()=>{onDraw(points);setDrawing(false);setPoints([]);onDrawingEnd?.();}}><Check size={16}/>Concluir</button><button onClick={()=>{setDrawing(false);setPoints([]);onDrawingEnd?.();}} aria-label="Cancelar desenho"><X size={16}/></button></div>}
  {lot&&<div className="lot-popup"><button className="icon-button" onClick={()=>setLot(null)} aria-label="Fechar lote"><X size={16}/></button><b>Lote {lot.label}</b><span>{lot.area?`${lot.area} m²`:'Área não informada'}</span><small>{data.demo?'Lote ilustrativo':'Geometria importada'}</small></div>}
  {!!sections.length&&<div className="map-legend">{Object.entries(colors).filter(([label])=>label!=='Sem serviço'||sections.some(s=>s.definitionOnly)).map(([label,color])=><span key={label}><i style={{background:color}}/>{label}</span>)}</div>}

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {prepareDiaryFile,retrieveDiaryFile,uploadDiaryFiles,validateDiaryAttachments} from '../src/diaryFiles.js';
+import {attachToEntry,openDiary,serializeDiary} from '../src/diary.js';
+import {gpsLocation,mapLocation} from '../src/geoRecords.js';
 
 const pdf = (text='Registros de campo')=>new File(['%PDF-1.7\n'+text+'\n%%EOF\n'],'ART 100.pdf',{type:'application/pdf'});
 const attachment = (body='Teste')=>({file:pdf(body),kind:'ART'});
@@ -130,4 +132,40 @@ test('A lost response after server persistence or concurrent request does not cr
   assert.deepEqual(a,b);
   assert.equal(logs.writes.length,1);
   assert.deepEqual(logs.reads,[a[0].path]);
+});
+
+test('Associate a position only with the chosen new photo, preserving the entry and original bytes',async()=>{
+  const {ctx,logs}=bucket();
+  const plan={mapReference:{coordinateMode:'meters',crs:'SA-SIR-23S',minX:233500,minY:7927000,scale:1}};
+  const original=mapLocation(plan,[90,650]);
+  const geo=gpsLocation(plan,{coords:{latitude:original.latitude,longitude:original.longitude,accuracy:4},timestamp:Date.now()});
+  const item={file:photo(),kind:'Foto'};
+  const [saved,document]=await uploadDiaryFiles(ctx,[{...item,geo},attachment()]);
+  const entry={id:'log',kind:'standalone',geo:original,attachments:[document]};
+  const updated=attachToEntry({entries:[entry]},entry.id,[saved]);
+  const [reopened]=openDiary(JSON.parse(JSON.stringify(serializeDiary(updated)))).entries;
+  assert.deepEqual(reopened.geo,original);
+  assert.equal(reopened.attachments[0].geo,undefined);
+  assert.deepEqual(reopened.attachments[1].geo,geo);
+  const image=await retrieveDiaryFile(ctx,reopened.attachments[1]);
+  assert.deepEqual(await image.arrayBuffer(),await item.file.arrayBuffer());
+  const [untagged]=await uploadDiaryFiles(ctx,[item]);
+  assert.equal(untagged.path,saved.path);
+  assert.equal(Object.hasOwn(untagged,'geo'),false);
+  assert.equal(logs.writes.length,2);
+});
+
+test('Reject invalid photo coordinates and document tags before storage access',async()=>{
+  const {ctx,logs}=bucket();
+  const geo=mapLocation({mapReference:{coordinateMode:'meters',minX:0,minY:0,scale:1}},[125,630]);
+  const item={file:photo(),kind:'Foto',geo};
+  await assert.rejects(uploadDiaryFiles(ctx,[{...attachment(),geo}]),/somente a uma foto/);
+  await assert.rejects(uploadDiaryFiles(ctx,[{...attachment(),kind:'Foto',geo}]),/somente a uma foto/);
+  await assert.rejects(uploadDiaryFiles(ctx,[{...item,kind:'ART'}]),/somente a uma foto/);
+  await assert.rejects(uploadDiaryFiles(ctx,[attachment(),{...item,geo:{...geo,northing:null}}]));
+  assert.equal(logs.writes.length,0);
+  const [tagged]=await uploadDiaryFiles(ctx,[item]);
+  assert.deepEqual(tagged.geo,geo);
+  await assert.rejects(retrieveDiaryFile(ctx,{...tagged,geo:{...geo,source:'gps'}}));
+  assert.equal(logs.reads.length,0);
 });

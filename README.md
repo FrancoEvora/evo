@@ -1,6 +1,18 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 2.5.1 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 2.6.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Localização e registros de campo
+
+1. Em **Planta da obra**, confira a referência do desenho em metros. **Informar projeção** só aparece se a planta não declarar o sistema. Informe o código EPSG ou Civil 3D do levantamento, confira a origem e confirme. Isso identifica coordenadas já projetadas, sem deslocar, rotacionar ou reprojetar a geometria. Não atribua um fuso a desenhos com origem arbitrária.
+2. Use **Ativar GPS** para consultar a posição, o horário e o raio de precisão. O ponto azul representa a leitura do dispositivo. **Centralizar** reenquadra a posição depois de mover a planta. O Manny sugere um trecho cadastrado se a precisão for de até 10 m, a correspondência for única e, em polígonos, o raio estiver dentro do contorno. Havendo dúvida, confira os candidatos. Os trechos continuam sendo definidos em **Quantitativos**.
+3. Use **Marcar ponto** e toque no projeto para ver as coordenadas. Com o GPS ativo, compare a distância e os deslocamentos até o ponto ou até a borda de uma área. Distâncias dentro do raio de precisão são inconclusivas. Para guardar a comparação, selecione **GPS e comparação** e **Nova ocorrência**. Para anotar no local desenhado, selecione **Ponto marcado**.
+4. Registre uma ocorrência com ou sem trecho. Consulte os marcadores, a lista da planta ou o diário para reabrir ou resolver. As ocorrências não movimentam o orçamento nem as medições. Para lançar produção, escolha **Registrar serviço** ou **Execução avulsa**. A localização é opcional no diário e cada foto pode receber um ponto por escolha do usuário. O ponto identifica a associação no diário e não comprova onde a câmera capturou a imagem. O original é preservado.
+5. Em **Ortofoto**, escolha um mosaico ortorretificado no mesmo sistema da planta. Use JPG, PNG ou WebP com arquivo de posição ou limites UTM. O leitor também aceita GeoTIFF RGB de 8 bits compatível, sem máscara, sem NoData, com Deflate ou sem compressão. Limites de 10 MB, 12 megapixels e 8.192 pixels por lado. Confira visualmente o alinhamento, ajuste a opacidade e confirme o vínculo. O arquivo fica privado na conta do empreendimento. Desvincular preserva o arquivo original.
+
+O sistema aceita referências UTM explícitas compatíveis com SIRGAS, SIRGAS 2000 e WGS 84. O código SA-SIR-23S é preservado sem atribuição de época. O cálculo horizontal aproxima WGS 84 e SIRGAS sem ajuste de época ou de altitude. Confira em um ponto de controle conhecido. Use o GPS para orientação, sem precisão de locação ou conferência topográfica.
+
+O GPS é opcional e funciona em primeiro plano. Sair da tela interrompe o acompanhamento. Leituras com 30 segundos ou mais e posições a mais de 250 m dos limites retangulares da planta são recusadas. Somente os pontos associados a registros salvos entram no histórico compartilhado. A exportação JSON inclui posições registradas e exclui vínculos privados de anexos e ortofotos. Para sincronizar, use a mesma conta e o mesmo empreendimento com acesso à internet na web e no Android.
 
 ## Metas por quantidade ou percentual
 

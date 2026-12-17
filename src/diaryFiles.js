@@ -1,3 +1,5 @@
+import {validateGeo} from './geoRecords.js';
+
 export const MAX_DIARY_FILES = 8;
 const MAX_BYTES = 10 * 1024 * 1024;
 export const diaryKinds = ['Foto', 'ART', 'Documento', 'Relatório', 'Laudo', 'Nota fiscal', 'Outro'];
@@ -46,6 +48,10 @@ export function validateDiaryAttachments(attachments=[]) {
     const [owner,project] = a.path.split('/');
     if (!validId(owner) || !validId(project) || a.mime !== mime || a.path !== pathFor(owner,project,a.id,ext))
       throw Error(invalid);
+    if (a.geo!=null) {
+      if (a.kind!=='Foto'||!mime.startsWith('image/')) throw Error('Associe a posição somente a uma foto.');
+      validateGeo(a.geo);
+    }
     if (hashes.has(a.sha256) || ids.has(a.id)) throw Error('Remova o anexo repetido deste lançamento.');
     hashes.add(a.sha256);
     ids.add(a.id);
@@ -162,10 +168,13 @@ export async function uploadDiaryFiles(context, items=[], existing=[]) {
   checkCount(existing);
   checkCount([...existing,...items]);
   const attachments=[];
-  for (const {file,kind} of items) {
+  for (const {file,kind,geo} of items) {
     const base=await prepareDiaryFile(file);
     const {ext}=diaryFileType(base);
-    attachments.push({...base,kind,path:pathFor(context.owner,context.project,base.id,ext)});
+    // The point belongs to this association. It never changes the file bytes
+    // or follows the cached upload receipt into a different record.
+    attachments.push({...base,kind,path:pathFor(context.owner,context.project,base.id,ext),
+      ...(geo==null?{}:{geo})});
   }
   validateDiaryAttachments([...existing,...attachments]);
   const storage=context.client.storage.from('manny-files');

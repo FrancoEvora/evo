@@ -1,0 +1,39 @@
+.log-geo-picker {
+  display:grid;
+  gap:7px;
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  font-size:13px;
+  background:#f3f9f6;
+}
+.log-geo,.log-geo-actions,.df-photo-geo {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+}
+.log-geo-actions strong {margin-right:auto}
+.log-geo-picker [role=status] {display:grid;gap:5px}
+.log-geo-picker [role=status]:empty {display:none}
+.log-geo-picker [role=status] small {font-size:12px;color:#41586c;line-height:1.5}
+.log-geo-picker [role=status] .log-geo-warning {color:#8b5012;font-weight:600}
+.log-geo {
+  flex:1 1 100%;
+  color:var(--green);
+  font-size:12px;
+  line-height:1.5;
+  font-variant-numeric:tabular-nums;
+}
+.log-geo>span {flex:1 1 170px;overflow-wrap:anywhere}
+.log-geo>svg {flex:none}
+.df-photo-geo {flex-basis:100%;justify-content:flex-end}
+.df-row>.log-geo,.df-photo-geo>.log-geo {padding:8px;border-radius:7px;background:#f1f7f4}
+.log-geo .btn,.df-photo-geo .btn {white-space:normal;min-height:40px}
+@media (pointer:coarse) {
+  .log-geo .btn,.df-photo-geo .btn {min-height:44px}
+}
+@media print {
+  .log-geo .btn {display:none}
+}

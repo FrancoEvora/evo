@@ -1,11 +1,13 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Camera,Download,Eye,FileText,Image as ImageIcon,Paperclip,X} from 'lucide-react';
+import {Camera,Download,Eye,FileText,Image as ImageIcon,MapPin,Paperclip,X} from 'lucide-react';
 import {download} from './model.js';
+import {geoLabel} from './geoRecords.js';
 import {
   diaryAccept,diaryFileType,diaryKinds,MAX_DIARY_FILES,prepareDiaryFile,retrieveDiaryFile
 } from './diaryFiles.js';
 import './diaryFiles.css';
+import './diaryGeo.css';
 
 const sizeLabel = bytes => {
   const mb=bytes>=1024*1024;
@@ -69,7 +71,18 @@ function Preview({blob,name,close}) {
   );
 }
 
-function NewFile({item,disabled,remove,changeKind}) {
+export function DiaryLocation({geo,onAction,photo=false}) {
+  if(!geo)return null;
+  return <div className="log-geo">
+    <MapPin size={16} aria-hidden/>
+    <span>{photo&&<strong>Ponto associado à foto · </strong>}{geoLabel(geo)}</span>
+    {onAction&&<button type="button" className="btn secondary small" onClick={()=>onAction({type:'geoMap',geo})}>
+      Ver na planta
+    </button>}
+  </div>;
+}
+
+function NewFile({item,disabled,remove,change,geo}) {
   const {file,kind}=item;
   const [blob,setBlob]=useState(null),[error,setError]=useState(''),[open,setOpen]=useState(false);
   const url=useLocalURL(blob && isPhoto(blob.type)?blob:null);
@@ -89,17 +102,24 @@ function NewFile({item,disabled,remove,changeKind}) {
       {error?<span className="df-error" role="alert">{error}</span>:<small>{sizeLabel(file.size)}</small>}
     </div>
     <select value={kind} aria-label={'Tipo de registro de '+file.name} disabled={disabled}
-      onChange={event=>changeKind(event.target.value)}>
+      onChange={event=>change({kind:event.target.value,geo:undefined})}>
       {diaryKinds.map(k=><option key={k}>{k}</option>)}
     </select>
     <button type="button" className="icon-button" aria-label={'Remover '+file.name} disabled={disabled} onClick={remove}>
       <X size={18}/>
     </button>
+    {kind==='Foto'&&blob&&isPhoto(blob.type)&&(geo||item.geo)&&<div className="df-photo-geo">
+      <DiaryLocation geo={item.geo} photo/>
+      <button type="button" className="btn secondary small" disabled={disabled}
+        onClick={()=>change({geo:item.geo?undefined:geo})}>
+        {item.geo?<><X size={16}/>Remover ponto da foto</>:<><MapPin size={16}/>Associar ponto à foto</>}
+      </button>
+    </div>}
     {open && <Preview blob={blob} name={file.name} close={()=>setOpen(false)}/>}
   </div>;
 }
 
-export function DiaryFilePicker({value=[],onChange,disabled=false,canUpload=false,remaining=MAX_DIARY_FILES}) {
+export function DiaryFilePicker({value=[],onChange,disabled=false,canUpload=false,remaining=MAX_DIARY_FILES,geo}) {
   const [error,setError]=useState('');
   const available=Math.max(0,Math.min(MAX_DIARY_FILES,remaining)-value.length);
   const locked=disabled || !canUpload || !available;
@@ -128,13 +148,17 @@ export function DiaryFilePicker({value=[],onChange,disabled=false,canUpload=fals
     </div>:<small>Acesse sua conta e abra o empreendimento para anexar fotos, ARTs e documentos.</small>}
     {canUpload && <small>{available?'JPG, PNG, WebP, PDF, DOCX, XLSX ou PPTX. Até 10 MB por arquivo.':'Limite de 8 arquivos atingido.'}</small>}
     {error && <div className="df-error" role="alert">{error}</div>}
-    {value.map((item,i)=><NewFile key={item.key} item={item} disabled={disabled || !canUpload}
-      changeKind={kind=>onChange(value.map((v,j)=>j===i?{...v,kind}:v))}
+    {value.some(item=>item.kind==='Foto'&&(geo||item.geo))&&<small>
+      Cada foto mantém o ponto que você associar, mesmo se a posição acima mudar.
+      Esse ponto pode diferir do local da captura. O arquivo original é preservado.
+    </small>}
+    {value.map((item,i)=><NewFile key={item.key} item={item} disabled={disabled || !canUpload} geo={geo}
+      change={patch=>onChange(value.map((v,j)=>j===i?{...v,...patch}:v))}
       remove={()=>{setError('');onChange(value.filter((_,j)=>j!==i));}}/>)}
   </section>;
 }
 
-function StoredFile({item,context}) {
+function StoredFile({item,context,onAction}) {
   const [blob,setBlob]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const active=useRef(true);
   useEffect(()=>{active.current=true;return ()=>{active.current=false;};},[]);
@@ -165,14 +189,15 @@ function StoredFile({item,context}) {
       title="Visualizar" disabled={disabled} onClick={()=>access(true)}><Eye size={18}/></button>}
     <button type="button" className="icon-button" aria-label={'Baixar '+name}
       title="Baixar" disabled={disabled} onClick={()=>access(false)}><Download size={18}/></button>
+    <DiaryLocation geo={item.geo} onAction={onAction} photo/>
     {blob && <Preview blob={blob} name={name} close={()=>setBlob(null)}/>}
   </div>;
 }
 
-export function DiaryAttachments({attachments=[],context}) {
+export function DiaryAttachments({attachments=[],context,onAction}) {
   if (!attachments.length) return null;
   return <div className="df-stored">
     {attachments.map(item=><StoredFile key={[context?.owner,context?.project,item.path,item.sha256].join(':')}
-      item={item} context={context}/>)}
+      item={item} context={context} onAction={onAction}/>)}
   </div>;
 }
