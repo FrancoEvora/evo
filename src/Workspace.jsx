@@ -1,5 +1,5 @@
 import React from 'react';
-import {ScanLine,Calculator, LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, RefreshCw, Save, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
+import {PlayCircle,ScanSearch,ScanLine,Calculator, LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, RefreshCw, Save, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
 import {today} from './model.js';
 import {dateLabel} from './projectStore.js';
 
@@ -8,12 +8,14 @@ const groups=[
     ['overview','Painel da obra',LayoutDashboard],
     ['directory','Empreendimentos',Building2],
     ['schedule','Planejamento',CalendarDays],
+    ['timeline','Simular cronograma',PlayCircle],
     ['order','Ordem do dia',FileCheck2],
     ['diary','Diário de obra',ClipboardList],
   ]],
   ['Engenharia',[
     ['projects','Projetos e arquivos',FileStack],
     ['map','Planta da obra',Map],
+    ['clashes','Interferências',ScanSearch],
     ['vision','Manny Vision',ScanLine],
     ['takeoff','Quantitativos',Ruler],
     ['sections','Trechos e execução',HardHat],
@@ -26,6 +28,8 @@ const groups=[
   ]]
 ];
 const labels=Object.fromEntries(groups.flatMap(([,pages])=>pages.map(([id,name])=>[id,name])));
+labels.timeline='Simulação do cronograma';
+labels.clashes='Interferências entre projetos';
 labels.define='Quantitativos · Definir trecho';
 export function Sidebar({data,view,go,menu,setMenu,user,auth}){
  const pending=data.entries.filter(e=>e.state==='pending').length;
@@ -85,6 +89,9 @@ export function Heading({view,go,data,create,register,exportReport,addSection,im
     {['resources','costs'].includes(view)&&<button className="btn secondary" onClick={()=>go('budget')}><Calculator size={16}/>Orçamento por trecho</button>}
     {['resources','costs','sections'].includes(view)&&<button className="btn secondary" onClick={exportReport}><Download size={16}/>Exportar custos</button>}
     {['directory','projects'].includes(view)&&<button className="btn primary" onClick={create}><Plus size={17}/>Novo empreendimento</button>}
+    {['schedule','clashes'].includes(view)&&<button className="btn secondary" onClick={()=>go('timeline')}><PlayCircle size={16}/>Simular cronograma</button>}
+    {['map','projects','timeline'].includes(view)&&<button className="btn secondary" onClick={()=>go('clashes')}><ScanSearch size={16}/>Interferências</button>}
+    {view==='timeline'&&<button className="btn secondary" onClick={()=>go('schedule')}><CalendarDays size={16}/>Planejamento</button>}
     {canLog&&<button className={data.sections.length?'btn primary':'btn secondary'} onClick={register}><Plus size={17}/>{data.sections.length?'Registrar execução':'Execução avulsa'}</button>}
   </div>
  </div>;

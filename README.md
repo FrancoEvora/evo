@@ -1,6 +1,28 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 3.1.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 3.2.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Como testar em Jardins de Évora
+
+Escolha **Jardins de Évora · Demo** no seletor de obra. Os traçados, valores e cotas do exemplo são fictícios e ficam separados das obras da conta. As edições do diário e do planejamento na demonstração são locais.
+
+- **Testar realidade aumentada** abre uma via virtual com um trecho já projetado. Use **Usar câmera** para ver o mesmo traçado sobre o vídeo do tablet em uma posição simulada. Escolha outro trecho, toque na linha verde, gire pelas setas e use **Recentralizar**. Se houver orientação disponível, **Acompanhar giro** acompanha a rotação relativa. Com a câmera negada, o cenário virtual continua disponível. O teste não pede GPS nem cria medições.
+- **Ver interferências** compara drenagem e água. Um dos dois cruzamentos contém os dados de exemplo para calcular uma folga vertical. O outro exige conferência. Selecione o ponto e use **Criar ocorrência** para registrar a verificação na planta e no diário.
+- **Simular cronograma** abre a planta vinculada ao planejamento. Escolha uma data, use a reprodução ou arraste a linha do tempo. Filtre por projeto e disciplina. Na ficha do trecho, consulte as pendências e abra o cronograma ou o orçamento para editar os dados de origem.
+
+## Coordenação dos projetos
+
+Em **Interferências**, escolha dois desenhos revisados na mesma referência, ajuste as camadas e informe a tolerância horizontal em metros. Zero restringe a consulta a contatos, cruzamentos, sobreposições e relações de interior. Uma tolerância maior inclui aproximações. Não é uma distância normativa. Uma rede que passa dentro de uma via frequentemente faz parte do próprio projeto. O relatório considera objetos CAD, portanto duas bordas de tubo podem gerar indicações distintas. A contagem não equivale a uma quantidade de colisões ou de tubos.
+
+A conferência é feita em planta. Para tubos circulares retos de redes LandXML com os dois extremos identificados, cotas de fundo, diâmetro interno e espessura de parede, o sistema interpola as cotas no cruzamento e estima a folga entre as faces externas. Uma folga negativa indica possível sobreposição. Confirme o referencial altimétrico, as dimensões e a convenção de cotas na origem. Mesmo uma folga positiva exige avaliação de projeto. O recurso não faz análise de sólidos 3D. Sem dados suficientes, o ponto permanece para conferência em planta. Se o limite de 500 achados ou o limite de processamento for atingido, restrinja os filtros de projeto e camada e repita a análise. O CSV respeita o filtro e informa a análise parcial.
+
+Quando os dois objetos estiverem vinculados a serviços, revise o sentido da sequência. Escolha qual compromisso receberá o pré-requisito ou cadastre um novo. Use **Revisar no planejamento** e confira a meta e as datas. Se o compromisso já tiver outro pré-requisito, a escolha anterior fica preservada até a troca explícita. Somente **Salvar compromisso** persiste o vínculo. A conferência de interferências não gera trechos, serviços, medições ou despesas.
+
+## Como ler a simulação
+
+A simulação reproduz em planta o cronograma vigente e os lançamentos atuais. Não reconstrói versões anteriores. Um compromisso distribui sua meta proporcionalmente aos dias corridos do intervalo. Uma meta transferida só entra no novo período pela parcela reprogramada. Sem intervalos, a data do trecho ou o prazo do serviço funciona como um marco. O executado considera medições aprovadas pela data de execução. Medições pendentes aparecem à parte. A quantidade executada se refere ao serviço inteiro. A posição exata de um avanço parcial não pode ser inferida de uma porcentagem.
+
+Compare as médias dos percentuais por serviço com os valores orçados proporcionais ao avanço. O painel de gestão pode usar ponderação diferente. O custo do executado é uma estimativa. As despesas efetivas continuam em **Custos e despesas**. Quando falta preço ou quando o filtro cobre apenas parte de um orçamento global com vários serviços, a cobertura de custos é parcial. Confira os compromissos de outras disciplinas indicados como pré-requisitos antes de liberar a frente.
 
 ## Projetos por disciplina
 

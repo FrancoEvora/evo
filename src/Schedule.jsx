@@ -14,6 +14,7 @@ import {
 } from './schedule.js';
 import {commitmentGoal,goalNumber,goalPercent} from './commitmentGoal.js';
 import {areaDrawings,scopeSchedule,serviceOrigin} from './areaDrawings.js';
+import {dependencyDraft} from './dependencyReview.js';
 import './schedule.css';
 
 const dayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -243,6 +244,8 @@ function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
   const area = catalog.byId.get(scope);
   const services = area ? area.services : catalog.services;
   const [f,set] = useState(initial);
+  const suggestion=initial.suggestedDependency;
+  const proposed=suggestion&&catalog.full.services.find(s=>s.id===suggestion.predecessorId);
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
   const [removing,remove] = useState(false);
@@ -320,6 +323,11 @@ function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
           {field('capacity','Capacidade ('+(section?.unit||'un')+'/dia)',{type:'number',min:0,step:'any',placeholder:'Ritmo da equipe'})}
           {field('responsible','Responsável',{required:true})}
         </div>
+        {proposed&&suggestion.sectionId===f.sectionId&&<div className="sc-hint" role="note">
+          <b>Conferência de interferência</b>
+          <span>Confira se {scheduleLabel(catalog.full,proposed)} deve ser concluído antes deste serviço. O vínculo só entra em vigor ao salvar.</span>
+          {suggestion.original&&suggestion.original!==suggestion.predecessorId&&<span>Este compromisso já tem um pré-requisito. Trocar a seleção abaixo substituirá o vínculo atual.</span>}
+        </div>}
         {field('predecessorId','Serviço a concluir antes',{options:predecessors})}
         {rhythm>0 && <p>Ritmo mínimo de <b>{qty(rhythm,section)}/dia</b> em {days} {days===1?'dia corrido':'dias corridos'}.
           {Number(f.capacity)>0 && rhythm>Number(f.capacity) && ' A capacidade informada é insuficiente.'}</p>}
@@ -341,7 +349,7 @@ function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
   </Modal>;
 }
 
-export default function Schedule({data,onSave,onAction:navigate,focusId,initialFilter,initialDay,onDatesPending}) {
+export default function Schedule({data,onSave,onAction:navigate,focusId,initialFilter,initialDay,onDatesPending,dependency}) {
   const [dirty,setDirty] = useState(false);
   const [notice,warn] = useState('');
   const top = useRef(null);
@@ -400,10 +408,17 @@ export default function Schedule({data,onSave,onAction:navigate,focusId,initialF
     if (!target) return;
     setFileId('');
     choose(target.areaId);
+    const draft=dependencyDraft(data,dependency,now);
+    if(draft&&full.byService.has(draft.predecessorId)&&full.byService.has(draft.sectionId)){
+      setAreaId(full.byService.get(draft.sectionId).id);
+      select(null);jump(draft.start);edit(draft);
+      return;
+    }
     select(target.commitment?.id || null);
     edit(null);
-    if (target.commitment) jump(target.commitment.start);
-  },[focusId]);
+    if(dependency?.predecessorId)notify('O compromisso mudou. Confira novamente os serviços e as datas.');
+    else if(target.commitment)jump(target.commitment.start);
+  },[focusId,dependency]);
   const saving = useRef(false);
   const [busy,setBusy] = useState(false);
   const persist = async (next,action)=>{

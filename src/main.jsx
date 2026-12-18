@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {HardHat,Package,Wallet,FolderOpen,Plus,Upload,Check,AlertTriangle,LogIn,X,PenLine,CheckCircle2,TrendingUp,Layers,Shapes,ShieldCheck,Loader2,Receipt,SlidersHorizontal} from 'lucide-react';
+import {PlayCircle,ScanSearch,ScanLine,HardHat,Package,Wallet,FolderOpen,Plus,Upload,Check,AlertTriangle,LogIn,X,PenLine,CheckCircle2,TrendingUp,Layers,Shapes,ShieldCheck,Loader2,Receipt,SlidersHorizontal} from 'lucide-react';
 import {Modal,EditForm} from './Forms';import {cloud} from './cloud';import {demoProject} from './demo';
 import {uid,today,money,exactMoney,num,quantityText,numeric,disciplines,sectionMetrics,totals,addEntry,validateData,emptyProject,download,csvCell} from './model';
 import {GeometryEditor} from './RoadTools';
@@ -12,6 +12,9 @@ import {NATIVE_ACCEPT,inspectNativeFile,nativeSourceMetadata,nativeFormat,valida
 import {cleanLine} from './roads';
 import {attachToEntry,detachDiaryFiles,openDiary,serializeDiary,mergeDiaryAddition} from './diary.js';
 import {uploadDiaryFiles} from './diaryFiles.js';
+import {enhanceDemo} from './demoCoordination.js';
+const Timeline=React.lazy(()=>import('./Timeline.jsx'));
+const ProjectClashes=React.lazy(()=>import('./ProjectClashes.jsx'));
 const Vision=React.lazy(()=>import('./Vision.jsx'));
 const Diary=React.lazy(()=>import('./Diary.jsx'));
 const DiaryDialog=React.lazy(()=>import('./Diary.jsx').then(m=>({default:m.DiaryDialog})));
@@ -45,10 +48,10 @@ function loadDemo(){
   const stored=localStorage.getItem('manny-demo-v1');
   if(stored){
     const data=validateData(openDiary(JSON.parse(stored)));
-    if(data.demo)return validateData(seedSchedule(data));
+    if(data.demo)return validateData(enhanceDemo(seedSchedule(data)));
   }
  }catch{}
- return seedSchedule(demoProject());
+ return enhanceDemo(seedSchedule(demoProject()));
 }
 function Metric({label,value,detail,icon:Icon,accent=false}){return <div className={`metric ${accent?'accent':''}`}><div><span>{label}</span><strong>{value}</strong><small>{detail}</small></div><span className="metric-icon"><Icon size={21}/></span></div>;}
 function Empty({title,body,action}){return <div className="empty"><FolderOpen size={32}/><h3>{title}</h3><p>{body}</p>{action}</div>;}
@@ -296,9 +299,10 @@ function App(){
    else{intent.current=draft;setDialog({type:'auth'});}
  }
  function go(v,refresh=true){setSourceRequest(null);setGeoFocus(null);if(refresh&&v==='directory'&&user&&!lock.current)loadProjects();focus(null);filterPlan('Todos');openDay(undefined);setDrawRequest(0);setView(v);setMenu(false);setScope('Todos');setDiscipline('Todas');setDiarySection(null);setDiaryFilter('Todos');setWorkDay(today());window.scrollTo(0,0);}
- function onAction({type,id,fileId,sectionId,areaId,filter,team,day,discipline:category,objectName,geo,comparison,vision}){
+ function onAction({type,id,fileId,otherFileId,sectionId,areaId,predecessorId,commitmentId,demoTest,filter,team,day,discipline:category,objectName,geo,comparison,vision}){
    if(keepDrafts())return;
-   if(type==='vision'&&fileId){go('vision');setSourceRequest({fileId});return;}
+   if(type==='vision'){go('vision');setSourceRequest({fileId,demoTest:!!data.demo&&demoTest});return;}
+   if(type==='clashes'||type==='timeline'){go(type);setSourceRequest({fileId,otherFileId,areaId,sectionId,day,discipline:category});return;}
    if(type==='takeoffFile'){go('define');setSourceRequest({fileId,discipline:category});return;}
    if(type==='geoMap'){go('map');setGeoFocus({geo,project:row?.id,key:uid()});return;}
    if(type==='occurrence')return setDialog({type,geo,areaId,comparison,vision});
@@ -332,7 +336,10 @@ function App(){
    go(type);
    if(type==='costs'&&section)setScope(section.id);
    if(category)setDiscipline(category);
-   if(type==='schedule'){if(filter)filterPlan(filter);openDay(day);}
+   if(type==='schedule'){
+     if(filter)filterPlan(filter);openDay(day);
+     if(predecessorId&&sectionId)setSourceRequest({sectionId,predecessorId,commitmentId});
+   }
    if(['schedule','takeoff','budget','map','sections'].includes(type))focus(areaId||id||sectionId||null);
    if(type==='diary'){setDiaryFilter(filter||'Todos');setDiarySection(sectionId||null);}
  }
@@ -455,9 +462,20 @@ function App(){
   </div>}
   {saveError&&row&&<div className="danger-save" role="alert"><span>{saveError}</span><button className="btn secondary" disabled={saving||loading} onClick={()=>openProject(row.id)}>Reabrir versão salva</button></div>}
   {loading&&<div className="project-info" role="status">Carregando empreendimentos…</div>}
-  {view!=='vision'&&<Heading data={active} {...{view,go,exportReport}} register={()=>newEntry()} create={openCreateProject} addSection={()=>go('define')} importDrawings={chooseCadFile}/>}
+  {view!=='vision'&&<Heading data={active} go={navigate} {...{view,exportReport}} register={()=>newEntry()} create={openCreateProject} addSection={()=>go('define')} importDrawings={chooseCadFile}/>}
+  {view==='overview'&&data.demo&&<nav className="sample-toolbar" aria-label="Explorar demonstração">
+    <button onClick={()=>onAction({type:'vision',demoTest:true})}><ScanLine/>Testar realidade aumentada</button>
+    <button onClick={()=>navigate('timeline')}><PlayCircle/>Simular cronograma</button>
+    <button onClick={()=>navigate('clashes')}><ScanSearch/>Ver interferências</button>
+  </nav>}
+  {view==='timeline'&&<React.Suspense fallback={<div role="status">Preparando simulação…</div>}>
+    <Timeline key={row?.id||'demo'} data={data} onAction={onAction} initial={sourceRequest||undefined}/>
+  </React.Suspense>}
+  {view==='clashes'&&<React.Suspense fallback={<div role="status">Preparando projetos…</div>}>
+    <ProjectClashes key={row?.id||'demo'} data={data} onAction={onAction} initial={sourceRequest||undefined}/>
+  </React.Suspense>}
   {view==='vision'&&<React.Suspense fallback={<div role="status">Abrindo Manny Vision…</div>}>
-    <Vision initialFile={sourceRequest?.fileId} key={row?.id||'demo'} {...{data,onSave,onAction}} context={attachmentContext} dialogOpen={!!dialog}/>
+    <Vision demoTest={!!data.demo&&!!sourceRequest?.demoTest} initialFile={sourceRequest?.fileId} key={row?.id||'demo'} {...{data,onSave,onAction}} context={attachmentContext} dialogOpen={!!dialog}/>
   </React.Suspense>}
   {view==='directory'&&<Projects projects={projects} activeId={row?.id} user={user} busy={loading||saving}
     onOpen={id=>openProject(id,'projects')} onCreate={openCreateProject} onLogin={auth}
@@ -465,7 +483,7 @@ function App(){
     onReload={()=>loadProjects()} error={listError}/>}
   {view==='overview'&&<Operations key={row?.id||'demo'} data={active} {...{onAction,background}}/>}
   {view==='schedule'&&<React.Suspense fallback={<div className="project-info" role="status">Abrindo o cronograma…</div>}>
-    <Schedule onDatesPending={setPendingDates} key={row?.id||'demo'} {...viewProps} initialFilter={scheduleFilter} initialDay={scheduleDay}/>
+    <Schedule dependency={sourceRequest} onDatesPending={setPendingDates} key={row?.id||'demo'} {...viewProps} initialFilter={scheduleFilter} initialDay={scheduleDay}/>
   </React.Suspense>}
   {(view==='takeoff'||view==='define')&&<React.Suspense fallback={<div className="project-info" role="status">Abrindo a seleção de objetos…</div>}>
     <Takeoff sourceRequest={sourceRequest} defining={view==='define'} key={view+'-'+(row?.id||'demo')+'-'+(sourceRequest?.fileId||'')} {...viewProps}/>
@@ -498,7 +516,7 @@ function App(){
    restore={()=>backupRef.current.click()} guide={()=>setDialog({type:'cad-guide'})}
    read={doc=>useOriginal(doc,true)} download={doc=>useOriginal(doc)} aps={file=>setDialog({type:'aps',file})}
    define={()=>go('define')} openMap={()=>go('map')} measure={()=>go('takeoff')}/>}
- <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 3.1.0</span></footer>
+ <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 3.2.0</span></footer>
  </main></div>
  {view!=='vision'&&<FieldNav view={view} go={navigate} menu={()=>setMenu(true)}/>}
  <input type="file" ref={cadRef} className="hidden" multiple accept=".dwg,.xml,.landxml,.dxf" onChange={e=>importFile(e,'cad')}/>

@@ -12,6 +12,7 @@ import {inspectPoint,preparePaths,paintFrame} from './visionFrame.js';
 import {readStill,screenRotation,stillFrame,useVisionDevice,visionPhoto} from './visionDevice.js';
 import {drawingSources,sourceLabel} from './drawingSources.js';
 import VisionStation from './VisionStation.jsx';
+import VisionPractice from './VisionPractice.jsx';
 import VisionCanvas,{canRotate} from './VisionCanvas.jsx';
 import VisionAlignment from './VisionAlignment.jsx';
 import VisionControls from './VisionControls.jsx';
@@ -55,7 +56,14 @@ function Info({selection,data,onAction,log,allowed,camera}){
   </>;
 }
 
-export default function Vision({data,onSave,onAction,context,dialogOpen,initialFile}){
+export default function Vision(props){
+  const [practice,setPractice]=useState(!!props.demoTest);
+  if(props.data.demo&&practice)return <VisionPractice data={props.data} dialogOpen={props.dialogOpen}
+    onVision={()=>setPractice(false)} onLeave={()=>props.onAction({type:'map'})}/>;
+  return <VisionWorkspace {...props} onPractice={()=>setPractice(true)}/>;
+}
+
+function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,onPractice}){
   const [fileId,chooseFile]=useState(initialFile||''),[station,setStation]=useState(null),[placing,place]=useState(false);
   const [visible,setVisible]=useState(0);
   const drawings=useMemo(()=>drawingSources(data),[data]);
@@ -307,6 +315,8 @@ export default function Vision({data,onSave,onAction,context,dialogOpen,initialF
             <p>{noData?'Abra um empreendimento com desenho em metros. Use os marcos topográficos para uma área plana e o GPS se a projeção UTM estiver confirmada.':
               !paths.length?emptyText:gpsReady?'A câmera usa a localização e a orientação do tablet para projetar o desenho.':
                 'Planta sem referência UTM válida. Posicione o tablet na planta ou calibre com marcos topográficos.'}</p>
+            {data.demo&&<button type="button" className="mv-action primary mvp-open" onClick={onPractice} disabled={device.busy||pending}>
+              <ScanLine/>Testar realidade aumentada</button>}
             {noData?<button className="mv-action primary" onClick={()=>onAction({type:data.demo?'directory':'projects'})}>
               <MapIcon/>{data.demo?'Abrir empreendimento':'Projetos e arquivos'}</button>:<>
               {!paths.length?<button className="mv-action primary" onClick={()=>{modeOf(emptyProjectView?'inspection':'project');pickSource('');}}>{emptyProjectView?'Ver trechos em Inspeção':'Ver todos os projetos'}</button>:<>

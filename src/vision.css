@@ -149,3 +149,32 @@ body:has(.mv){overflow:hidden}
  .mv-status>span{display:flex}
  .mv-status>span+b{flex:1 1 50%}
 }
+.mv-start .mvp-open{margin-bottom:9px}
+.mv-practice .mvp-bar,.mv-practice .mvp-bar label,.mv-practice .mvp-inspector,.mv-practice .mvp-inspector>div{display:flex;align-items:center;gap:12px}
+.mv-practice .mvp-bar{justify-content:center;background:#122f40;padding:8px 14px}
+.mv-practice .mvp-bar label{max-width:510px;min-width:0;flex:1;font-weight:650}
+.mv-practice .mvp-bar select{width:100%;min-width:0;height:44px;border:1px solid #577582;border-radius:9px;padding:0 10px;background:#0f2532;color:white;text-overflow:ellipsis;font-size:13px}
+.mv-practice .mvp-bar .mv-action{width:auto;background:var(--mint);color:#10362e}
+.mv-practice .mvp-badge{position:absolute;top:12px;left:14px;background:#052130e6;color:white;padding:6px 11px;border-radius:15px;font-weight:650;font-size:12px;pointer-events:none}
+.mv-practice .mvp-inspector{background:#0e2533;padding:11px 18px;justify-content:space-between;gap:5px 15px;flex-wrap:wrap}
+.mv-practice .mvp-inspector>div{gap:4px 8px;flex-wrap:wrap}
+.mv-practice .mvp-inspector strong{color:#7ff5d9}
+.mv-practice .mvp-inspector i{display:block;width:22px;height:3px;border-radius:3px;background:#59ffda}
+.mv-practice .mvp-inspector span{font-size:12px;color:#d2e3ea}
+.mv-practice .mv-tools button{background-color:#1c3b4b;min-width:44px}
+.mv-practice .mv-tools button[aria-pressed=true]{background-color:#006755}
+@media(max-width:620px){
+ .mv-practice .mvp-bar{padding:5px;gap:6px}
+ .mv-practice .mvp-bar label{font-size:0;gap:0}
+ .mv-practice .mvp-bar select,.mv-practice .mvp-bar .mv-action{font-size:12px;padding-inline:7px;height:42px}
+ .mv-practice .mvp-inspector{padding:8px 10px;font-size:12px}
+ .mv-practice .mvp-inspector span{font-size:11px}
+ .mv-practice .mv-tools button[aria-label]{flex:0 0 auto}
+ .mv-practice .mvp-badge{left:8px;top:8px;font-size:11px}
+}
+@media(max-height:550px){
+ .mv-practice .mvp-bar{padding:3px 8px}
+ .mv-practice .mvp-bar select,.mv-practice .mvp-bar .mv-action{height:35px;min-height:35px}
+ .mv-practice .mvp-inspector{padding:4px 8px;font-size:11px}
+ .mv-practice .mvp-inspector span{font-size:11px}
+}

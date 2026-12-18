@@ -1,0 +1,105 @@
+.pc-review{container-type:inline-size;min-width:0;color:var(--ink);font:500 13px/1.45 Inter,sans-serif;overflow-wrap:anywhere}
+.pc-review *{min-width:0}
+.pc-review button,.pc-review select,.pc-review input{font-family:inherit;font-size:13px;line-height:1.3}
+.pc-review button{min-height:42px;cursor:pointer}
+.pc-review .btn{white-space:normal}
+.pc-review svg{flex-shrink:0}
+.pc-review button:disabled{opacity:.54;cursor:default}
+.pc-review small{display:block;color:#536d7e;font-size:12px;font-weight:470}
+.pc-review .pc-filters,.pc-review .pc-detail,.pc-review .pc-list,.pc-review .pc-empty{border:1px solid var(--border);background:white;border-radius:var(--radius)}
+.pc-review .pc-row,.pc-review .pc-summary,.pc-review .pc-pages,.pc-review strong,.pc-review label>span,.pc-review .pc-chips{display:flex;align-items:center;gap:8px}
+.pc-review .pc-row{justify-content:space-between;flex-wrap:wrap}
+.pc-review .pc-filters{display:grid;grid-template-columns:1fr 1fr 156px}
+.pc-review .pc-pair,.pc-review .pc-distance{display:grid;padding:14px 16px;gap:11px;align-content:start}
+.pc-review .pc-pair+.pc-pair,.pc-review .pc-distance{border-left:1px solid var(--border)}
+.pc-review label,.pc-review .pc-distance{font-weight:620;font-size:12px;color:#425f73}
+.pc-review label{display:grid;gap:5px}
+.pc-review label>span{min-height:21px}
+.pc-review .pc-file{border-radius:5px;font-style:normal;width:21px;height:21px;flex-shrink:0;text-align:center;line-height:21px;font-size:12px;font-weight:720}
+.pc-review .pc-0{background:#d2f4ee;color:#006556}
+.pc-review .pc-1{background:#ffedc9;color:#8e5108}
+.pc-review select,.pc-review input{display:block;width:100%;font-weight:500;height:41px;padding:7px 10px;background-color:#fff;text-overflow:ellipsis;border:1px solid #cad8e1;border-radius:7px}
+.pc-review .pc-distance small{margin-top:5px}
+.pc-review select{padding-right:32px;background-position:right 10px center}
+.pc-review .pc-summary{margin:13px 0}
+.pc-review .pc-summary .pc-relation{width:232px;max-width:100%;min-height:42px;margin-left:auto}
+@container (max-width:915px){.pc-review .pc-summary .pc-relation{flex:1 1 217px;margin-left:0}}
+.pc-review .pc-chips{flex-wrap:wrap;gap:5px}
+.pc-review .pc-chips button{display:flex;align-items:center;gap:6px;font-weight:560;font-size:12px;color:#456073;background:#fff;border:1px solid var(--border);border-radius:7px;padding:7px 10px}
+.pc-review .pc-chips button[aria-pressed=true]{background:#15384c;color:white;border-color:#15384c}
+.pc-review .pc-chips b{font-size:13px;font-weight:730}
+.pc-review .pc-chips i{display:block;border-radius:50%;height:9px;width:9px;background:var(--dot)}
+.pc-review .pc-plan{--dot:#7396b3;--tint:#e7f0f9;--color:#254d72}
+.pc-review .pc-risk{--dot:#e97259;--tint:#ffebe5;--color:#952d1b}
+.pc-review .pc-gap{--dot:#5caf83;--tint:#e1f5ea;--color:#196746}
+.pc-review .pc-work{display:grid;grid-template-columns:1fr minmax(264px,32%);gap:13px}
+.pc-review .pc-map,.pc-review .pc-list{height:clamp(308px,43vh,490px);overflow:hidden}
+.pc-review .pc-map{display:flex;flex-direction:column;border-radius:var(--radius);position:relative;background:#102738}
+.pc-review canvas{display:block;cursor:crosshair;touch-action:none;min-height:0;width:100%;flex:1;background:radial-gradient(#91abc72b .8px,transparent 1px) 0 0/18px 18px}
+.pc-review .pc-legend{display:flex;align-items:center;color:white;flex-wrap:wrap;padding:11px 15px;font-size:12px;gap:5px 18px;border-bottom:1px solid #ffffff24;background:#17374b}
+.pc-review .pc-legend span{display:flex;align-items:center;gap:8px}
+.pc-review .pc-legend i{width:15px;flex-shrink:0;height:3px;border-radius:4px}
+.pc-review .pc-tools{position:absolute;bottom:10px;right:10px;display:flex;background:#102738ec;border:1px solid #ffffff42;border-radius:8px}
+.pc-review .pc-tools button,.pc-review .pc-pages button{display:grid;place-items:center;width:41px;height:41px;min-height:41px;border:0;background:none;color:#fff;padding:0}
+.pc-review .pc-tools button+button{border-left:1px solid #ffffff42}
+.pc-review .pc-tools button:hover{background:#ffffff1a}
+.pc-review .pc-list{display:flex;flex-direction:column}
+.pc-review .pc-list>.pc-row{padding:8px 13px;min-height:49px;border-bottom:1px solid var(--border)}
+.pc-review .pc-pages button{border:1px solid #cfdae2;border-radius:7px;color:var(--ink)}
+.pc-review .pc-pages button:hover{background:#ecf6fa}
+.pc-review .pc-scroll{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.pc-review .pc-scroll>p{padding:14px;color:var(--muted);margin:0}
+.pc-review .pc-point{width:100%;display:grid;grid-template-columns:33px 1fr;text-align:left;color:var(--ink);border:0;gap:11px;background:white;align-items:start;padding:13px;font-size:12px}
+.pc-review .pc-point+button{border-top:1px solid #edf0f3}
+.pc-review .pc-point:hover{background:#f6f9fa}
+.pc-review .pc-point[aria-pressed=true]{background:#edf8f5;box-shadow:inset 3px 0 #127c68}
+.pc-review .pc-point:focus-visible{outline-offset:-4px}
+.pc-review .pc-point i{font-style:normal;text-align:center;color:var(--color);background:var(--tint);line-height:32px;border-radius:7px;font-weight:720}
+.pc-review .pc-point b{font-size:13px}
+.pc-review .pc-point span{display:grid;gap:3px}
+.pc-review .pc-point small{color:var(--color)}
+.pc-review .pc-point .pc-ids{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#536d7e;font-size:11.5px}
+.pc-review .pc-detail{margin-top:13px;padding:15px 17px}
+.pc-review h3{font-size:16px;margin:0 0 3px}
+.pc-review .pc-objects{display:grid;grid-template-columns:1fr 1fr;margin:14px 0;background:#f6f9fb;border-radius:9px;gap:12px;padding:13px}
+.pc-review .pc-objects>div{display:grid;gap:3px;align-content:start}
+.pc-review .pc-objects span,.pc-review .pc-objects b{font-size:12px;color:#4c6478}
+.pc-review .pc-objects b{color:var(--green)}
+.pc-review .pc-hint{flex:1 1 305px;border-left:3px solid var(--dot);padding-left:11px;display:grid;gap:2px;font-size:12px;color:#456073}
+.pc-review .pc-hint b{font-size:13px;color:var(--color)}
+.pc-review .pc-prereq{border-top:1px solid var(--border);margin-top:15px;padding-top:9px}
+.pc-review .pc-prereq .pc-row small{flex:1 1 280px}
+.pc-review .pc-selectors{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:6px 0 12px}
+.pc-review .pc-note{display:flex;gap:8px;font-size:12px;color:#556e80;margin:13px 0}
+.pc-review .pc-empty{padding:30px;text-align:center}
+.pc-review .pc-empty h3{margin:9px 0}
+.pc-review .pc-empty p{margin:0 0 15px}
+.pc-review .pc-warning{font-size:13px;padding:12px 14px;color:#7d4208;background:#fff0d9;border-radius:8px}
+.pc-review .pc-profile{margin:10px 0 0}
+.pc-review .pc-profile summary{color:var(--green);font-weight:650;cursor:pointer;line-height:42px}
+.pc-review .pc-profile>div{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap;font-size:12px;padding:11px;border-radius:8px;background:#f2f7fb}
+.pc-review .pc-profile>div>div{display:grid;gap:7px;flex:1 1 275px}
+.pc-review .pc-profile span{display:block;color:#536d7e}
+.pc-review .pc-profile svg{width:242px;max-width:100%;margin:auto}
+@container (max-width:720px){
+ .pc-review .pc-list{height:auto;max-height:220px}
+ .pc-review .pc-detail{margin-top:0;padding:13px}
+ .pc-review .pc-work{display:contents}
+ .pc-review .pc-list,.pc-review .pc-map{margin-bottom:12px}
+ .pc-review .pc-filters{grid-template-columns:1fr 1fr}
+ .pc-review .pc-distance{grid-column:1/-1;border-left:none;border-top:1px solid var(--border);grid-template-columns:auto 76px 1fr;align-items:center;gap:10px}
+ .pc-review .pc-distance small{margin:0}
+ .pc-review .pc-pair,.pc-review .pc-distance{padding:12px}
+ .pc-review .pc-chips{display:grid;grid-template-columns:1fr 1fr;flex:1 1 320px}
+ .pc-review .pc-chips button{padding:5px 7px;text-align:left}
+ .pc-review .pc-chips b{margin-left:auto}
+}
+@container (max-width:470px){
+ .pc-review .pc-objects,.pc-review .pc-selectors{grid-template-columns:1fr}
+ .pc-review .pc-distance{grid-template-columns:auto 60px 1fr}
+ .pc-review .pc-distance small{font-size:11px}
+ .pc-review .pc-summary>.btn,.pc-review .pc-detail .btn{width:100%}
+ .pc-review .pc-pages{gap:4px}
+ .pc-review .pc-detail>.pc-row:first-child{flex-wrap:nowrap}
+ .pc-review .pc-pages{flex-shrink:0}
+}

@@ -231,3 +231,16 @@ button.op-discipline:hover,button.ops-line:hover,.op-todo:hover{background:#f5f9
 .diary-login button{min-height:42px}
 .toast[role=status]{pointer-events:none}
 .toast[role=status] button{pointer-events:auto}
+
+/* Three entry points into the same isolated sample project. */
+.sample-toolbar{display:flex;gap:8px;margin:0 0 18px;flex-wrap:wrap}
+.sample-toolbar button{border:1px solid #cbdde0;color:#23525b;background:#fff;border-radius:8px;min-height:44px;display:flex;justify-content:center;align-items:center;gap:8px;padding:10px 15px;font-size:13px;font-weight:620}
+.sample-toolbar button:first-child{background:#e3f6ee;border-color:#adddcc;color:#005948}
+.sample-toolbar button:hover{background:#cef0e6;border-color:#59b89e}
+.sample-toolbar svg{flex:none;width:18px;height:18px}
+@media(max-width:840px){.sample-toolbar button{font-size:12px;padding:9px;flex:1 1 165px}.sample-toolbar button:first-child{flex-basis:207px}}
+@media(max-width:600px){.sample-toolbar button:first-child{flex-basis:100%}.sample-toolbar button{flex-basis:42%;gap:5px;padding:7px}.sample-toolbar svg{width:16px}}
+.sample-drawings>p{color:var(--muted);margin:14px 0;font-size:13px}
+.sample-drawings .trash-row{flex-wrap:wrap;gap:10px}
+.sample-drawings .hub-drawing-actions{display:flex;gap:6px;flex-wrap:wrap}
+.sample-drawings .hub-drawing-actions .btn{min-height:40px;font-size:12px;padding:8px 10px}

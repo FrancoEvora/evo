@@ -88,6 +88,17 @@ export default function ProjectHub({data,row,busy,onSave,onEdit,onDirectory,onTr
       <div className="file-list">{files.map(f=><ProjectFile key={f.id} file={f} enabled={canEdit} onRead={read} onDownload={download} onAps={aps} onTrash={onFile}
         onOpenDrawing={tab==='active'&&sources.has(f.id)&&onAction?type=>onAction({type,fileId:f.id,discipline:sources.get(f.id).discipline}):undefined}/>)}</div>
     </section>):
+     data.demo&&data.coordinationSample?<section className="sample-drawings">
+       <p>Projetos fictícios para praticar na planta. Compare as redes ou acompanhe as metas de cada disciplina.</p>
+       {[...sources.values()].map(source=><div className="trash-row" key={source.fileId}>
+         <div><b>{groupTitle(source.discipline)}</b><small>{source.name} · Exemplo</small></div>
+         <div className="hub-drawing-actions">
+           <button type="button" className="btn secondary" onClick={()=>onAction({type:'clashes',fileId:source.fileId})}>Interferências</button>
+           <button type="button" className="btn secondary" onClick={()=>onAction({type:'timeline',fileId:source.fileId})}>Simular cronograma</button>
+           <button type="button" className="btn secondary" onClick={()=>onAction({type:'vision',fileId:source.fileId})}>Manny Vision</button>
+         </div>
+       </div>)}
+     </section>:
      data.files.length?<p className="op-empty">Nenhum arquivo neste filtro.</p>:<div className="op-empty">
        <Layers size={28}/><h3>Comece pelo urbanístico</h3>
        <p>Selecione os desenhos da mesma obra. Confira a escala e a sobreposição de cada disciplina antes de salvar.</p>

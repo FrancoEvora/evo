@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {FileText,Upload,Download,Trash2,Shapes,ScanLine} from 'lucide-react';
+import {FileText,Upload,Download,Trash2,Shapes,ScanLine,ScanSearch} from 'lucide-react';
 import {Modal} from './Forms';
 import {nativeFormat,nativeRoleLabel,MAX_NATIVE_BYTES,MAX_DWG_BYTES} from './autodesk';
 import {cadCountLabel,cadDisciplines} from './cadDiscipline';
@@ -44,6 +44,7 @@ export function ProjectFile({file:f,onRead,onDownload,onAps,enabled,onTrash,onOp
    {f.nativeSource?.rootFilename&&<small>Principal · {f.nativeSource.rootFilename}</small>}
    {onOpenDrawing&&<div className="hub-drawing-actions">
      <button className="btn secondary hub-define" type="button" onClick={()=>onOpenDrawing('takeoffFile')} disabled={busy} aria-label={'Definir trecho em Quantitativos · '+f.name}><Shapes size={16}/>Definir trecho em Quantitativos</button>
+     <button className="btn secondary hub-define" type="button" onClick={()=>onOpenDrawing('clashes')} disabled={busy} aria-label={'Ver interferências · '+f.name}><ScanSearch size={16}/>Interferências</button>
      <button className="btn secondary hub-define" type="button" onClick={()=>onOpenDrawing('vision')} disabled={busy} aria-label={'Ver no Vision · '+f.name}><ScanLine size={16}/>Ver no Vision</button>
    </div>}
    {enabled&&<div className="cad-file-actions">

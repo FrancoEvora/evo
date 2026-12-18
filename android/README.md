@@ -1,8 +1,16 @@
-# Manny Obras 3.1.0 no Android
+# Manny Obras 3.2.0 no Android
 
 O aplicativo híbrido inclui a interface web compilada no APK. A conta, os empreendimentos e os anexos privados usam o projeto Supabase da compilação. É preciso ter internet para entrar, consultar e salvar na nuvem. Abra a mesma obra e toque em **Atualizar obra** para obter as mudanças salvas no outro aparelho. Enquanto o aplicativo estiver aberto, conclua o lançamento antes de alternar de dispositivo.
 
 No Galaxy Tab S6, mantenha o Android System WebView atualizado. Abra o APK assinado para instalar. O Android pode solicitar permissão de instalação para o aplicativo que abriu o arquivo. Use a mesma conta da versão web. No diário, **Tirar foto** aciona a câmera do tablet e **Documento ou ART** abre o seletor do Android. A câmera precisa gerar um JPEG de até 10 MB. O seletor também aceita arquivos de provedores de armazenamento instalados. Os downloads pedem uma pasta de destino e as ordens de serviço usam o diálogo de impressão do sistema.
+
+## Como testar em Jardins de Évora
+
+Escolha **Jardins de Évora · Demo** no seletor de obra. Os traçados, valores e cotas do exemplo são fictícios e ficam separados das obras da conta. As edições do diário e do planejamento na demonstração são locais.
+
+- **Testar realidade aumentada** abre uma via virtual com um trecho já projetado. Use **Usar câmera** para ver o mesmo traçado sobre o vídeo do tablet em uma posição simulada. Escolha outro trecho, toque na linha verde, gire pelas setas e use **Recentralizar**. Se houver orientação disponível, **Acompanhar giro** acompanha a rotação relativa. Com a câmera negada, o cenário virtual continua disponível. O teste não pede GPS nem cria medições.
+- **Ver interferências** compara drenagem e água. Um dos dois cruzamentos contém os dados de exemplo para calcular uma folga vertical. O outro exige conferência. Selecione o ponto e use **Criar ocorrência** para registrar a verificação na planta e no diário.
+- **Simular cronograma** abre a planta vinculada ao planejamento. Escolha uma data, use a reprodução ou arraste a linha do tempo. Filtre por projeto e disciplina. Na ficha do trecho, consulte as pendências e abra o cronograma ou o orçamento para editar os dados de origem.
 
 ## Manny Vision
 
@@ -44,7 +52,7 @@ Assine com a chave de distribuição mantida pela empresa. Informe o caminho em 
 
 ```bash
 tools="$ANDROID_HOME/build-tools/35.0.0"
-apk=/tmp/Manny-Obras-Campo-3.1.0.apk
+apk=/tmp/Manny-Obras-Campo-3.2.0.apk
 "$tools/apksigner" sign --ks "$KEYSTORE" --out "$apk" /tmp/Manny-unsigned.apk
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/zipalign" -c 4 "$apk"
