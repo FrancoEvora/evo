@@ -23,7 +23,11 @@ final class VisionSensors implements SensorEventListener {
     private final SensorManager sensors;
     private final float[] device = new float[9];
     private final float[] screen = new float[9];
+    private final float[] gravity = new float[3], magnetic = new float[3];
     private Sensor active;
+    private Sensor compass;
+    private long gravityTime, magneticTime;
+    private int magneticAccuracy;
     private long lastSent;
     private boolean sending;
     private int session;
@@ -38,25 +42,40 @@ final class VisionSensors implements SensorEventListener {
         if (active != null || sensors == null || !activity.cameraAvailable()
                 || activity.isFinishing() || activity.isDestroyed()
                 || !BundledApp.bundledDocument(web.getUrl())) return;
-        // A game rotation vector stays useful after control-point calibration
-        // but has no magnetic north. Never describe it as a compass.
-        for (int type : new int[] {Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GAME_ROTATION_VECTOR,
-                Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR}) {
-            try {
-                Sensor sensor = sensors.getDefaultSensor(type);
-                if (sensor != null && sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)) {
-                    active = sensor;
-                    return;
-                }
-            } catch (RuntimeException ignored) {
-                // Continue to the next available source on devices with limited sensors.
-            }
+        // GPS needs a north reference. A game vector is relative even if the
+        // system also exposes an independent geomagnetic rotation sensor.
+        active = listen(Sensor.TYPE_ROTATION_VECTOR);
+        if (active == null) active = listen(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
+        if (active != null) return;
+        // Some devices expose the magnetic field and gravity separately.
+        compass = listen(Sensor.TYPE_MAGNETIC_FIELD);
+        if (compass != null) {
+            active = listen(Sensor.TYPE_GRAVITY);
+            if (active == null) active = listen(Sensor.TYPE_ACCELEROMETER);
+            if (active != null) return;
+            sensors.unregisterListener(this, compass);
+            compass = null;
         }
+        // A relative pose still supports rotation after control-point alignment.
+        active = listen(Sensor.TYPE_GAME_ROTATION_VECTOR);
+    }
+
+    private Sensor listen(int type) {
+        try {
+            Sensor sensor = sensors.getDefaultSensor(type);
+            if (sensor != null && sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)) return sensor;
+        } catch (RuntimeException ignored) {
+            // Continue to the next source when this device cannot register it.
+        }
+        return null;
     }
 
     void stop() {
         if (active != null) sensors.unregisterListener(this);
         active = null;
+        compass = null;
+        gravityTime = magneticTime = 0;
+        magneticAccuracy = 0;
         session++;
         lastSent = 0;
         sending = false;
@@ -64,12 +83,40 @@ final class VisionSensors implements SensorEventListener {
 
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
 
+    private static final long MAX_AGE = 500_000_000L;
+
+    // Low-pass the raw pair to smooth out small hand movements. Never combine
+    // readings across sessions, or reuse a stale compass while tilting.
+    private static void smooth(float[] result, SensorEvent event, long previous) {
+        long gap = event.timestamp - previous;
+        float alpha = previous == 0 || gap <= 0 || gap > MAX_AGE
+                ? 1f : gap / (45_000_000f + gap);
+        for (int i = 0; i < 3; i++) result[i] += alpha * (event.values[i] - result[i]);
+    }
+
     @Override public void onSensorChanged(SensorEvent event) {
         // At most one in-flight sample. Do not queue stale poses on slower tablets.
         long now = SystemClock.elapsedRealtimeNanos();
-        if (event.sensor != active || sending || now - lastSent < 33_333_333L
-                || now - event.timestamp > 500_000_000L || event.values.length < 3) return;
-        SensorManager.getRotationMatrixFromVector(device, event.values);
+        if (active == null || (event.sensor != active && event.sensor != compass)
+                || now - event.timestamp > MAX_AGE || event.values.length < 3) return;
+        if (compass != null) {
+            for (int i = 0; i < 3; i++) if (!Float.isFinite(event.values[i])) return;
+            if (event.sensor == compass) {
+                smooth(magnetic, event, magneticTime);
+                magneticTime = event.timestamp;
+                magneticAccuracy = event.accuracy;
+            } else {
+                smooth(gravity, event, gravityTime);
+                gravityTime = event.timestamp;
+            }
+            if (gravityTime == 0 || magneticTime == 0 || now - Math.min(gravityTime, magneticTime) > MAX_AGE) return;
+        }
+        if (sending || now - lastSent < 33_333_333L) return;
+        if (compass != null) {
+            if (!SensorManager.getRotationMatrix(device, null, gravity, magnetic)) return;
+        } else {
+            SensorManager.getRotationMatrixFromVector(device, event.values);
+        }
         for (float value : device) if (!Float.isFinite(value)) return;
         int rotation = activity.getWindowManager().getDefaultDisplay().getRotation();
         int x = SensorManager.AXIS_X, y = SensorManager.AXIS_Y;
@@ -89,13 +136,14 @@ final class VisionSensors implements SensorEventListener {
         }
         if (!SensorManager.remapCoordinateSystem(device, x, y, screen)) return;
         boolean absolute = active.getType() != Sensor.TYPE_GAME_ROTATION_VECTOR;
-        float error = event.values.length > 4 ? event.values[4] : -1;
+        int accuracy = compass == null ? event.accuracy : magneticAccuracy;
+        float error = compass == null && event.values.length > 4 ? event.values[4] : -1;
         String heading = absolute && Float.isFinite(error) && error >= 0
             ? Double.toString(Math.toDegrees(error)) : "null";
         // The columns of the remapped matrix are the right, up and outward
         // screen axes in ENU. The rear lens looks along negative screen Z.
         String detail = "{right:" + column(0, 1) + ",up:" + column(1, 1)
-            + ",forward:" + column(2, -1) + ",accuracy:" + Math.max(0, Math.min(3, event.accuracy))
+            + ",forward:" + column(2, -1) + ",accuracy:" + Math.max(0, Math.min(3, accuracy))
             + ",absolute:" + absolute + ",headingAccuracy:" + heading + "}";
         int current = session;
         lastSent = now;

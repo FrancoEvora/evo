@@ -4,13 +4,15 @@ import {setAreaDates} from './areaPlan.js';
 import OrderButtons from './OrderButtons.jsx';
 import {download,quantityText} from './model.js';
 import {areaCalendarCSV,areaLabel,areaQuantity,pendingDates} from './scheduleAreas.js';
+import {areaOrigin} from './areaDrawings.js';
+import AreaDrawingFilter from './AreaDrawingFilter.jsx';
 
-export default function AreaCalendar({data,catalog,area,choose,busy,onSave,onAction,onDirty,notice}) {
+export default function AreaCalendar({data,catalog,area,choose,busy,onSave,onAction,onDirty,notice,fileId,selectDrawing}) {
   const [drafts,setDrafts] = useState(new Map());
   const [error,fail] = useState('');
   const [message,notify] = useState('');
   const viewport = useRef(null);
-  const {areas} = catalog;
+  const {areas,drawings} = catalog;
   const dated = areas.filter(a=>a.date).length;
   const current = area?.id;
   useEffect(()=>{onDirty(drafts.size>0);},[drafts.size,onDirty]);
@@ -51,8 +53,10 @@ export default function AreaCalendar({data,catalog,area,choose,busy,onSave,onAct
     <div className="sc-calendar-heading">
       <div>
         <h2><CalendarDays size={18}/>Cronograma por trecho</h2>
-        <p>{areas.length?dated+' de '+areas.length+(areas.length===1?' trecho com data':' trechos com data'):'Defina os trechos em Quantitativos para organizar a execução.'}</p>
+        <p>{areas.length?dated+' de '+areas.length+(areas.length===1?' trecho com data':' trechos com data'):'Defina os trechos em Quantitativos para organizar a execução.'}
+          {fileId?' · Ordem geral da obra':''}</p>
       </div>
+      <AreaDrawingFilter drawings={drawings} value={fileId} change={selectDrawing} disabled={busy||!!drafts.size}/>
       {areas.length ? <div className="sc-buttons">
         {!!drafts.size && <button className="text-button" disabled={busy} onClick={reset}>Descartar</button>}
         <button className="btn secondary" disabled={busy||!!drafts.size} aria-label="Exportar CSV do cronograma de trechos"
@@ -66,18 +70,22 @@ export default function AreaCalendar({data,catalog,area,choose,busy,onSave,onAct
     {message && <p role="status" className="sc-message"><Check size={15}/>{message}</p>}
     {!!areas.length && <>
       <div className="sc-calendar-columns" aria-hidden="true">
-        <span>Ordem</span><span>Trecho e camada</span><span>Quantidade base</span><span>Data prevista</span><span>Projeto</span>
+        <span>Ordem</span><span>Trecho e origem</span><span>Quantidade base</span><span>Data prevista</span><span>Ações</span>
       </div>
       <fieldset disabled={busy} className="sc-calendar-list" ref={viewport} aria-label="Datas previstas por trecho">
         {areas.map(a=>{
           const label = areaLabel(a);
           const date = drafts.get(a.id)?.date ?? a.date ?? '';
           const base = areaQuantity(a);
+          const origin = areaOrigin(a);
+          const drawing = drawings.describe(origin);
           return <div key={a.id} className={'sc-calendar-row'+(current===a.id?' is-selected':'')}>
-            <div className="sc-calendar-order">{areas.length===1?<b>1º</b>:<OrderButtons data={data} area={a} onSave={onSave} disabled={busy}/>}</div>
+            <div className="sc-calendar-order">{areas.length===1?<b>{a.position}º</b>:<OrderButtons data={data} area={a} onSave={onSave} disabled={busy}/>}</div>
             <button className="sc-calendar-name" aria-pressed={current===a.id} title="Filtrar a agenda por este trecho"
               onClick={()=>choose(current===a.id?'':a.id)}>
-              <b><span>{a.code}</span> {a.name}</b><small>{a.selection?.layer||a.street||'Sem camada vinculada'}</small>
+              <b><span>{a.code}</span> {a.name}</b>
+              <small>{[drawing,origin?.layer||a.street].filter(Boolean).join(' · ')||'Sem camada vinculada'}</small>
+              {fileId&&origin?.fileId!==fileId&&<small>Vínculo pelo serviço</small>}
             </button>
             <span className="sc-calendar-base">{base?quantityText(base.value)+' '+base.unit:'A conferir'}</span>
             <div className={'sc-calendar-date'+(drafts.has(a.id)?' is-edited':'')}>

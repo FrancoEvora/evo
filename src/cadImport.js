@@ -1,3 +1,4 @@
+import {distinctDisciplines,drawingSources} from './drawingSources.js';
 import {conflictingCRS} from './geoReference.js';
 import {uid} from './model.js';
 import {geometryKey} from './roads.js';
@@ -47,7 +48,10 @@ export function prepareCadImport(data,parsed,{selected=[],layers={},roles,classi
  const transform=p=>[60+(p[0]-mapReference.minX)*mapReference.scale,740-(p[1]-mapReference.minY)*mapReference.scale];
  const roads=[],lots=[],details=[];let skipped=0;
  const detailKey=item=>[item.semantic||'',item.source?.sourceType||'',item.layer||'', ['structure','pipe'].includes(item.source?.sourceType)?item.name:'',key(item)].join('|');
- const seen={roads:new Set((data.roads||[]).map(key)),lots:new Set((data.lots||[]).map(key)),reference:new Set((data.cadDetails||[]).map(detailKey))};
+ const disciplineById=new Map(drawingSources(data).map(s=>[s.fileId,s.discipline]));
+ const comparable=items=>(items||[]).filter(item=>item.source?.fileId===source.fileId||
+    !distinctDisciplines(disciplineById.get(item.source?.fileId)||item.source?.discipline,source.discipline));
+ const seen={roads:new Set(comparable(data.roads).map(key)),lots:new Set(comparable(data.lots).map(key)),reference:new Set(comparable(data.cadDetails).map(detailKey))};
  for(const f of features){const points=f.points.map(transform);if(points.some(p=>p.some(n=>Math.abs(n)>1e5)))throw Error('Arquivo distante da base. Confira origem, unidade e projeção.');
 
   const decision=ownValue(classification,f.id);

@@ -229,3 +229,5 @@ button.op-discipline:hover,button.ops-line:hover,.op-todo:hover{background:#f5f9
 .diary-login>div{display:grid;gap:5px;flex:1 1 240px;font-size:14px;color:var(--ink)}
 .diary-login span{font-size:12px;color:#48635f;line-height:1.5}
 .diary-login button{min-height:42px}
+.toast[role=status]{pointer-events:none}
+.toast[role=status] button{pointer-events:auto}

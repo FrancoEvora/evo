@@ -11,6 +11,9 @@ import './workAreas.css';
 import {areaCount} from './areaSchema.js';
 import OrderButtons from './OrderButtons.jsx';
 import {estimateAreas} from './areaBudget.js';
+import {areaDrawings,areaOrigin,fromDrawing} from './areaDrawings.js';
+import {drawingKey,serviceDiscipline} from './drawingSources.js';
+import AreaDrawingFilter from './AreaDrawingFilter.jsx';
 
 const fmt=(quantity,unit)=>quantityText(quantity)+' '+unit;
 const targetFormat=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:9});
@@ -24,11 +27,11 @@ const hasDrawing=area=>!!area.selection||area.services.some(s=>s.points?.length>
 const due=day=>day?.split('-').reverse().join('/');
 const percent=n=>n>0&&n<.1?'< 0,1%':n<100&&n>99.9?'> 99,9%':quantityText(Math.round(n*10)/10)+'%';
 
-function AreaSources({area,data}){
+function AreaSources({area,data,drawings}){
   const src=area.selection;
   if(!src){
     const first=area.services.find(s=>s.points?.length);
-    return <p className="wa-note">{first?['Traçado cadastrado',first.lengthMeters>0&&fmt(first.lengthMeters,'m'),first.source?.name].filter(Boolean).join(' · '):'Trecho sem geometria vinculada.'}</p>;
+    return <p className="wa-note">{first?['Traçado cadastrado',first.lengthMeters>0&&fmt(first.lengthMeters,'m'),drawings.describe(first.source)].filter(Boolean).join(' · '):'Trecho sem geometria vinculada.'}</p>;
   }
   const refs=src.items||[];
   const sourceCount=refs.length||src.count;
@@ -38,7 +41,7 @@ function AreaSources({area,data}){
     </div>
     <div className="wa-origin">
       <strong>{src.layer} · {count(sourceCount,'objeto','objetos')}</strong>
-      <span>{[src.file,src.revision&&'Rev. '+src.revision].filter(Boolean).join(' · ')}</span>
+      <span>{drawings.describe(src)}</span>
       {!!refs.length&&<details>
         <summary>Objetos selecionados</summary>
         <ul>{refs.map(r=><li key={r.id}>{[
@@ -51,7 +54,7 @@ function AreaSources({area,data}){
 }
 
 const statusColor={'Concluído':'green','Em execução':'amber','Previsto':'gray','Bloqueado':'red'};
-function Service({section:s,metrics:m,onAction,located}){
+function Service({section:s,metrics:m,onAction,located,drawings}){
   const act=type=>()=>onAction({type,sectionId:s.id});
   const unconfirmed=!!s.needsQuantityReview;
   const pending=m.pending>1e-7;
@@ -62,6 +65,7 @@ function Service({section:s,metrics:m,onAction,located}){
       <span className={'badge '+statusColor[m.status]}>{m.status}</span>
     </div>
     <div className="wa-note">{[s.responsible&&'Responsável · '+s.responsible,s.deadline&&'Prazo · '+due(s.deadline)].filter(Boolean).join('  ·  ')}</div>
+    {s.takeoff&&<div className="wa-note">Meta · {[drawings.describe(s.takeoff),s.takeoff.layer].filter(Boolean).join(' · ')}</div>}
     {s.blocked&&<p className="wa-warning">{s.blockReason||'Serviço com impedimento.'}</p>}
     {unconfirmed?<p className="wa-warning">Confira a meta para planejar e registrar a execução.</p>:<>
       <div className="wa-row wa-meter">
@@ -93,7 +97,7 @@ function Service({section:s,metrics:m,onAction,located}){
   </article>;
 }
 
-function AreaDetails({area,data,onAction,onSave,estimate}){
+function AreaDetails({area,data,onAction,onSave,estimate,drawings}){
   const services=useMemo(()=>area.services.map(section=>({section,metrics:sectionMetrics(data,section)})),[data,area]);
   const act=type=>()=>onAction({type,id:area.id});
   const located=hasDrawing(area);
@@ -109,7 +113,7 @@ function AreaDetails({area,data,onAction,onSave,estimate}){
       </div>
       <h2>{area.name}</h2>
       {address&&<p className="wa-address"><MapPin size={14}/>{address}</p>}
-      <AreaSources {...{area,data}}/>
+      <AreaSources {...{area,data,drawings}}/>
       <div className="wa-planning">
         <div><small>Ordem de execução</small>
           {areaCount(data)===1?<strong>1º</strong>:<OrderButtons data={data} area={area} onSave={onSave}/>}
@@ -131,7 +135,7 @@ function AreaDetails({area,data,onAction,onSave,estimate}){
     </div>
     {services.length===0?<div className="wa-no-service">
       <Layers size={22}/><div><h4>Trecho definido</h4><p>Adicione o primeiro serviço para definir a meta, planejar a equipe e acompanhar a execução.</p></div>
-    </div>:services.map(row=><Service key={row.section.id} {...row} onAction={onAction} located={located}/>)}
+    </div>:services.map(row=><Service key={row.section.id} {...row} onAction={onAction} located={located} drawings={drawings}/>)}
     {services.length>1&&<div className="wa-total">
       <strong>Total do trecho</strong>
       <div className="wa-balance">
@@ -150,19 +154,22 @@ export default function WorkAreas({data,onAction,onSave,focusId,labels,initialDi
     return {...area,name:label.name,street:label.street};
   }),[data,labels]);
   const estimates=useMemo(()=>estimateAreas(data).rows,[data]);
+  const drawings=useMemo(()=>areaDrawings(data,rows),[data,rows]);
+  const [fileId,setFileId]=useState('');
   const services=rows.flatMap(a=>a.services);
   const inactive=data.sections.length-services.length;
   const choices=[...new Set(rows.flatMap(a=>a.services.map(s=>s.discipline)).filter(Boolean))];
   const initialFilter=choices.includes(initialDiscipline)?initialDiscipline:'';
   const [selected,select]=useState(focusId),[query,search]=useState(''),[discipline,limit]=useState(initialFilter);
   const currentButton=useRef(null);
-  useEffect(()=>{select(focusId);search('');limit(focusId?'':initialFilter);},[focusId,initialFilter]);
+  useEffect(()=>{select(focusId);search('');setFileId('');limit(focusId?'':initialFilter);},[focusId,initialFilter]);
   const filter=choices.includes(discipline)?discipline:'';
   const terms=fold(query).split(/\s+/).filter(Boolean);
   const visible=rows.filter(a=>{
+    if(!fromDrawing(a,fileId))return false;
     if(filter&&!a.services.some(s=>s.discipline===filter))return false;
     if(!terms.length)return true;
-    const haystack=fold([a.code,a.name,a.street,...a.services.flatMap(s=>[s.service,s.name,s.street,s.discipline,s.responsible])].join(' '));
+    const haystack=fold([a.code,a.name,a.street,drawings.describe(areaOrigin(a)),...a.services.flatMap(s=>[s.service,s.name,s.street,s.discipline,s.responsible,drawings.describe(s.takeoff)])].join(' '));
     return terms.every(term=>haystack.includes(term));
   });
   const current=visible.find(a=>a.id===selected||a.services.some(s=>s.id===selected))||visible[0];
@@ -185,6 +192,7 @@ export default function WorkAreas({data,onAction,onSave,focusId,labels,initialDi
       <section className="wa-panel wa-catalog" aria-label="Lista de trechos">
         <div className="wa-filters">
           <label><Search size={16}/><input type="search" placeholder="Trecho, via ou serviço" aria-label="Buscar trecho, rua ou serviço" value={query} onChange={e=>search(e.target.value)}/></label>
+          <AreaDrawingFilter drawings={drawings} value={fileId} change={setFileId}/>
           <select aria-label="Filtrar trechos por disciplina" value={filter} onChange={e=>limit(e.target.value)}>
             <option value="">Todas as disciplinas</option>
             {choices.map(name=><option key={name}>{name}</option>)}
@@ -197,9 +205,9 @@ export default function WorkAreas({data,onAction,onSave,focusId,labels,initialDi
             <ChevronRight size={16}/>
           </button>)}
         </div>
-        {!current&&<div className="wa-empty"><p>Nenhum trecho neste filtro.</p><button type="button" className="wa-link" onClick={()=>{search('');limit('');}}>Limpar filtros</button></div>}
+        {!current&&<div className="wa-empty"><p>Nenhum trecho neste filtro.</p><button type="button" className="wa-link" onClick={()=>{search('');limit('');setFileId('');}}>Limpar filtros</button></div>}
       </section>
-      {current&&<AreaDetails area={current} estimate={estimates.find(e=>e.area.id===current.id)} {...{data,onAction}} onSave={async(next,action)=>{await onSave(next,action);select(current.id);}}/>}
+      {current&&<AreaDetails area={current} estimate={estimates.find(e=>e.area.id===current.id)} {...{data,onAction,drawings}} onSave={async(next,action)=>{await onSave(next,action);select(current.id);}}/>}
     </div>}
     {inactive>0&&<details className="wa-inactive"><summary>Eixos antigos sem uso ({inactive})</summary>
       <p>Estas sugestões foram preservadas no histórico da obra e ficam fora do planejamento e da sobreposição. Para usar uma delas, selecione os objetos em Quantitativos.</p>
@@ -213,7 +221,7 @@ export function AreaDialog({data,dialog,onSave,onClose}){
   const rename=dialog.type==='renameArea';
   const title=rename?'Renomear trecho':'Adicionar serviço';
   const [form,setForm]=useState(()=>({
-    name:area?.name||'',street:area?.street||'',discipline:'',service:'',responsible:'',deadline:'',
+    name:area?.name||'',street:area?.street||'',discipline:serviceDiscipline(drawingKey(data,areaOrigin(area)?.fileId)),service:'',responsible:'',deadline:'',
     useBase:false,quantity:'',unit:area?.selection?.baseUnit||'m',confirmed:false
   }));
   const [busy,setBusy]=useState(false),[error,fail]=useState('');

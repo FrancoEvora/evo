@@ -1,6 +1,8 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Calculator, Check, ChevronLeft, ChevronRight, Crosshair, Download, FileUp, Layers, MapPin, Maximize2, Pencil, ScanLine, CalendarDays, ArrowRight, Shapes, LocateFixed, Plus, X} from 'lucide-react';
-import {csvCell,disciplines,download,num} from './model.js';
+import {csvCell,disciplines,download,num,sectionMetrics} from './model.js';
+import {cadDisciplines} from './cadDiscipline.js';
+import {drawingSources,serviceDiscipline} from './drawingSources.js';
 import {canLocateSection} from './cadLinks.js';
 import {normalizeLayer} from './cadIntelligence.js';
 import {adoptTakeoff,byProximity,calculateTakeoff,exampleTakeoffProject,reservations,takeoffChanged,takeoffGroups,takeoffInventory,takeoffLock} from './takeoff.js';
@@ -21,13 +23,25 @@ const title=(row,data)=>alias(row,data)||originalTitle(row);
 const path=points=>'M'+points.map(([x,y])=>x.toFixed(4)+','+y.toFixed(4)).join('L')+(points.length===1?'h0':'');
 const pageSize=15;
 const isStreetArea=g=>g.unit==='m²' && /\b(?:RUAS?|VIAS?|SISTEMA VIARIO|LOGRADOUROS?)\b/.test(normalizeLayer(g.layer));
-const blankDraft=()=>({name:'',street:'',service:'',discipline:'',withService:false});
+const groupPriority=g=>{
+  if(['drenagem','agua','esgoto','energia'].includes(g.cadDiscipline)){
+    if(g.rows[0].item.source.sourceType==='pipe'||g.kind==='Traçado de rede 2D'||g.rows[0].pair)return 3;
+    if(g.unit==='un')return 2;
+    return 0;
+  }
+  return isStreetArea(g)?4:0;
+};
+const sourceName=key=>cadDisciplines[key]||'Sem disciplina';
+const blankDraft=group=>({
+  name:'',street:'',service:'',discipline:serviceDiscipline(group.cadDiscipline),
+  withService:!!serviceDiscipline(group.cadDiscipline)&&!['urbanismo','viario'].includes(group.cadDiscipline)
+});
 const destinationName=(s,labels)=>s.areaId?serviceLabel(s):[labels.get(s.id).name,s.discipline].filter(Boolean).join(' · ');
 
 
 function exportReview(rows,held,selected,section,data) {
-  const records=[['Arquivo','Revisão','Camada','Tipo','Identificador CAD','Objeto','Grandeza XY','Unidade','Distância em metros','Outro trecho próximo','Reservado por','Marcado','Trecho em conferência']];
-  for(const row of rows) records.push([row.file,row.item.source.revision,row.layer,row.kind,objectRef(row),title(row,data),
+  const records=[['Arquivo','Disciplina do projeto','Revisão','Camada','Tipo','Identificador CAD','Objeto','Grandeza XY','Unidade','Distância em metros','Outro trecho próximo','Reservado por','Marcado','Trecho em conferência']];
+  for(const row of rows) records.push([row.file,sourceName(row.cadDiscipline),row.item.source.revision,row.layer,row.kind,objectRef(row),title(row,data),
     decimal(row.quantity),row.unit,row.distanceMeters==null?'':decimal(row.distanceMeters),row.sharedWith,
     held.get(row.id)?.name,selected.has(row.id)?'Sim':'Não',section?.name]);
   download('levantamento-em-conferencia.csv','\uFEFF'+records.map(row=>row.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
@@ -94,7 +108,7 @@ function Trace({section}) {
   if(!t || !Number.isFinite(t.target) || !Number.isFinite(t.base) || !Array.isArray(t.items)) return null;
   return <details className="qty-trace">
     <summary>Memória adotada · {decimal(t.target)} {t.unit}</summary>
-    <strong>{t.file} · R{t.revision||1}</strong>
+    <strong>{t.cadDiscipline&&sourceName(t.cadDiscipline)+' · '}{t.file} · R{t.revision||1}</strong>
     <div>{t.layer} · {t.kind}</div>
     <div>{decimal(t.base)} {t.baseUnit}{t.width && ' × '+decimal(t.width)+' m'}{t.thickness && ' × '+decimal(t.thickness)+' m'}{t.factor && ' × '+decimal(t.factor)}</div>
     <div>{new Date(t.reviewedAt).toLocaleString('pt-BR')}</div>
@@ -105,7 +119,7 @@ function Trace({section}) {
 
 function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,example,destinations,onDestination,busy,setBusy,baseIds,zoomBase,setZoomBase,onSaved,hasServices}) {
   const resultPanel=useRef(null);
-  const [draft,editDraft]=useState(blankDraft);
+  const [draft,editDraft]=useState(()=>blankDraft(group));
   const creating=!example&&!area;
   const viewing=!!area&&!section;
   const definesOutline=!example&&!!section&&!area?.selection&&!!(section.areaId||(!data.demo&&section.discipline));
@@ -181,7 +195,7 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
       await onSave(next,action);
       changeSelection([]);
       setFields({width:'',thickness:'',factor:''});
-      editDraft(blankDraft());
+      editDraft(blankDraft(group));
       if(example)setSuccess('Meta simulada apenas neste exemplo. Consulte a memória adotada.');
       else onSaved(areaId,saved?.id,areaOnly?'Trecho salvo.':(creating?'Trecho criado com meta de ':definesOutline?'Contorno salvo e meta definida em ':'Meta atualizada para ')+decimal(saved.target)+' '+saved.unit);
     } catch(e){setError(e.message);}
@@ -196,7 +210,9 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
   return <>
     <div className="qty-panel qty-inspect">
       <div className="qty-heading">
-        <div><h3>{group.layer}</h3><small>{group.kind} · {decimal(group.total)} {group.unit} no filtro</small></div>
+        <div><h3>{group.layer}</h3><small>{group.kind} · {decimal(group.total)} {group.unit} no filtro</small>
+          {!example&&<small className="qty-origin">{sourceName(group.cadDiscipline)} · {group.file} · R{group.rows[0].item.source.revision||1}</small>}
+        </div>
         <button type="button" onClick={()=>exportReview(group.rows,held,selected,section||area,data)} title="Exportar conferência desta camada"><Download size={16}/> CSV</button>
       </div>
       <Drawing {...{data,group,selected,section,active,held,busy,example,visible,baseIds,viewing,zoomBase,setZoomBase}} onHighlight={highlightRow} onToggle={toggle}/>
@@ -258,7 +274,7 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
           <span>Incluir o primeiro serviço<small>{areaOnly?'Você pode definir serviços e metas depois.':'A meta usará os objetos marcados.'}</small></span>
         </label>
         {!areaOnly&&<>
-          <label>Disciplina<select name="discipline" required disabled={busy} value={draft.discipline} onChange={e=>updateDraft('discipline',e.target.value)}>
+          <label>Disciplina do serviço<select name="discipline" required disabled={busy} value={draft.discipline} onChange={e=>updateDraft('discipline',e.target.value)}>
             <option value="">Escolha a disciplina</option>
             {disciplines.map(d=><option key={d}>{d}</option>)}
           </select></label>
@@ -282,6 +298,7 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
       {group.rows[0].pair && <p className="qty-alert">Eixo estimado de duas linhas paralelas. Confira se são bordas do mesmo tubo. O diâmetro e a declividade dependem do projeto.</p>}
       {group.unit==='un' && group.rows[0].item.source.entityType==='INSERT' && <p className="qty-alert">Cada inserção de bloco vale uma ocorrência. Confira a função e o tipo de dispositivo.</p>}
       {group.kind==='Traçado de rede 2D' && <p className="qty-alert">Confirme que cada linha representa o eixo da rede e descarte bordas ou traços de símbolos.</p>}
+      {group.kind.endsWith('a conferir')&&<p className="qty-alert">Confira a função dos objetos no desenho. A medida considera apenas a geometria selecionada em planta.</p>}
       {group.unit==='m²' && <p>Área bruta de contornos fechados em planta. Confira recortes e ilhas internas antes de usar.</p>}
       {!areaOnly&&group.unit!=='un' && <>
         <div className="qty-dimensions">
@@ -329,18 +346,23 @@ function SavedObjects({data,area,group,baseIds,highlightRow}) {
   </>;
 }
 
-function SavedArea({area,data,onAction,onSave,onLocate,canLocate,receipt}) {
+function SavedArea({area,section,data,onAction,onSave,onLocate,canLocate,receipt}) {
   const t=area.selection;
+  const service=section||area.services.length===1&&area.services[0];
+  const canReport=service&&!service.needsQuantityReview&&sectionMetrics(data,service).reported+1e-7<service.target;
   return <div className="qty-panel qty-summary">
     <div className="qty-identity">
       <span>{area.code}</span>
-      <div><h3>{area.name}</h3><small>{[area.street,t?.layer,t&&(t.count+(t.count===1?' objeto':' objetos'))].filter(Boolean).join(' · ')}</small></div>
+      <div><h3>{area.name}</h3><small>{[area.street,t?.layer,t&&(t.count+(t.count===1?' objeto':' objetos'))].filter(Boolean).join(' · ')}</small>
+        {t&&<small>{t.cadDiscipline&&sourceName(t.cadDiscipline)+' · '}{t.file} · R{t.revision||1}</small>}
+      </div>
       {t?<strong>{decimal(t.base)} {t.baseUnit}</strong>:<small>Sem contorno medido</small>}
       <OrderButtons key={area.id} data={data} area={area} onSave={onSave}/>
     </div>
     {receipt&&<p className="qty-saved" role="status">{receipt}</p>}
     <div className="qty-actions">
       <button type="button" className="qty-primary" onClick={()=>onAction({type:'schedule',areaId:area.id})}><CalendarDays size={15}/>Planejar</button>
+      {canReport&&<button type="button" onClick={()=>onAction({type:'entry',sectionId:service.id})}><Plus size={15}/>Registrar execução</button>}
       <button type="button" onClick={()=>onAction({type:'budget',areaId:area.id})}><Calculator size={15}/>Orçar trecho</button>
       <button type="button" onClick={()=>onAction({type:'areaMap',id:area.id})}><MapPin size={15}/>Ver na planta</button>
       <button type="button" onClick={()=>onAction({type:'addService',id:area.id})}><Plus size={15}/>Adicionar serviço</button>
@@ -351,10 +373,17 @@ function SavedArea({area,data,onAction,onSave,onLocate,canLocate,receipt}) {
   </div>;
 }
 
-function Workspace({data,onSave,onAction,focusId,example=false,defining=false}) {
+function Workspace({data,onSave,onAction,focusId,sourceRequest,example=false,defining=false}) {
   const inventory=useMemo(()=>takeoffInventory(data),[data]);
+  const files=useMemo(()=>{
+    const index=new Map(drawingSources(data).map(f=>[f.fileId,f]));
+    for(const row of inventory.rows)if(!index.has(row.fileId)){
+      index.set(row.fileId,{fileId:row.fileId,name:row.file,discipline:row.cadDiscipline,revision:row.item.source.revision||1});
+    }
+    return index;
+  },[data,inventory]);
   const [busy,setBusy]=useState(false);
-  const [target,setTarget]=useState(focusId||''),[radius,setRadius]=useState(example?'10':''),[file,setFile]=useState(''),[query,setQuery]=useState(''),[key,setKey]=useState('');
+  const [target,setTarget]=useState(focusId||''),[radius,setRadius]=useState(example?'10':''),[query,setQuery]=useState(''),[key,setKey]=useState('');
   const [zoomBase,setZoomBase]=useState(false),[receipt,setReceipt]=useState('');
   const [radiusVersion,resetSelection]=useState(0);
   const container=useRef(null);
@@ -362,18 +391,32 @@ function Workspace({data,onSave,onAction,focusId,example=false,defining=false}) 
   const area=target?areas.find(a=>a.id===target||a.services.some(s=>s.id===target)):null;
   const hasServices=areas.some(a=>a.services.length>0);
   const section=area?.services.find(s=>s.id===target);
+  const [file,setFile]=useState(()=>sourceRequest?.fileId||section?.takeoff?.fileId||area?.selection?.fileId||'');
+  const [category,setCategory]=useState(()=>files.get(file)?.discipline||sourceRequest?.discipline||'');
+  const categories=new Set([...files.values()].map(f=>f.discipline||'outros'));
+  const available=[...files.values()].filter(f=>!category||(f.discipline||'outros')===category);
+  function showFile(id,discipline=files.get(id)?.discipline||''){
+    setFile(id);setCategory(discipline);
+    setQuery('');setKey('');setZoomBase(false);resetSelection(n=>n+1);
+  }
+  function filterFile(id,discipline){
+    showFile(id,discipline);
+    // While inspecting an outline, changing the drawing starts a fresh
+    // stretch. An existing service can be measured on a different drawing.
+    if(area&&!section){setTarget('');setReceipt('');}
+  }
   const located=canLocateSection(data,section);
   const labels=useMemo(()=>mapLabels(data),[data]);
   const destinations=<>
     <option value="">{example?'Conferir sem vincular':'Escolha um serviço'}</option>
     {areas.flatMap(a=>a.services.map(s=><option key={s.id} value={s.id}>{a.code} · {destinationName(s,labels)}</option>))}
   </>;
-  const sourceRows=useMemo(()=>inventory.rows.filter(row=>!file || row.file===file),[inventory,file]);
-  const files=[...new Set(inventory.rows.map(row=>row.file))];
+  const sourceRows=useMemo(()=>inventory.rows.filter(row=>file?row.fileId===file:
+    !category||(row.cadDiscipline||'outros')===category),[inventory,file,category]);
   const nearby=useMemo(()=>byProximity(data,section,sourceRows,located && radius?Number(radius):null),[data,section,sourceRows,located,radius]);
   const held=useMemo(()=>reservations(data,section?.id||area?.id,inventory.rows),[data,section,area,inventory]);
   const groups=takeoffGroups(nearby).filter(g=>normalizeLayer(g.layer+' '+g.kind).includes(normalizeLayer(query)));
-  if(!example)groups.sort((a,b)=>Number(isStreetArea(b))-Number(isStreetArea(a)));
+  if(!example)groups.sort((a,b)=>groupPriority(b)-groupPriority(a));
   const t=area?.selection;
   const canLocate=!!t&&!takeoffChanged({unit:t.unit,target:t.target,takeoff:t},inventory.rows);
   const baseIds=useMemo(()=>new Set(canLocate?t.items.map(ref=>ref.id):[]),[t,canLocate]);
@@ -382,7 +425,11 @@ function Workspace({data,onSave,onAction,focusId,example=false,defining=false}) 
   const group=groups.find(g=>g.key===key)||adoptedGroup||(example && groups.find(g=>g.unit==='m' && g.rows[0].item.source.sourceType==='pipe'))||groups[0];
   function openTarget(id){
     setTarget(id);setReceipt('');setZoomBase(false);
-    setQuery('');setKey('');setFile('');setRadius('');resetSelection(n=>n+1);
+    setRadius('');
+    const next=id&&areas.find(a=>a.id===id||a.services.some(s=>s.id===id));
+    const origin=next?.services?.find(s=>s.id===id)?.takeoff||next?.selection;
+    if(origin?.fileId)showFile(origin.fileId);
+    else showFile(file,category);
   }
   const incoming=useRef(focusId);
   useEffect(()=>{
@@ -398,11 +445,12 @@ function Workspace({data,onSave,onAction,focusId,example=false,defining=false}) 
   function locateArea(){
     const row=inventory.rows.find(r=>baseIds.has(r.id));
     if(!row)return;
-    setQuery('');setFile('');setRadius('');setKey(row.group);setZoomBase(true);
+    showFile(row.fileId);setRadius('');setKey(row.group);setZoomBase(true);
     requestAnimationFrame(()=>container.current?.querySelector('.qty-inspect')?.scrollIntoView({block:'start'}));
   }
   function onSaved(id,sectionId,message){
     openTarget(sectionId||id);
+    showFile(group.fileId);
     setReceipt(message);
     onAction({type:'areaSaved',id,...(sectionId&&{sectionId})});
     requestAnimationFrame(()=>container.current?.querySelector('.qty-summary')?.scrollIntoView({block:'start'}));
@@ -412,6 +460,19 @@ function Workspace({data,onSave,onAction,focusId,example=false,defining=false}) 
   const cancelButton=<button type="button" onClick={()=>onAction({type:'sections'})}><X size={15}/> Cancelar</button>;
   const header=<>
     <div className="qty-panel qty-filters" inert={busy||undefined}>
+      {!example&&<label>Disciplina do projeto<select name="drawingDiscipline" value={category} onChange={e=>{
+        const next=e.target.value;
+        const matches=[...files.values()].filter(f=>(f.discipline||'outros')===next);
+        filterFile(matches.length===1?matches[0].fileId:'',next);
+      }}>
+        <option value="">Todas as disciplinas</option>
+        {Object.entries(cadDisciplines).filter(([k])=>categories.has(k)).map(([k,label])=><option key={k} value={k}>{label}</option>)}
+      </select></label>}
+      <label>Projeto de origem<select name="drawingFile" value={file} onChange={e=>filterFile(e.target.value,category)}>
+        <option value="">{category?'Todos da disciplina':'Todos os arquivos'}</option>
+        {file&&!files.has(file)&&<option value={file} disabled>Arquivo indisponível</option>}
+        {available.map(f=><option key={f.fileId} value={f.fileId}>{f.name} · R{f.revision}</option>)}
+      </select></label>
       {example?<label>Trecho de destino<select value={target} onChange={e=>onDestination(e.target.value)}>{destinations}</select></label>:<>
         <label>Trecho<select name="areaTarget" value={area?.id||''} onChange={e=>openTarget(e.target.value)}>
           <option value="">Novo trecho</option>
@@ -426,15 +487,11 @@ function Workspace({data,onSave,onAction,focusId,example=false,defining=false}) 
         <option value="">Toda a planta</option>
         {[1,2,5,10,20,50].map(n=><option key={n} value={n}>Até {n} m</option>)}
       </select></label>}
-      <label>Projeto de origem<select value={file} onChange={e=>{setFile(e.target.value);setZoomBase(false);setQuery('');}}>
-        <option value="">Todos os arquivos</option>
-        {files.map(f=><option key={f}>{f}</option>)}
-      </select></label>
       {example?importButton:area?<button type="button" onClick={()=>openTarget('')}><Plus size={16}/>Novo trecho</button>:defining?cancelButton:<button type="button" onClick={()=>onAction({type:'map'})}><MapPin size={16}/>Planta</button>}
     </div>
     {area&&!example?<div inert={busy||undefined}>
-      <SavedArea {...{area,data,onAction,onSave,canLocate,receipt}} onLocate={locateArea}/>
-    </div>:!example&&!!inventory.rows.length&&<div className="qty-instructions"><Shapes size={20}/><span>Selecione na planta ou na lista os objetos que formam o trecho.<small>Use uma camada por vez. O lápis permite renomear cada objeto nesta obra.</small></span></div>}
+      <SavedArea {...{area,section,data,onAction,onSave,canLocate,receipt}} onLocate={locateArea}/>
+    </div>:!example&&!!inventory.rows.length&&<div className="qty-instructions" inert={busy||undefined}><Shapes size={20}/><span>Marque os objetos do trecho na planta ou na lista.<small>Use uma camada por vez. O lápis permite renomear cada objeto nesta obra.</small></span>{importButton}</div>}
   </>;
   return <div ref={container} className={'qty-work'+(example?'':' qty-defining')} aria-busy={busy}>
     {header}
@@ -451,15 +508,18 @@ function Workspace({data,onSave,onAction,focusId,example=false,defining=false}) 
         <input type="search" aria-label="Buscar camada ou tipo" placeholder="Buscar camada ou tipo" value={query} onChange={e=>setQuery(e.target.value)}/>
         <div className="qty-groups">
           {groups.map(g=><button type="button" key={g.key} aria-pressed={group.key===g.key} onClick={()=>{setZoomBase(false);setKey(g.key);}}>
-            <small>{g.file} · R{g.rows[0].item.source.revision||1}</small>
+            <small>{g.cadDiscipline&&sourceName(g.cadDiscipline)+' · '}{g.file} · R{g.rows[0].item.source.revision||1}</small>
             <strong>{g.layer}</strong>
             <span>{g.kind} · {g.rows.length}</span>
             <b>{decimal(g.total)} {g.unit}</b>
           </button>)}
         </div>
-        <small>Totais brutos por camada. {num(inventory.skipped)} elementos de apoio, repetidos ou sem geometria elegível ficaram de fora.</small>
+        <small>Totais brutos por camada. Na obra, {num(inventory.skipped)} elementos de apoio, repetidos ou sem geometria elegível ficaram de fora.</small>
       </div>
-      {group?<Review destinationsLabel={section&&destinationName(section,labels)} key={JSON.stringify([group.key,radiusVersion])} {...{data,group,section,onAction,onSave,held,example,destinations,onDestination,busy,setBusy,area,baseIds,zoomBase,setZoomBase,onSaved,hasServices}}/>:<div className="qty-panel qty-empty"><p>Nenhum objeto neste filtro.</p><button type="button" onClick={()=>{setRadius('');setQuery('');setFile('');}}>Limpar filtros</button></div>}
+      {group?<Review destinationsLabel={section&&destinationName(section,labels)} key={JSON.stringify([group.key,group.cadDiscipline,radiusVersion])} {...{data,group,section,onAction,onSave,held,example,destinations,onDestination,busy,setBusy,area,baseIds,zoomBase,setZoomBase,onSaved,hasServices}}/>:<div className="qty-panel qty-empty">
+        {!sourceRows.length&&file?<><p>Este projeto não tem objetos disponíveis para medir. Confira as camadas e a revisão importada.</p>
+          <button type="button" onClick={()=>onAction({type:'projects'})}>Projetos e arquivos</button></>:<p>Nenhum objeto neste filtro.</p>}
+        <button type="button" onClick={()=>{setRadius('');showFile('');}}>Limpar filtros</button></div>}
     </div>
     </>}
   </div>;

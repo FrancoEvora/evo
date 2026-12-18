@@ -42,10 +42,9 @@ export function cameraPlanes(h,width,height,range){
   if(range?.hull)planes.push(...hullPlanes(range.hull,range.margin||0));
   if(range?.fix){
     const {easting,northing}=range.fix;
-    for(let i=0;i<16;i++){
-      const x=Math.cos(Math.PI*i/8),y=Math.sin(Math.PI*i/8);
-      planes.push([x,y,range.radius*Math.cos(Math.PI/16)-x*easting-y*northing]);
-    }
+    // Keep the circular constraint separate from the linear ones. Using an
+    // inscribed polygon here hid drawings near the requested radius.
+    planes.disk={easting,northing,radius:range.radius};
   }
   return planes;
 }
@@ -75,11 +74,28 @@ export function clipLine([x,y],[x1,y1],planes){
     else if(t<0)hi=Math.min(hi,s/(s-t));
     if(lo>hi)return null;
   }
+  if(planes.disk){
+    // Closest point of the line to the GPS fix and half the chord, both
+    // expressed as fractions of the original segment. Work in local metres.
+    const {easting,northing,radius}=planes.disk;
+    const ex=easting-x,ey=northing-y,len2=dx*dx+dy*dy;
+    const half2=radius*radius-(dx*ey-dy*ex)**2/len2;
+    if(half2 < -tolerance)return null;
+    const mid=(dx*ex+dy*ey)/len2,span=Math.sqrt(Math.max(0,half2)/len2);
+    lo=Math.max(lo,mid-span);hi=Math.min(hi,mid+span);
+    if(lo>hi)return null;
+  }
   return [[x+dx*lo,y+dy*lo],[x+dx*hi,y+dy*hi]];
 }
 
-const contains=([x,y],planes)=>planes.every(([p,q,r])=>p*x+q*y+r>=-tolerance);
+const contains=([x,y],planes)=>planes.every(([p,q,r])=>p*x+q*y+r>=-tolerance)&&
+  (!planes.disk||Math.hypot(x-planes.disk.easting,y-planes.disk.northing)<=planes.disk.radius+tolerance);
 function outside([left,bottom,right,top],planes){
+  if(planes.disk){
+    const {easting,northing,radius}=planes.disk;
+    const dx=Math.max(0,left-easting,easting-right),dy=Math.max(0,bottom-northing,northing-top);
+    if(dx*dx+dy*dy>(radius+tolerance)**2)return true;
+  }
   for(const [a,b,c] of planes)
     if(a*(a>0?right:left)+b*(b>0?top:bottom)+c < -tolerance)return true;
   return false;
@@ -89,8 +105,60 @@ function pixel(h,[x,y]){
   return [(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w];
 }
 
+function insideRing([x,y],points){
+  let inside=false;
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+    const [ax,ay]=points[i],[bx,by]=points[j];
+    if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside;
+  }
+  return inside;
+}
+
+// If the camera is entirely inside a road or lot, its true boundaries may
+// all be outside the view. Tint only the ground in range, never the sky.
+// Arc tessellation affects the tint alone, not clipping or measurements.
+function groundCover(h,planes,range){
+  let region=range?.hull;
+  if(planes.disk){
+    const {easting,northing,radius}=planes.disk;
+    region=Array.from({length:96},(_,i)=>{
+      const a=i*Math.PI/48;
+      return [easting+radius*Math.cos(a),northing+radius*Math.sin(a)];
+    });
+  }
+  if(!region?.length)return null;
+  // Stay within the surveyed hull even if extrapolated edges are enabled.
+  for(const [a,b,c] of planes.slice(0,5)){
+    const clipped=[];
+    let p=region.at(-1),s=snap(a*p[0]+b*p[1]+c);
+    for(const q of region){
+      const t=snap(a*q[0]+b*q[1]+c);
+      if((s<0)!==(t<0)){
+        const k=s/(s-t);
+        clipped.push([p[0]+k*(q[0]-p[0]),p[1]+k*(q[1]-p[1])]);
+      }
+      if(t>=0)clipped.push(q);
+      p=q;s=t;
+    }
+    if(clipped.length<3)return null;
+    region=clipped;
+  }
+  // Place the label at the area centroid in the image, not on its horizon.
+  const pixels=region.map(p=>pixel(h,p));
+  let area=0,u=0,v=0;
+  for(let i=0,j=pixels.length-1;i<pixels.length;j=i++){
+    const [x,y]=pixels[j],[xx,yy]=pixels[i];
+    const d=x*yy-xx*y;
+    area+=d;u+=(x+xx)*d;v+=(y+yy)*d;
+  }
+  if(Math.abs(area)<2)return null;
+  const anchor=[u/(3*area),v/(3*area)],ground=groundPoint(h,anchor,planes);
+  return ground?{ground,anchor,pixels}:null;
+}
+
 export function projectFrame(paths,h,width,height,range){
   const planes=cameraPlanes(h,width,height,range),objects=[];
+  let cover;
   for(const item of paths){
     if(outside(item.bounds,planes))continue;
     const {points,closed}=item,lines=[];
@@ -102,6 +170,12 @@ export function projectFrame(paths,h,width,height,range){
       if(segment)lines.push([pixel(h,segment[0]),pixel(h,segment[1])]);
     }
     if(point||lines.length)objects.push({item,point,lines});
+    else if(closed&&points.length>=3&&range){
+      // With no edge crossing the convex viewing region, one interior
+      // point suffices. Compute the region only once, on demand.
+      if(cover===undefined)cover=groundCover(h,planes,range);
+      if(cover&&insideRing(cover.ground,points))objects.push({item,cover,lines});
+    }
   }
   return {objects,h,planes,width,height};
 }
@@ -160,7 +234,17 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,focus=null,pa
   ctx.save();ctx.clearRect(0,0,width,height);
   ctx.lineJoin='round';ctx.lineCap='round';ctx.globalAlpha=opacity;
   const tags=[];
-  for(const {item,lines,point} of objects){
+  const covered=objects.find(obj=>obj.cover);
+  if(covered){
+    const {cover,item}=covered;
+    ctx.beginPath();
+    ctx.moveTo(...cover.pixels[0]);
+    for(let i=1;i<cover.pixels.length;i++)ctx.lineTo(...cover.pixels[i]);
+    ctx.fillStyle=item.color;ctx.globalAlpha=.18*opacity;ctx.fill();ctx.globalAlpha=opacity;
+    if(labels)tags.push({anchor:cover.anchor,item,weight:0});
+  }
+  for(const {item,lines,point,cover} of objects){
+    if(cover)continue;
     const chosen=focus?.item?.id===item.id;
     const sw=(chosen?4:item.kind==='lots'?1.5:2.5)*unit;
     ctx.beginPath();

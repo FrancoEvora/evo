@@ -3,11 +3,17 @@ import {normalizeLayer} from './cadIntelligence.js';
 export const cadDisciplines = {
   urbanismo: 'Urbanístico', viario: 'Sistema viário', drenagem: 'Drenagem',
   pavimentacao: 'Pavimentação', terraplanagem: 'Terraplenagem', energia: 'Energia',
-  sinalizacao: 'Sinalização', agua: 'Água', esgoto: 'Esgoto', outros: 'Outros / multidisciplinar',
+  paisagismo: 'Paisagismo', sinalizacao: 'Sinalização', agua: 'Água', esgoto: 'Esgoto', outros: 'Outros / multidisciplinar',
 };
+
+export function cadCountLabel({roads,lots,reference}) {
+  const amount=(value,singular,plural)=>value>0&&value.toLocaleString('pt-BR')+' '+(value===1?singular:plural);
+  return [amount(roads,'eixo','eixos'),amount(lots,'lote','lotes'),amount(reference,'referência','referências')].filter(Boolean).join(' · ');
+}
 
 export function guessDiscipline(filename, parsed) {
   const name = normalizeLayer(filename);
+  if (/\b(PAISAGISMO|PAISAGISTICO)\b/.test(name)) return 'paisagismo';
   if (/\b(SINALIZACAO|SINAL)\b/.test(name)) return 'sinalizacao';
   if (/\b(DRENAGEM|SDU|DREN|PLUVIAL|PLUVIAIS)\b/.test(name)) return 'drenagem';
   if (/\b(PAVIMENTACAO|PAV|PAVIMENTO)\b/.test(name)) return 'pavimentacao';

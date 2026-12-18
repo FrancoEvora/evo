@@ -25,6 +25,31 @@
 .file-row .cad-file-actions .text-button{font-size:12px}
 .file-row .cad-warnings{max-width:650px}
 .file-row .cad-warnings ul{overflow-wrap:anywhere}
+.hub-import{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,225px) auto;align-items:end;gap:14px;padding:18px 20px;background:#f4faf8;border-bottom:1px solid #d6e7e1}
+.hub-import p{font-size:12px;line-height:1.5;color:#4e6a69;margin:5px 0 0;max-width:420px}
+.hub-import label{min-width:0;display:grid;gap:5px;color:#405e63;font-size:12px;font-weight:600}
+.hub-import select,.modal:has(.batch-files) .field select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis;min-height:42px;font-size:13px;padding:8px 10px;background:white;border:1px solid #cbdcd9}
+.hub-import .btn{min-height:42px}
+.hub-group-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;background:#f5f8fa;border-top:1px solid var(--border);padding:8px 20px;min-height:48px}
+.hub-group-title h3{font-size:14px;color:var(--ink);margin:0}
+.hub-group-title span{font-size:12px;color:var(--muted)}
+.hub-group-title .op-open{margin-left:auto;min-height:38px}
+.hub-drawing-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hub .file-row .btn.hub-define{display:flex;max-width:100%;min-height:40px;padding:8px 12px;white-space:normal;font-size:12px;text-align:left;color:var(--green);border-color:#bad9d2;background:#f4faf8}
+.hub .file-row .btn.hub-define:hover{background:#e4f6ef}
+.hub .file-row .hub-define svg{flex-shrink:0}
+.hub-group .file-row:first-child{border-top:0}
+@media(max-width:850px){
+  .hub-import{grid-template-columns:minmax(0,1fr) auto;padding:14px;gap:12px}
+  .hub-import>div{grid-column:1/-1}
+  .hub-group-title{padding:8px 14px}
+}
+@media(max-width:480px){
+  .hub-import{grid-template-columns:minmax(0,1fr)}
+  .hub-import .btn{width:100%}
+  .hub-group-title .op-open{margin-left:0}
+  .hub .file-row .btn.hub-define{padding-inline:8px}
+}
 @media(max-width:600px){
   .cad-tallies{grid-template-columns:1fr 1fr}
   .cad-tallies div{padding:8px 11px}

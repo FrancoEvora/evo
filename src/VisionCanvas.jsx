@@ -1,5 +1,6 @@
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {gpsMatrix,gridOffset,manualPose,rotateCalibration} from './visionPose.js';
+import {guideText,hasNorth,nearestPath} from './visionGuide.js';
 import {freshFix} from './geoRecords.js';
 import {paintFrame,projectFrame,planView} from './visionFrame.js';
 import {screenRotation} from './visionDevice.js';
@@ -11,9 +12,11 @@ export function canRotate(frame,live,pose){
 }
 const previewSize={width:1100,height:740};
 
-export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs,active,editing,options,selection,scene,onTap,children}){
+export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs,active,editing,options,selection,scene,onTap,children,station,gpsReady,emptyText,onVisible}){
   const holder=useRef(),overlay=useRef(),still=useRef(),lastTouch=useRef(null);
-  const {live,video,fix,sensor}=device;
+  const {live,video,sensor,locating}=device;
+  const fix=station||device.fix;
+  const nearest=useMemo(()=>nearestPath(paths,fix),[paths,fix]);
   const [area,resize]=useState({w:1,h:1});
   const [message,tell]=useState('');
   const snapshot=frame&&!rotating;
@@ -21,10 +24,10 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
   const factor=Math.min(area.w/width,area.h/height);
   const unit=Math.max(.32,1/factor);
   const correction=useMemo(()=>{
-    if(!fix)return 0;
+    if(!fix||station)return 0;
     const declination=Number(window.MannyAndroid?.visionDeclination?.(fix.latitude,fix.longitude)||0);
     return gridOffset(data,fix)+(Number.isFinite(declination)?declination:0);
-  },[fix,data]);
+  },[fix,data,station]);
   useLayoutEffect(()=>{
     const node=holder.current;
     const measure=()=>resize({w:Math.max(1,node.clientWidth),h:Math.max(1,node.clientHeight)});
@@ -45,7 +48,7 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
     function draw(){
       let pose=sensor.current;
       if(pose&&performance.now()-pose.time>3000)pose=null;
-      const gpsOk=freshFix(fix);
+      const gpsOk=!!station||freshFix(fix);
       if(previous&&previous.pose===pose&&previous.gpsOk===gpsOk)return;
       previous={pose,gpsOk};
       let matrix=null,range=null,notice='';
@@ -59,9 +62,11 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
               range={hull:fit.hull,margin:options.extend?10:0};
             }
           }else if(!editing)notice='Calibre esta imagem com os marcos do levantamento.';
-        }else if(!gpsOk)notice='Ative o GPS ou calibre com pontos de controle.';
-        else if(!options.manual&&(!pose?.absolute||(pose.source==='native'&&pose.accuracy===0)))
-          notice='Sem rumo absoluto confiável. Use marcos ou ajuste manual em Orientação.';
+        }else if(!gpsOk)notice=locating?'Buscando a posição do tablet…':gpsReady?
+          'Sem posição. Ative o GPS ou marque sua posição na planta.':
+          'Planta sem referência UTM válida. Marque sua posição na planta ou use marcos.';
+        else if(!options.manual&&!hasNorth(pose))
+          notice='GPS localizado, sem rumo confiável. Marque a direção na planta ou use marcos.';
         else{
           matrix=gpsMatrix({width,height,fov:options.fov,eyeHeight:options.eyeHeight,
             easting:fix.easting,northing:fix.northing,
@@ -70,8 +75,14 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
           range={fix,radius:options.radius};
         }
         const result=matrix?projectFrame(paths,matrix,width,height,range):{objects:[],width,height};
-        if(!result.objects.length&&matrix&&!editing)
-          notice=paths.length?'Nenhum traçado visível neste enquadramento.':'Sem geometria visível. Confira o modo e as camadas.';
+        if(!editing&&!paths.length)notice=emptyText;
+        else if(!result.objects.length&&matrix&&!editing&&!isPlan){
+          if(frame)notice='Nenhum traçado no quadro calibrado. Confira os marcos e as camadas.';
+          else if(options.manual)notice=nearest?.distance>options.radius?
+            'Traçado a '+Math.round(nearest.distance)+' m. Ajuste o alcance em Orientação.':
+            'Fora do quadro. Marque a direção de um traçado na planta ou ajuste o azimute.';
+          else notice=guideText(nearest,pose,correction+options.trim,options.radius);
+        }
         scene.current={result,canvas:overlay.current,source:snapshot?frame.canvas:video.current};
         paintFrame(ctx,result,{unit,opacity:options.opacity/100,labels:options.labels&&!editing,
           focus:selection,pairs:editing?pairs:[],active,hull:editing?fit?.hull:null});
@@ -79,6 +90,7 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
         scene.current=null;ctx.clearRect(0,0,width,height);
         notice=e.message;
       }
+      onVisible(scene.current?.result.objects.length||0);
       tell(notice);
     }
     function loop(now){
@@ -87,7 +99,7 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
     }
     draw();if(moving)animation=requestAnimationFrame(loop);
     return ()=>{cancelAnimationFrame(animation);scene.current=null;};
-  },[width,height,live,frame,paths,options,selection,editing,active,pairs,rotating,fix,fit,unit,correction,snapshot,sensor,video,scene]);
+  },[width,height,live,frame,paths,options,selection,editing,active,pairs,rotating,fix,fit,unit,correction,snapshot,sensor,video,scene,station,nearest,gpsReady,emptyText,onVisible,locating]);
 
   function touch(e){
     const down=lastTouch.current;
@@ -105,6 +117,7 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
         className="mv-traces" onPointerDown={e=>{lastTouch.current={id:e.pointerId,x:e.clientX,y:e.clientY};}}
         onPointerCancel={()=>{lastTouch.current=null;}} onPointerUp={touch}/>
     </div>
+    {station&&<span className="mv-aim" aria-hidden="true">+</span>}
     {message&&<div className="mv-toast" role="status">{message}</div>}
     {children}
   </div>;

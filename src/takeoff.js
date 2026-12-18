@@ -1,4 +1,6 @@
 import { normalizeLayer } from './cadIntelligence.js';
+import { cadDisciplines } from './cadDiscipline.js';
+import { distinctDisciplines } from './drawingSources.js';
 import { canLocateSection, nearbyInfrastructure } from './cadLinks.js';
 import {areaRows,baseSelection,moveAreaReferences} from './areaSchema.js';
 import { uid, emptyProject, numeric, validateData } from './model.js';
@@ -10,6 +12,8 @@ const present = value => value != null && value !== '';
 const validPoint = p => Array.isArray(p) && p.length===2 && p.every(Number.isFinite);
 const pointKey = p => p.map(n=>Math.round(n*1e6)).join(',');
 const fileKey = source => source.fileId || source.sha256 || source.name;
+const disciplineKey = value => Object.hasOwn(cadDisciplines,value) ? value : '';
+const sameScope = (a,b) => a.fileId===b.fileId || !distinctDisciplines(a.cadDiscipline,b.cadDiscipline);
 const lengthXY = points => points.reduce((sum,p,i)=>i ? sum+dist(p,points[i-1]) : sum,0);
 const layerOf = item => item.source.layer || item.layer || 'Sem camada';
 const groupKey = item => JSON.stringify([fileKey(item.source), item.source.revision, layerOf(item)]);
@@ -107,7 +111,7 @@ const graphics=/\b(TEXTO|TEXTOS|TEXT|COTAS?|LABELS?|HACHURAS?|HATCH|PERFIS|PERFI
 const network=/\b(TUBOS?|TUBULACAO|TUBULACOES|PIPES?|RAMAL|RAMAIS|ADUTORA|GALERIAS?|CABOS?|ELETRODUTOS?|REDE|REDES|ALINHAMENTOS?|EIXOS?)\b/;
 const networkRoles=new Set(['drenagem','agua','esgoto','energia','rede']);
 
-function classify(item,role) {
+function classify(item,role,discipline) {
   const {source,semantic,points,properties}=item;
   const layer=normalizeLayer(layerOf(item));
   const native=source.sourceType;
@@ -120,7 +124,7 @@ function classify(item,role) {
   if(role==='lots') return ['m²','Lote'];
   if(networkRoles.has(semantic)) {
     if(!item.closed && network.test(layer)) return ['m','Traçado de rede 2D'];
-    return;
+    if(!discipline || source.classification?.role!=='reference')return;
   }
   if(/\b(MEIO FIO|MEIOFIO|SARJETAS?|GUIAS?)\b/.test(layer)) return ['m','Borda'];
   if(semantic==='sinalizacao' && /\b(TINTA|PINTURA)\b/.test(layer)) return ['m','Pintura horizontal'];
@@ -128,6 +132,11 @@ function classify(item,role) {
     /\b(PAVIMENTO|PAVIMENTACAO|CALCADAS?|PASSEIOS?|CANTEIROS?|PRACAS?|AREAS?)\b/.test(layer))) return ['m²','Contorno'];
   if(!item.closed && (semantic==='viario' || native==='alignment')) return ['m','Alinhamento'];
   if(!item.closed && /\b(BORDOS?|BORDAS?|MUROS?)\b/.test(layer)) return ['m','Borda'];
+  // A confirmed discipline can contain layers with project-specific naming.
+  // Offer only their actual geometry. Do not infer a pipe, a diameter or a service.
+  if(discipline && source.classification?.role==='reference' && ['drawing','planFeature'].includes(native)) {
+    return item.closed ? ['m²','Contorno a conferir'] : ['m','Linha a conferir'];
+  }
 }
 
 // A DWG may represent a single pipe by two parallel sides. Only pair mutually
@@ -183,7 +192,13 @@ export function takeoffInventory(data) {
   const metric=data.mapReference?.coordinateMode==='meters' && Number.isFinite(scale) && scale>0;
   if(!metric) return {metric:false,rows:[],skipped:0};
   const candidates=[],seen=new Set(),ids=new Set(),objects=new Set();
-  const obsolete=new Set((data.cadSources||[]).filter(s=>s.supersededBy).map(s=>s.fileId));
+  const sources=new Map();
+  const obsolete=new Set();
+  for(const source of [...(data.files||[]).map(f=>f.cadImport&&{...f.cadImport,fileId:f.id}),...(data.cadSources||[])]){
+    if(!source?.fileId)continue;
+    if(source.supersededBy)obsolete.add(source.fileId);
+    else sources.set(source.fileId,source);
+  }
   let skipped=0;
   for(const role of ['roads','lots','cadDetails']) for(const item of data[role]||[]){
     const {id,points,source}=item;
@@ -192,7 +207,13 @@ export function takeoffInventory(data) {
       skipped++; continue;
     }
     ids.add(id);
-    const [unit,kind]=classify(item,role)||[];
+    const drawing=sources.get(source.fileId);
+    if((drawing?.sha256&&source.sha256&&drawing.sha256!==source.sha256)||
+       (drawing?.revision!=null&&source.revision!=null&&drawing.revision!==source.revision)){
+      skipped++;continue;
+    }
+    const cadDiscipline=disciplineKey(drawing?.discipline||source.discipline);
+    const [unit,kind]=classify(item,role,cadDiscipline)||[];
     if(!unit){skipped++; continue;}
     const quantity=unit==='m²'?areaXY(points)*scale**2:unit==='un'?1:lengthXY(points)*scale;
     if(!Number.isFinite(quantity) || quantity<1e-6 || (unit==='m' && conflicts(edges(points),false))){
@@ -204,7 +225,7 @@ export function takeoffInventory(data) {
     if(seen.has(key) || objects.has(origin)){skipped++; continue;}
     seen.add(key);
     objects.add(origin);
-    candidates.push({id,item,points,quantity,kind,unit,group,file:source.name||fileKey(source),layer:layerOf(item)});
+    candidates.push({id,item,points,quantity,kind,unit,group,fileId:fileKey(source),cadDiscipline,file:drawing?.name||source.name||fileKey(source),layer:layerOf(item)});
   }
   const {result,ambiguous}=pipePairs(candidates,scale);
   return {metric:true,rows:result.map(row=>({...row,geometry:geometryId(row.points)})),skipped:skipped+ambiguous};
@@ -223,7 +244,7 @@ export function byProximity(data,section,rows,radius) {
 export function takeoffGroups(rows) {
   const groups=new Map();
   for(const row of rows){
-    if(!groups.has(row.group)) groups.set(row.group,{key:row.group,file:row.file,layer:row.layer,kind:row.kind,unit:row.unit,total:0,rows:[]});
+    if(!groups.has(row.group)) groups.set(row.group,{key:row.group,file:row.file,fileId:row.fileId,cadDiscipline:row.cadDiscipline,layer:row.layer,kind:row.kind,unit:row.unit,total:0,rows:[]});
     const group=groups.get(row.group);
     group.total+=row.quantity;
     group.rows.push(row);
@@ -258,8 +279,9 @@ export function takeoffLock(data,section) {
   return '';
 }
 
-export function reservations(data,sectionId,rows) {
+export function reservations(data,sectionId,rows,scope) {
   const ids=new Map(),shapes=new Map(),held=new Map();
+  const active=indexRows(rows);
   const areas=data.workAreas||[];
   const areaId=data.sections.find(s=>s.id===sectionId)?.areaId||sectionId;
   const ownArea=areaId&&areas.find(a=>a.id===areaId);
@@ -267,7 +289,12 @@ export function reservations(data,sectionId,rows) {
     if(!Array.isArray(selection?.items)) return;
     for(const obj of selection.items){
       ids.set(obj.id,owner);
-      if(obj.geometry) shapes.set(obj.geometry,owner);
+      const origin=active.get(obj.id)||selection;
+      if(obj.geometry&&(!scope||sameScope(scope,origin))) {
+        const copies=shapes.get(obj.geometry)||[];
+        copies.push({owner,origin});
+        shapes.set(obj.geometry,copies);
+      }
     }
   }
   // Services on the same physical stretch can share geometry. Unassigned
@@ -276,7 +303,9 @@ export function reservations(data,sectionId,rows) {
     if(s.id!==sectionId && !(ownArea && s.areaId===areaId)) reserve(s,s.takeoff);
   for(const area of areas) if(area!==ownArea) reserve(area,area.selection);
   for(const row of rows){
-    const owner=ids.get(row.id)||ids.get(row.pair?.id)||shapes.get(row.geometry);
+    // Same location may carry independent networks. Never share an object
+    // ID. Keep geometry locks across files of the same or unknown discipline.
+    const owner=ids.get(row.id)||ids.get(row.pair?.id)||shapes.get(row.geometry)?.find(s=>sameScope(row,s.origin))?.owner;
     if(owner) held.set(row.id,owner);
   }
   return held;
@@ -286,7 +315,7 @@ const indexRows=rows=>new Map(rows.flatMap(r=>r.pair?[[r.id,r],[r.pair.id,r]]:[[
 function selectionChanged(t,active) {
   return !Array.isArray(t.items) || !t.items.length || t.items.some(obj=>{
     const row=active.get(obj.id);
-    return !row || row.geometry!==obj.geometry || row.item.source.revision!==t.revision ||
+    return !row || (t.fileId&&row.fileId!==t.fileId) || row.geometry!==obj.geometry || row.item.source.revision!==t.revision ||
       row.item.source.sha256!==t.sha256 || row.layer!==t.layer || row.kind!==t.kind;
   });
 }
@@ -314,25 +343,27 @@ export function reviewSelection(data,input) {
   const selected=rows.filter(r=>ids.has(r.id));
   if(ids.size!==input.ids?.length || selected.length!==ids.size) throw Error('Seleção duplicada ou desatualizada. Refaça a conferência.');
   const result=calculateTakeoff(selected,input);
-  const held=reservations(data,input.sectionId,rows);
+  const held=reservations(data,input.sectionId,rows,selected[0]);
   const occupied=selected.find(row=>held.has(row.id));
   if(occupied) throw Error('Objeto já adotado em '+held.get(occupied.id).name+'.');
   if(new Set(selected.map(r=>r.geometry)).size!==selected.length) throw Error('Há geometrias duplicadas na seleção.');
+  const inUse=row=>ids.has(row.id)||held.has(row.id)&&sameScope(row,selected[0]);
   if(result.baseUnit==='m'){
-    const lines=rows.filter(r=>r.unit==='m' && (ids.has(r.id)||held.has(r.id)));
+    const lines=rows.filter(r=>r.unit==='m' && inUse(r));
     if(conflicts(lines.flatMap(r=>edges(r.points).map(s=>({...s,held:held.has(r.id)}))),false))
       throw Error('Há extensões sobrepostas na seleção ou já usadas em outro trecho.');
   }
   if(result.baseUnit==='m²'){
-    const areas=rows.filter(r=>r.unit==='m²' && (ids.has(r.id)||held.has(r.id)));
+    const areas=rows.filter(r=>r.unit==='m²' && inUse(r));
     const overlap=overlappingAreas(areas,held);
     if(overlap) {
       const names=overlap.map(id=>areas.find(row=>row.id===id).item.name||id);
       throw Error('Há áreas sobrepostas ou aninhadas. Confira '+names.join(' e ')+'.');
     }
   }
-  const {item:{source},file,layer,kind}=selected[0];
+  const {item:{source},file,layer,kind,cadDiscipline}=selected[0];
   return {...result,file,layer,kind,fileId:source.fileId,sha256:source.sha256,revision:source.revision,
+    ...(cadDiscipline&&{cadDiscipline}),
     reviewedAt:new Date().toISOString(),count:selected.length,
     items:selected.flatMap(r=>[r.item,r.pair].filter(Boolean).map(obj=>({
       id:obj.id,objectId:obj.source.objectId,geometry:r.geometry,quantity:obj===r.item?r.quantity:0,

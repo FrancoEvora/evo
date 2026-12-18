@@ -4,7 +4,7 @@ import {ACadVersion,CadDocument,DwgWriter,Layer,Line,XYZ} from '@node-projects/a
 import {parseDWG} from '../src/dwgReader.js';
 import {parseDXF} from '../src/dxf.js';
 import {parseLandXML} from '../src/landxml.js';
-import {analyzeCadImport} from '../src/cadIntelligence.js';
+import {analyzeCadImport,classifyCadFeature,mergeCadLayerRules} from '../src/cadIntelligence.js';
 import {priorSources,stageDrawing} from '../src/cadStage.js';
 import {fileHash,newOriginal,originalParts,uploadOriginal,retrieveOriginal} from '../src/cadFiles.js';
 import {guessDiscipline,orderCadFiles} from '../src/cadDiscipline.js';
@@ -138,6 +138,42 @@ test('a revision without dependent sections archives the original and recomputes
  assert.deepEqual(priorSources(current,'hash-3').map(s=>s.fileId),[second.record.id]);
  assert.throws(()=>urban()(current),/arquivada/);
  assert.deepEqual(base,persist(first.next));
+});
+
+test('As revisões e camadas adicionais não trocam a disciplina nem substituem o urbanístico por drenagem',()=>{
+ const base=urban()(blank());
+ const project=persist(base.next);
+ const feature={id:'D',kind:'drawing',layer:'REDE PLUVIAL',name:'Coletor',points:[[0,4],[10,4]],length:10};
+ const drawing={format:'dwg',discipline:'drenagem',features:[feature],sourceUnit:'meters',warnings:[]};
+ const opts={file:new File(['coletores'],'Drenagem.dwg'),sha256:'drenagem-1'};
+ assert.deepEqual(priorSources(project,opts.sha256,'drenagem'),[]);
+ assert.throws(()=>stage(project,drawing,{...opts,replaceId:base.record.id}),/mesma disciplina/);
+ assert.throws(()=>stage(project,drawing,{...opts,sha256:base.record.cadImport.sha256}),/mantenha a disciplina/);
+ assert.throws(()=>stage(project,drawing,{...opts,file:new File(['coletores'],base.record.name)}),/outra disciplina/);
+ const network=stage(project,drawing,opts);
+ const next=persist(network.next);
+ assert.deepEqual(priorSources(next,'drenagem-2','drenagem').map(s=>s.fileId),[network.record.id]);
+ const revision=stage(next,drawing,{...opts,sha256:'drenagem-2',replaceId:network.record.id});
+ assert.equal(revision.record.cadImport.revision,2);
+ assert.equal(revision.record.cadImport.replaces,network.record.id);
+ assert.deepEqual(revision.next.files.find(f=>f.id===base.record.id),project.files[0]);
+ assert.deepEqual(revision.next.roads,project.roads);
+ assert.deepEqual(revision.next.lots,project.lots);
+ assert.equal(revision.next.sections.length,0);
+});
+
+test('Um filtro do urbanístico não esconde uma camada de mesmo nome em outro projeto técnico',()=>{
+ const pipe={id:'D',kind:'drawing',layer:'TUBOS',points:[[0,1],[1,1]]};
+ let rules=mergeCadLayerRules([],{TUBOS:'ignore'},'urbanismo');
+ rules=mergeCadLayerRules(rules,{TUBOS:'reference'},'drenagem');
+ assert.equal(rules.length,2);
+ const read=discipline=>classifyCadFeature(pipe,'dwg',rules,discipline);
+ assert.equal(read('urbanismo').role,'ignore');
+ assert.equal(read('drenagem').role,'reference');
+ assert.equal(read('drenagem').semantic,'drenagem');
+ assert.equal(read('agua').semantic,'agua');
+ assert.equal(read('agua').learned,undefined);
+ assert.deepEqual(persist({...blank(),cadLayerRules:rules}).cadLayerRules,rules);
 });
 
 test('linked sections allow lot-only revisions but reject changes in axis, direction or stations',()=>{

@@ -80,7 +80,28 @@ const landscape=[preparation(),stage('Preparo do terreno e canteiros',[
  ]),stage('Irrigação e manutenção inicial',[
  ['Tubos de irrigação',M,'m','Diâmetro, material e extensão conforme projeto.'],['Conexões de irrigação',M,'un','Tipos e quantidades conforme projeto.'],['Emissores e acessórios de irrigação',M,'un','Somente se previsto sistema de irrigação.'],['Água para irrigação',M,'m³','Conforme necessidade de estabelecimento da vegetação.'],['Caminhão-pipa',E,'h','Alternativa ou complemento ao sistema; conferir água inclusa.'],['Equipe de manutenção de jardins',L,'h','Definir período de manutenção e composição da equipe.']
  ])];
+const mains=(water)=>[preparation(),trench(),stage('Assentamento e conexões',[
+ [water?'Tubos de abastecimento de água':'Tubos de esgoto sanitário',M,'m','Separar a extensão por material, diâmetro e classe do projeto.'],
+ [water?'Registros e conexões':'Poços de visita e inspeção',M,'un','Conferir os dispositivos e as peças indicadas na rede.'],
+ ['Equipe de assentamento',L,'h','Horas da equipe responsável pelo trecho.']
+]),backfill(),stage('Conferência e cadastro',[
+ [water?'Ensaio de pressão e desinfecção':'Ensaio de estanqueidade e inspeção',S,'verba','Orçar o escopo previsto pela concessionária.'],
+ ['Cadastro da rede executada',S,'m','Levantamento do traçado e cotas após execução.']
+])];
 const profiles={
+ Água:[['agua','Rede de abastecimento',mains(true)]],
+ Esgoto:[['esgoto','Rede coletora',mains(false)]],
+ Sinalização:[['sinalizacao','Sinalização viária',[preparation(),stage('Pintura e instalação',[
+   ['Tinta para sinalização horizontal',M,'L','Conferir área e consumo da tinta especificada.'],
+   ['Placas e suportes',M,'un','Separar tipos e dimensões conforme projeto.'],
+   ['Aplicadora de sinalização',E,'h','Conferir produtividade e inclusão de operador.']
+ ])]]],
+ 'Sistema viário':[['viario','Implantação do sistema viário',[preparation(),...pavementBase()]]],
+ Urbanístico:[['urbanismo','Demarcação de quadras e lotes',[preparation(),stage('Demarcação',[
+   ['Marcos de divisa',M,'un','Contar os marcos individuais do projeto, considerando divisas comuns.'],
+   ['Conferência topográfica cadastral',S,'verba','Conferir o escopo por quadra ou lote.']
+ ])]]],
+ 'Outros / multidisciplinar':[['apoio','Serviços de apoio',[preparation()]]],
  Drenagem:[['rede','Rede pluvial enterrada',drainage],['superficial','Drenagem superficial',surface]],
  Terraplenagem:[['terraplenagem','Movimentação de terra',earthwork]],
  Pavimentação:[['asfalto','Pavimento asfáltico',asphalt],['intertravado','Pavimento intertravado',pavers]],

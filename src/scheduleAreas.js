@@ -1,6 +1,7 @@
 import {csvCell,quantityText} from './model.js';
 import {scheduleSummary} from './schedule.js';
 import {serviceLabel} from './serviceLabel.js';
+import {areaOrigin} from './areaDrawings.js';
 
 // Only the physical areas exposed by Quantitativos may supply new commitments.
 // Keep the original project for balances, predecessors and historical records.
@@ -74,9 +75,17 @@ export function areaQuantity(area) {
 
 export function areaCalendarCSV(areas) {
   const columns = ['Ordem','Código','Trecho','Quantidade base','Unidade','Camada','Data'];
+  const includeSource = areas.some(area=>areaOrigin(area)?.fileId||areaOrigin(area)?.file||area.services.some(s=>s.takeoff?.file));
+  if(includeSource)columns.push('Projeto do trecho','Revisão','Projetos das metas');
   const rows = areas.map((area,index)=>{
     const base = areaQuantity(area);
-    return [index+1,area.code,area.name,base?quantityText(base.value):'',base?.unit,area.selection?.layer,area.date];
+    const origin = areaOrigin(area);
+    const row = [area.position??index+1,area.code,area.name,base?quantityText(base.value):'',base?.unit,origin?.layer,area.date];
+    if(includeSource){
+      const goals = new Set(area.services.map(s=>s.takeoff).filter(t=>t?.file).map(t=>t.file+(t.revision?' R'+t.revision:'')));
+      row.push(origin?.file||origin?.name,origin?.revision,[...goals].join(' · '));
+    }
+    return row;
   });
   return '\uFEFF'+[columns,...rows].map(row=>row.map(csvCell).join(';')).join('\r\n');
 }

@@ -123,3 +123,29 @@ body:has(.mv){overflow:hidden}
  .mv-status button,.mv-modes button,.mv-tools button{min-height:33px}
  .mv-caution{font-size:10px;padding:2px}
 }
+.mv-switches{display:flex;align-items:center;gap:4px;background:#102533;justify-content:center;padding-inline:8px}
+.mv-switches>select{color:#ecf6ff;background:#193e4c;border:1px solid #47717e;border-radius:8px;padding:8px;min-width:0;max-width:310px;min-height:40px;font-size:13px;text-overflow:ellipsis}
+.mv .mv-position{background:var(--mint);color:#0b352f}
+.mv-aim{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);pointer-events:none;font:28px/1 system-ui;color:white;text-shadow:0 1px 3px black,1px 0 3px black}
+.mv-station{display:flex;position:absolute;inset:0;flex-direction:column;background:#0d202d;color:white;z-index:2}
+.mv-station-top,.mv-station-actions{display:flex;align-items:center;padding:8px 16px;gap:10px;justify-content:space-between;background:#122f40}
+.mv-station small{color:#c9dfe9;display:block;font-size:12px}
+.mv-station-map{position:relative;min-height:0;flex:1;overflow:hidden;background:#091a25}
+.mv-station canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.mv-station-map>div{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:#18384bea;border-radius:8px;display:grid;text-align:center;padding:5px}
+.mv-station .mv-action{margin-left:auto;width:auto;background:var(--mint);color:#0b352f}
+.mv-station-actions span{font-size:12px;color:#bfe6df}
+@media(max-width:810px){
+ .mv-switches{flex-wrap:wrap;gap:0}
+ .mv-switches>select{width:100%;max-width:100%;margin:0 4px 5px;font-size:12px;min-height:34px}
+ .mv-station-top,.mv-station-actions{padding:5px 8px;gap:6px;font-size:12px}
+}
+@media(max-height:550px){
+ .mv:has(.mv-station) :is(.mv-switches,.mv-status,.mv-tools,.mv-caution,.mv-legend){display:none}
+ .mv-station-top,.mv-station-actions{padding-block:2px}
+}
+@media(max-width:620px){
+ .mv-status b{flex:1 1 100%}
+ .mv-status>span{display:flex}
+ .mv-status>span+b{flex:1 1 50%}
+}

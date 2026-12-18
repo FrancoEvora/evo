@@ -129,7 +129,9 @@
   .qty-forward button {max-width:100%;padding-inline:7px}
 }
 .qty-defining .qty-filters {display:flex;align-items:end;flex-wrap:wrap}
-.qty-instructions {display:flex;align-items:center;gap:12px;font-size:14px;font-weight:650}
+.qty-instructions {display:flex;align-items:center;gap:12px;font-size:14px;font-weight:650;flex-wrap:wrap}
+.qty-instructions span {flex:1 1 250px}
+.qty-inspect .qty-origin {font-weight:600;color:var(--qty-accent);margin-top:3px}
 .qty-instructions svg {flex:none;color:var(--qty-accent)}
 .qty-instructions small,.qty-service-check small {font-weight:450;margin-top:3px}
 .qty-create .qty-service-check {display:flex;align-items:flex-start;gap:9px;border-top:1px solid var(--qty-line);padding-top:14px;color:var(--qty-ink);font-size:13px;cursor:pointer}
@@ -154,6 +156,7 @@
   .qty-defining .qty-drawing svg[role=img] {height:clamp(230px,33vh,325px)}
 }
 .qty-defining .qty-filters label {flex:1 1 140px}
+.qty-defining .qty-filters label:has([name=drawingFile]) {flex:1.5 1 198px}
 .qty-defining .qty-filters label:has([name=areaTarget]),.qty-defining .qty-filters label:has([name=goalTarget]) {flex:1.3 1 180px}
 .qty-defining .qty-filters label select {width:100%;text-overflow:ellipsis}
 .qty-defining .qty-instructions {padding:2px 8px}
@@ -175,6 +178,7 @@
 @container (max-width:670px){
  .qty-defining .qty-filters {display:grid;grid-template-columns:minmax(0,1fr) auto}
  .qty-defining .qty-filters label:not(:last-of-type) {grid-column:1/-1}
+ .qty-instructions button {flex:1 0 auto}
  .qty-summary {padding:12px}
  .qty-actions {display:grid;grid-template-columns:1fr 1fr;gap:6px}
  .qty-actions button {font-size:12px;padding:6px}

@@ -1,5 +1,6 @@
 import React,{useEffect,useState,useMemo,useRef} from 'react';
 import {ArrowUpRight,Crosshair,Focus,Tags,PenLine,Ruler,Target,CalendarDays,Wallet,Plus,Search,Settings2,MapPinned,ChevronDown} from 'lucide-react';
+import {drawingAreas,drawingGeometry} from './drawingSources.js';
 import Plan from './Plan.jsx';
 import CadLinks from './CadLinks.jsx';
 import {sectionMetrics,money,quantityText} from './model.js';
@@ -105,15 +106,16 @@ function SectionPanel({data,section:s,label,locate,onAction,located,services,are
  </aside>;
 }
 
-export default function SectionWorkspace({data:source,selected,onSelect,discipline='Todas',onAction,initialFocus,onDraw,drawRequest,...planProps}){
- const view=useMemo(()=>mapView(source,discipline,selected),[source,discipline,selected]);
+export default function SectionWorkspace({data:source,fileId='',withUrban=false,selected,onSelect,discipline='Todas',onAction,initialFocus,onDraw,drawRequest,...planProps}){
+ const drawing=useMemo(()=>drawingGeometry(source,fileId,withUrban),[source,fileId,withUrban]);
+ const view=useMemo(()=>mapView(drawing,discipline,selected,fileId),[drawing,discipline,selected,fileId]);
  // Labels and codes come from the complete view, before applying the source filter.
  const labels=useMemo(()=>mapLabels(view),[view]);
  const shapes=useMemo(()=>sectionShapes(view),[view]);
  const [showCodes,toggle]=useState(true),[query,search]=useState(''),[focusRequest,frame]=useState(()=>initialFocus?{id:initialFocus}:null);
  const [onlyTakeoff,filter]=useState(false);
  const card=useRef(null);
- const areas=useMemo(()=>new Map(areaRows(source).map(a=>[a.id,a])),[source]);
+ const areas=useMemo(()=>new Map(drawingAreas(areaRows(source),fileId).map(a=>[a.id,a])),[source,fileId]);
  const eligible=useMemo(()=>view.sections.filter(s=>discipline==='Todas'||s.discipline===discipline),[view.sections,discipline]);
  const measured=useMemo(()=>eligible.filter(s=>areas.get(s.areaId||s.id)?.selection),[eligible,areas]);
  const mixed=measured.length>0&&measured.length<eligible.length;
@@ -121,7 +123,8 @@ export default function SectionWorkspace({data:source,selected,onSelect,discipli
  const sections=filtered?measured:eligible;
  const data=useMemo(()=>filtered?{...view,sections}:view,[view,filtered,sections]);
  const current=sections.find(s=>s.id===selected);
- const area=areas.get(current?.areaId||current?.id);
+ const base=areas.get(current?.areaId||current?.id);
+ const area=base&&current?.displaySelection?{...base,selection:current.displaySelection}:base;
  const services=area?.services.filter(s=>discipline==='Todas'||s.discipline===discipline)||[];
  const term=fold(query);
  const matches=sections.filter(s=>{
@@ -157,7 +160,7 @@ export default function SectionWorkspace({data:source,selected,onSelect,discipli
       <button type="button" title="Enquadrar os trechos visíveis" disabled={!sections.some(s=>shapes.has(s.id))} onClick={()=>locate(null)}><Focus size={15}/>Ver trechos</button>
       <button type="button" aria-pressed={showCodes} onClick={()=>toggle(!showCodes)} title="Códigos dos trechos"><Tags size={15}/>Códigos</button>
     </div>}
-    <Plan {...{data,selected,onSelect,discipline,labels,shapes,focusRequest,showCodes}} {...planProps}
+    <Plan key={fileId} {...{data,selected,onSelect,discipline,labels,shapes,focusRequest,showCodes}} {...planProps}
       onDraw={linked?undefined:onDraw} drawRequest={linked?0:drawRequest}/>
    </section>
    {planProps.field?.panel?<aside className="field-side">

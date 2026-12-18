@@ -10,6 +10,8 @@ import {fitCalibration} from './visionCalibration.js';
 import {availableControls} from './visionControls.js';
 import {inspectPoint,preparePaths,paintFrame} from './visionFrame.js';
 import {readStill,screenRotation,stillFrame,useVisionDevice,visionPhoto} from './visionDevice.js';
+import {drawingSources,sourceLabel} from './drawingSources.js';
+import VisionStation from './VisionStation.jsx';
 import VisionCanvas,{canRotate} from './VisionCanvas.jsx';
 import VisionAlignment from './VisionAlignment.jsx';
 import VisionControls from './VisionControls.jsx';
@@ -53,7 +55,10 @@ function Info({selection,data,onAction,log,allowed,camera}){
   </>;
 }
 
-export default function Vision({data,onSave,onAction,context,dialogOpen}){
+export default function Vision({data,onSave,onAction,context,dialogOpen,initialFile}){
+  const [fileId,chooseFile]=useState(initialFile||''),[station,setStation]=useState(null),[placing,place]=useState(false);
+  const [visible,setVisible]=useState(0);
+  const drawings=useMemo(()=>drawingSources(data),[data]);
   const [notice,report]=useState(''),[mode,changeMode]=useState('project'),[panel,show]=useState(null);
   const [discipline,filter]=useState('Todas'),[hidden,hide]=useState([]),[options,configure]=useState(defaults);
   const [frame,freeze]=useState(null),[pairs,setPairs]=useState([]),[active,choose]=useState('');
@@ -61,21 +66,37 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
   const [pending,pendingSave]=useState(false);
   const file=useRef(),scene=useRef(),drawer=useRef(),mount=useRef(true);
   const device=useVisionDevice(data,report);
-  const {live,fix,orientation,sensor}=device;
+  const {live,orientation,sensor}=device;
+  const fix=station||device.fix;
   const metric=metricPlan(data),crs=resolveCRS(data.mapReference),gpsReady=canLocate(data);
   const available=useMemo(()=>availableControls(data),[data]);
   const controls=useMemo(()=>new Map(available.map(p=>[p.id,p])),[available]);
-  const geometry=useMemo(()=>visionLayers(data,mode,{discipline}),[data,mode,discipline]);
+  const geometry=useMemo(()=>visionLayers(data,mode,{discipline,fileId}),[data,mode,discipline,fileId]);
+  const [cadLayer,setLayer]=useState('');
+  const layerNames=useMemo(()=>[...new Set(geometry.map(item=>item.layer).filter(Boolean))]
+    .sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true})),[geometry]);
+  const layerGeometry=useMemo(()=>cadLayer?geometry.filter(g=>g.layer===cadLayer):geometry,[geometry,cadLayer]);
+  // The base map is a visual guide only. Bounds and snapping always follow the active selection.
+  const backdrop=useMemo(()=>{
+    if(!placing||!fileId)return [];
+    const ids=new Set(drawings.filter(s=>s.discipline==='urbanismo'&&s.fileId!==fileId).map(s=>s.fileId));
+    if(!ids.size)return [];
+    return preparePaths(visionLayers(data,'project').filter(i=>ids.has(i.fileId)).map(i=>({...i,color:'#456271',dash:false})));
+  },[data,placing,fileId,drawings]);
   const groups=useMemo(()=>{
     const byType=new Map();
-    for(const item of geometry){
+    for(const item of layerGeometry){
       const key=item.kind;
       if(!byType.has(key))byType.set(key,{key,name:item.kindLabel||item.layer||key,color:item.color,count:0});
       byType.get(key).count++;
     }
     return [...byType.values()];
-  },[geometry]);
-  const paths=useMemo(()=>preparePaths(geometry.filter(l=>!hidden.includes(l.kind))),[geometry,hidden]);
+  },[layerGeometry]);
+  const paths=useMemo(()=>preparePaths(layerGeometry.filter(l=>!hidden.includes(l.kind))),[layerGeometry,hidden]);
+  const emptyText=hidden.length&&geometry.length?'Todas as camadas estão ocultas. Abra Camadas para exibir.':
+    mode==='planning'?'Não há trechos neste filtro. Confira o projeto e as definições em Quantitativos.':
+    mode==='underground'?'Sem redes identificadas nesta seleção. Confira o desenho em Projeto.':
+      'Nenhuma geometria nesta seleção. Confira o arquivo em Projetos.';
   const mismatch=pairs.some(p=>{
     const control=controls.get(p.id);
     return !control||control.easting!==p.easting||control.northing!==p.northing||control.elevation!==p.elevation;
@@ -94,7 +115,7 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
     select(null);
   }
   function invalidate(){
-    accept(false);track(false);setPairs([]);choose('');select(null);
+    setStation(null);place(false);accept(false);track(false);setPairs([]);choose('');select(null);
     configure(v=>({...v,extend:false}));
   }
   function discard(){
@@ -113,6 +134,7 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
     invalidate();show('align');report('Um marco usado no ajuste foi modificado. Confira os pontos novamente.');
   },[mismatch]);
   useEffect(()=>{
+    place(false);setStation(null);
     if(!live)return;
     update({fov:Math.round(live.fov),manual:false,trim:0});
   },[live]);
@@ -126,6 +148,7 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
   },[frame,fix]);
   useEffect(()=>{
     function escape(e){
+      if(e.key==='Escape'&&placing){place(false);return;}
       if(e.key!=='Escape'||dialogOpen||document.querySelector('[role=dialog],dialog[open]'))return;
       if(panel)show(null);else leave();
     }
@@ -133,9 +156,24 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
     return ()=>window.removeEventListener('keydown',escape);
   });
 
-  function start(){
+  function start(withGPS){
     if(!discard())return;
-    show(null);device.open();
+    show(null);device.open(withGPS);
+  }
+  function setSight(sight){
+    device.stopGps();
+    setStation(sight);place(false);report('');show(null);
+    update({manual:true,heading:sight.heading,pitch:sight.pitch,radius:Math.min(180,Math.max(options.radius,Math.ceil(sight.distance+2)))});
+  }
+  function toggleGPS(){
+    setStation(null);place(false);update({manual:false});device.gps();
+  }
+  function pickSource(id){
+    chooseFile(id);setLayer('');hide([]);filter('Todas');select(null);report('');
+    if(panel==='detail')show(null);
+  }
+  function position(){
+    show(null);select(null);report('');place(true);
   }
   function setStill(canvas,anchor=null,session=null,selected=''){
     freeze({canvas,width:canvas.width,height:canvas.height,anchor,session,angle:screenRotation()});
@@ -161,7 +199,7 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
     finally{pendingSave(false);}
   }
   function modeOf(value){
-    changeMode(value);hide([]);filter('Todas');select(null);
+    changeMode(value);setLayer('');hide([]);filter('Todas');select(null);
     if(panel==='detail')show(null);
   }
   function align(pointId=''){
@@ -188,7 +226,7 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
       show('align');
       return;
     }
-    if(!result?.h){report('Para projetar, use o GPS com orientação ou calibre pelos marcos.');return;}
+    if(!result?.h){if(live&&paths.length)position();else show('layers');return;}
     const hit=inspectPoint(result,[x,y]);
     if(!hit){report('Toque no terreno dentro da área de projeção.');return;}
     try{
@@ -208,7 +246,7 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
       select({...hit,geo,picture,method});show('detail');
     }catch(e){report(e.message);}
   }
-  const method=frame?(rotating?'Marcos · giro fixo':'Marcos · quadro fixo'):('GPS ± '+num(fix?.accuracy)+' m'+(options.manual?' · rumo manual':''));
+  const method=frame?(rotating?'Marcos · giro fixo':'Marcos · quadro fixo'):station?'Posição e rumo manuais':('GPS ± '+num(fix?.accuracy)+' m'+(options.manual?' · rumo manual':''));
   async function log(){
     if(!selection||pending)return;
     try{
@@ -228,7 +266,7 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
   }
   async function exportView(){
     const shot=scene.current;
-    if(!shot?.result.h||!shot.source||pending)return;
+    if(!shot?.result.h||!shot.result.objects.length||!shot.source||pending)return;
     pendingSave(true);
     try{
       const image=await visionPhoto(shot.source,shot.canvas,modes[mode]+'  ·  '+method);
@@ -239,6 +277,7 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
   const action=(key,label,Icon,fn=()=>show(panel===key?null:key),disabled=false)=>
     <button type="button" aria-pressed={panel===key} onClick={fn} disabled={disabled}><Icon/><span>{label}</span></button>;
   const liveGps=!!live&&!frame;
+  const emptyProjectView=mode==='project'&&!fileId&&!geometry.length;
   const noData=!metric||!(data.roads?.length||data.lots?.length||data.cadDetails?.length||data.sections.some(s=>s.points?.length));
   const sourceName=frame&&!rotating?'Quadro fixo':live?'Ao vivo':'Em planta';
   return <div className="mv" inert={dialogOpen||undefined} data-vision="" aria-label="Manny Vision">
@@ -251,31 +290,43 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
         if(discard()){device.close();show(null);}
       }}><CameraOff/></button>}
     </header>
+    <div inert={placing||undefined} className="mv-switches">
     <nav className="mv-modes" aria-label="Modo do Vision">{Object.entries(modes).map(([key,label])=>
       <button type="button" key={key} aria-pressed={mode===key} onClick={()=>modeOf(key)}>{label}</button>)}</nav>
+    {drawings.length>0&&<select aria-label="Projeto no Vision" value={fileId} onChange={e=>pickSource(e.target.value)}>
+      <option value="">Todos os projetos</option>
+      {drawings.map(s=><option value={s.fileId} key={s.fileId}>{sourceLabel(s)}</option>)}
+    </select>}
+    </div>
     <div className={'mv-work'+(panel?' expanded':'')}>
       <div className="mv-body">
-        <VisionCanvas {...{data,device,paths,frame,rotating,fit,pairs,active,editing,options,selection,scene}} onTap={tap}>
+        <VisionCanvas {...{data,device,paths,frame,rotating,fit,pairs,active,editing,options,selection,scene,station,gpsReady,emptyText}} onVisible={setVisible} onTap={tap}>
           {!camera&&<div className="mv-start">
             <div className="mv-emblem"><ScanLine/></div>
-            <h2>{noData?'Prepare a planta da obra':'Veja o projeto no terreno'}</h2>
+            <h2>{noData?'Prepare a planta da obra':!paths.length?'Sem traçados visíveis':'Veja o projeto no terreno'}</h2>
             <p>{noData?'Abra um empreendimento com desenho em metros. Use os marcos topográficos para uma área plana e o GPS se a projeção UTM estiver confirmada.':
-              'Use a câmera com GPS para caminhar pela obra ou alinhe uma imagem com marcos topográficos.'}</p>
+              !paths.length?emptyText:gpsReady?'A câmera usa a localização e a orientação do tablet para projetar o desenho.':
+                'Planta sem referência UTM válida. Posicione o tablet na planta ou calibre com marcos topográficos.'}</p>
             {noData?<button className="mv-action primary" onClick={()=>onAction({type:data.demo?'directory':'projects'})}>
               <MapIcon/>{data.demo?'Abrir empreendimento':'Projetos e arquivos'}</button>:<>
-              <button className="mv-action primary" disabled={device.busy||pending} onClick={start}><Camera/>{device.busy?'Abrindo…':'Abrir câmera'}</button>
+              {!paths.length?<button className="mv-action primary" onClick={()=>{modeOf(emptyProjectView?'inspection':'project');pickSource('');}}>{emptyProjectView?'Ver trechos em Inspeção':'Ver todos os projetos'}</button>:<>
+              <button className="mv-action primary" disabled={device.busy||pending} onClick={()=>start(gpsReady)}><Camera/>{device.busy?'Abrindo…':gpsReady?'Abrir câmera com GPS':'Abrir câmera'}</button>
+              {gpsReady&&<button className="mv-action glass" disabled={device.busy||pending} onClick={()=>start(false)}>Abrir sem GPS</button>}
+              </>}
               <button className="mv-action glass" disabled={pending||device.busy} onClick={()=>file.current.click()}><FileImage/>Usar foto do terreno</button>
             </>}
           </div>}
+          {placing&&liveGps&&<VisionStation paths={paths} backdrop={backdrop} fix={device.fix} eyeHeight={options.eyeHeight} onApply={setSight} onClose={()=>place(false)}/>}
         </VisionCanvas>
         <input hidden type="file" aria-label="Foto do terreno" ref={file} onChange={photo} accept="image/jpeg,image/png,image/webp"/>
-        <div className="mv-status">
-          <span><i/>{paths.length} {paths.length===1?'objeto':'objetos'}</span>
+        <div className="mv-status" inert={placing||undefined}>
+          <span><i/>{camera&&!editing?visible+' de '+paths.length+' no quadro':paths.length+(paths.length===1?' objeto':' objetos')}</span>
           {editing?<b>{controls.has(active)?'Toque em '+controls.get(active).name:'Confira o ajuste dos marcos'}</b>:
             applied?<b>{method} · {fit?.checkMeters!=null?'Verificação '+num(fit.checkMeters)+' m':'Sem verificação independente'}</b>:
-              fix?<b>{method} · {options.manual?'Azimute '+options.heading+'°':heading===null?'Sem rumo':'Sensor '+Math.round(heading)+'°'}</b>:
+              fix?<b>{method} · {options.manual?'Azimute '+num(options.heading)+'°':heading===null?'Sem rumo':'Sensor '+Math.round(heading)+'°'}</b>:
                 <b>{crs?.label||(metric?'Planta em metros':'Sem referência')}</b>}
-          {liveGps&&<button disabled={!gpsReady} onClick={device.gps} aria-pressed={!!fix||device.locating}><LocateFixed/>{fix?'Parar GPS':device.locating?'Cancelar GPS':'Ativar GPS'}</button>}
+          {liveGps&&!!paths.length&&<button className="mv-position" onClick={position}><MapIcon/>Posicionar na planta</button>}
+          {liveGps&&gpsReady&&<button onClick={toggleGPS} aria-pressed={!!device.fix||device.locating}><LocateFixed/>{device.fix?'Parar GPS':device.locating?'Cancelar GPS':'Ativar GPS'}</button>}
           {applied&&canTrack&&<button onClick={()=>apply(!rotating)}><Video/>{rotating?'Voltar ao quadro':'Ao vivo no mesmo ponto'}</button>}
         </div>
         {mode==='planning'&&<div className="mv-legend">
@@ -290,8 +341,12 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
               change={setPairs} freeze={()=>pause()} catalog={()=>show('points')}/>}
             {panel==='detail'&&(selection?<Info {...{selection,data,onAction,log,allowed,camera}}/>:<p>Toque no terreno para consultar o projeto.</p>)}
             {panel==='layers'&&<>
-              {mode==='planning'&&<label>Disciplina<select value={discipline} onChange={e=>{filter(e.target.value);select(null);}}>
+              {mode==='planning'&&<label>Disciplina<select value={discipline} onChange={e=>{filter(e.target.value);setLayer('');hide([]);select(null);}}>
                 <option>Todas</option>{[...new Set(data.sections.map(s=>s.discipline).filter(Boolean))].map(d=><option key={d}>{d}</option>)}
+              </select></label>}
+              {(layerNames.length>1||cadLayer)&&<label>Camada CAD<select aria-label="Camada CAD" value={cadLayer} onChange={e=>{setLayer(e.target.value);hide([]);select(null);}}>
+                <option value="">Todas as camadas</option>
+                {layerNames.map(name=><option key={name}>{name}</option>)}
               </select></label>}
               {slider('opacity','Opacidade',10,100,5,'%')}
               <label className="mv-check"><input type="checkbox" checked={options.labels} onChange={()=>update({labels:!options.labels})}/>Nomes dos objetos</label>
@@ -311,24 +366,24 @@ export default function Vision({data,onSave,onAction,context,dialogOpen}){
               {!frame&&<>
                 {slider('eyeHeight','Altura da lente ao solo',.4,3,.05,' m')}
                 {slider('radius','Alcance do GPS na imagem',10,180,5,' m')}
-                <label className="mv-check"><input type="checkbox" checked={options.manual} onChange={()=>update({manual:!options.manual})}/>Orientação manual fixa</label>
+                {!station&&<label className="mv-check"><input type="checkbox" checked={options.manual} onChange={()=>update({manual:!options.manual})}/>Orientação manual fixa</label>}
                 {options.manual?<>{slider('heading','Azimute da quadrícula',0,359,1,'°')}{slider('pitch','Inclinação',-90,45,1,'°')}
                   <small>Mantenha o tablet nivelado e parado. O ângulo manual não acompanha giros.</small></>:
                   <>{slider('trim','Correção do rumo',-180,180,1,'°')}<small>Confira o norte em uma direção conhecida. Evite interferências magnéticas.</small></>}
                 {!gpsReady&&<p>O GPS exige referência UTM válida. Confira a projeção na planta da obra.</p>}
               </>}
-              <button className="mv-action" onClick={()=>update({...defaults,fov:Math.round(live?.fov||65)})}>Restaurar ajustes</button>
+              <button className="mv-action" onClick={()=>{setStation(null);update({...defaults,fov:Math.round(live?.fov||65)});}}>Restaurar ajustes</button>
             </>}
           </section>}
       </div>}
     </div>
     {notice&&<div className="mv-alert" role="alert"><TriangleAlert/><span>{notice}</span><button className="mv-icon" onClick={()=>report('')} aria-label="Dispensar aviso"><X/></button></div>}
-    <div className="mv-tools">
+    <div className="mv-tools" inert={placing||undefined}>
       {action('layers','Camadas',Layers)}
       {action('points','Marcos',MapPin)}
       {action('align',liveGps?'Congelar e calibrar':'Calibrar',liveGps?Pause:Focus,()=>align(),!metric)}
       {action('settings','Orientação',Compass,undefined,!camera)}
-      {action('save','Salvar imagem',Camera,exportView,pending||(!applied&&!fix))}
+      {action('save','Salvar imagem',Camera,exportView,pending||!visible||(!applied&&!fix))}
     </div>
     <div className="mv-caution">{mode==='underground'?'Redes em planta. Profundidade e existência não verificadas. Não use para escavar.':
       rotating?'Gire sem mudar de lugar. Se deslocar a câmera, recalibre.':

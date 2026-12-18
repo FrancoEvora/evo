@@ -1,3 +1,4 @@
+import {drawingAreas} from './drawingSources.js';
 import {visibleBounds} from './planCad.js';
 import {sectionLabels} from './sectionLabels.js';
 import {streetMatches} from './streetMatch.js';
@@ -6,15 +7,16 @@ import {areaRows,activeSections} from './areaSchema.js';
 
 // Display one outline per physical location. Never insert the view into the
 // ledger. A saved perimeter can be located before any service has a goal.
-export function mapView(source,discipline='Todas',selected){
+export function mapView(source,discipline='Todas',selected,fileId=''){
   const sections=[];
-  for(const a of areaRows(source)){
+  for(const a of drawingAreas(areaRows(source),fileId)){
     const eligible=a.services.filter(s=>discipline==='Todas'||s.discipline===discipline);
     const current=eligible.find(s=>s.id===selected)||eligible[0];
     if(current){
       const anchor=a.services.find(s=>s.id===a.anchorSectionId);
       const shape=a.selection?{points:[],lengthMeters:null}:{points:anchor?.points||current.points};
-      sections.push({...current,displayCode:a.code,...shape});
+      const projection=fileId&&current.takeoff?.fileId===fileId?current.takeoff:a.selection;
+      sections.push({...current,displayCode:a.code,...shape,...(fileId&&projection?{displaySelection:projection}:{})});
     }else if(!a.services.length&&discipline==='Todas'){
       sections.push({id:a.id,areaId:a.id,displayCode:a.code,name:a.name,street:a.street,
         definitionOnly:true,points:[],discipline:'Sem serviço',customName:true});
@@ -58,7 +60,7 @@ export function sectionShapes(data){
     const area=areas.get(s.areaId);
     const anchor=services.get(area?.anchorSectionId);
     const points=anchor?.points||s.points;
-    const selection=area?area.selection:s.takeoff;
+    const selection=s.displaySelection||(area?area.selection:s.takeoff);
     if(selection)fromCAD.push(area?{id:s.id,takeoff:selection,unit:selection.unit,target:selection.target}:s);
     else if(points.length)shapes.set(s.id,[{points}]);
   }

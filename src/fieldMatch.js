@@ -1,3 +1,4 @@
+import {drawingAreas,drawingGeometry} from './drawingSources.js';
 import {areaRows} from './areaSchema.js';
 import {mapView,sectionShapes} from './sectionMap.js';
 import {visibleBounds} from './planCad.js';
@@ -8,16 +9,17 @@ const validPoint=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1
 
 // Build once per project revision. The same one-shape-per-object rules as the
 // plan apply here, including rejection of stale CAD and hidden axis proposals.
-export function createFieldIndex(data){
+export function createFieldIndex(project,fileId=''){
+  const data=drawingGeometry(project,fileId);
   const reference=data.mapReference;
   const metersPerUnit=['meters','geographic'].includes(reference?.coordinateMode)&&
     Number.isFinite(reference.metersPerUnit)&&reference.metersPerUnit>0?reference.metersPerUnit:null;
-  const rows=areaRows(data),areas=[];
+  const rows=drawingAreas(areaRows(data),fileId),areas=[];
   const obsolete=new Set((data.cadSources||[]).filter(s=>s.supersededBy).map(s=>s.fileId));
   const drawings=[...(data.roads||[]),...(data.lots||[]),...(data.cadDetails||[])]
     .filter(item=>item.points?.length&&!item.source?.supersededBy&&!obsolete.has(item.source?.fileId));
   if(metersPerUnit&&rows.length){
-    const paths=sectionShapes(mapView(data));
+    const paths=sectionShapes(mapView(data,'Todas',null,fileId));
     for(const area of rows){
       const items=paths.get(area.services[0]?.id??area.id);
       if(!items?.length||items.some(s=>!s.points.length||!s.points.every(validPoint)))continue;

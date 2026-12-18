@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {MapPin,LocateFixed,Navigation,Flag,NotebookPen,Crosshair,X,ScanLine,Check} from 'lucide-react';
+import {drawingSources,sourceLabel} from './drawingSources.js';
 import {num,quantityText,sectionMetrics} from './model.js';
 import {resolveCRS} from './geoReference.js';
 import {metricPlan,canLocate,comparePoint,freshFix,geoLabel,mapLocation,pointOnPlan,watchLocation} from './geoRecords.js';
@@ -118,6 +119,9 @@ function AreaResult({data,match,area,choose,begin,useNearest}){
 }
 
 export default function FieldMap({data,context,onSave,onAction,geoFocus,...props}){
+  const drawings=useMemo(()=>drawingSources(data),[data]);
+  const [filterFile,pickFile]=useState(''),[withUrban,showUrban]=useState(true);
+  const source=drawings.find(s=>s.fileId===filterFile),fileId=source?.fileId||'';
   const [ortho,setOrtho]=useState(null),[fix,setFix]=useState(null),[running,setRunning]=useState(false);
   const [error,warn]=useState(''),[target,setTarget]=useState(null),[picking,pick]=useState(false);
   const [record,showRecord]=useState(null),[center,frame]=useState(null),[focusId,focus]=useState(null);
@@ -130,7 +134,7 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,...props
     requestAnimationFrame(()=>tools.current?.parentElement.querySelector('.work-map .map-card')?.scrollIntoView({block:'nearest'}));
   }
   const ref=data.mapReference,crs=resolveCRS(ref),metric=metricPlan(data),gps=canLocate(data);
-  const index=useMemo(()=>createFieldIndex(data),[data]);
+  const index=useMemo(()=>createFieldIndex(data,fileId),[data,fileId]);
   const pins=useMemo(()=>fieldPins(data),[data]);
   const geo=atGPS&&fix?fix:target||fix;
   const comparison=comparePoint(fix,target);
@@ -234,9 +238,17 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,...props
           <Crosshair size={16}/>Centralizar</button>}
         {pins.length>0&&<button type="button" className="btn secondary" aria-pressed={showPins}
           onClick={()=>togglePins(!showPins)}>Registros ({pins.length})</button>}
-        <button type="button" className="btn secondary" onClick={()=>onAction({type:'vision'})}><ScanLine size={16}/>Manny Vision</button>
+        <button type="button" className="btn secondary" onClick={()=>onAction({type:'vision',fileId})}><ScanLine size={16}/>Manny Vision</button>
         <OrthoControls {...{data,context,onSave}} onLayer={setOrtho}/>
       </div>
+      {drawings.length>0&&<div className="field-source">
+        <label>Projeto em foco<select value={fileId} onChange={e=>{pickFile(e.target.value);confirm(null);props.onSelect(null);}}>
+          <option value="">Todos os projetos</option>
+          {drawings.map(d=><option key={d.fileId} value={d.fileId}>{sourceLabel(d)}</option>)}
+        </select></label>
+        {source&&source.discipline!=='urbanismo'&&drawings.some(d=>d.discipline==='urbanismo')&&<label><input type="checkbox" checked={withUrban} onChange={e=>showUrban(e.target.checked)}/>Sobrepor ao urbanístico</label>}
+        {source&&<button type="button" className="btn secondary" onClick={()=>onAction({type:'takeoffFile',fileId,discipline:source.discipline})}>Definir trecho neste projeto</button>}
+      </div>}
       {metric&&!ref.crs&&<FieldReference {...{data,onSave}}/>}
       {!gps&&<p className="field-note">{metric?'GPS indisponível. Confira o datum, o fuso e a origem do arquivo.':'Importe uma planta em metros com referência UTM para usar a localização.'}</p>}
       {running&&!fix&&<p role="status">Aguardando a localização do dispositivo…</p>}
@@ -249,6 +261,6 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,...props
       </div>}
     </section>
     <div className="field-occurrences"><OccurrenceList key={geoFocus?.key} {...{data,context,onAction,onSave,focusId}}/></div>
-    <SectionWorkspace {...props} {...{data,onAction,field}}/>
+    <SectionWorkspace {...props} {...{data,onAction,field,fileId,withUrban}}/>
   </>;
 }

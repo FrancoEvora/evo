@@ -1,12 +1,22 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 3.0.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 3.1.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Projetos por disciplina
+
+Em **Projetos e arquivos**, escolha a disciplina e use **Anexar projeto**. Cadastre o urbanístico como base e os projetos complementares como sobreposições. Confira unidade, projeção e coincidência dos marcos antes de confirmar. A falta de uma projeção declarada exige conferir o alinhamento em planta.
+
+Use **Salvar e definir trecho**. Em **Quantitativos**, selecione a camada e os objetos, confira a medição e dê nome ao trecho. Para tubos desenhados com duas bordas, valide o eixo estimado antes de usar a extensão. A seleção identifica a disciplina, o arquivo e a revisão. A importação por si só não cria trechos. Na planta, escolha **Projeto em foco** e, se quiser, **Sobrepor ao urbanístico**. Consulte o mesmo trecho no planejamento, cronograma, diário e orçamento.
 
 ## Manny Vision
 
 Abra um empreendimento com planta em metros e acesse **Engenharia → Manny Vision** ou use o botão da **Planta da obra**. Em **Projeto**, escolha os traçados em **Camadas**. **Planejamento** usa os trechos definidos em Quantitativos, seus serviços e as medições aprovadas. **Subterrâneo** exibe as redes identificadas em planta, sem indicar profundidade.
 
-Para caminhar por uma obra georreferenciada em UTM, use **Abrir câmera → Ativar GPS**. Confira o raio de precisão e a orientação. O desenho usa uma estimativa da posição, da altura da câmera e do campo de visão. A bússola pode sofrer interferência de veículos, máquinas e ferragens.
+Em **Projeto no Vision**, escolha o arquivo da disciplina. Para isolar um traçado, escolha **Camadas → Camada CAD**. Em uma planta UTM confirmada, **Abrir câmera com GPS** inicia também a localização. Aguarde a posição e confira a quantidade de objetos no quadro.
+
+Se não houver localização ou a bússola não apontar corretamente, use **Posicionar na planta** com a câmera aberta. Marque onde está o tablet e depois um ponto visível do traçado, entre 1 e 180 m. Use o zoom para ajustar. Centralize esse ponto na câmera e toque em **Projetar na câmera**. A orientação fica fixa. Repita se mover ou girar o tablet.
+
+Confira o raio de precisão e a orientação. O desenho usa uma estimativa da posição, da altura da câmera e do campo de visão. A bússola pode sofrer interferência de veículos, máquinas e ferragens.
 
 ### Calibrar a partir de uma posição fixa
 

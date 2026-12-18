@@ -8,7 +8,7 @@ import {validateDiaryAttachments} from './diaryFiles.js';
 import {validateAreaEstimates} from './areaEstimateSchema.js';
 import {validateWorkAreas} from './areaSchema.js';
 import {validateSchedule} from './schedule.js';
-export const disciplines = ['Drenagem','Terraplenagem','Pavimentação','Energia','Paisagismo'];
+export const disciplines = ['Drenagem','Terraplenagem','Pavimentação','Energia','Paisagismo','Água','Esgoto','Sinalização','Sistema viário','Urbanístico','Outros / multidisciplinar'];
 export {units} from './units.js';
 export const uid = () => crypto.randomUUID();
 export const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());

@@ -71,3 +71,8 @@
 .field-reference input[type=checkbox]{min-width:18px;width:18px;height:18px;accent-color:var(--green)}
 .field-reference [role=alert]{color:#883d1d}
 @media(min-width:1001px){.field-side{max-height:max(590px,74dvh)}}
+.field-source{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid #dfe9ee}
+.field-source label{display:flex;align-items:center;gap:8px;max-width:100%;font-weight:600}
+.field-source label:first-child{flex:1 1 290px}
+.field-source select{flex:1;min-width:0;text-overflow:ellipsis;min-height:40px;background:#fafcfd;color:#163747;border:1px solid #ccdce2;border-radius:8px;padding-inline:8px}
+.field-source input{accent-color:#00685a;width:19px;height:19px}

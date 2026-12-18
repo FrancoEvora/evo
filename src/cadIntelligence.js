@@ -11,10 +11,14 @@ export function classifyCadFeature(feature,format,rules=[],discipline='outros'){
  // Rules explicitly chosen for this project are reusable, with geometry compatibility checks.
  if(feature.kind==='structure'||feature.kind==='pipe')return result('reference',feature.kind==='pipe'?'Conduto da rede em planta.':'Posição do dispositivo na rede.',false,feature.semantic||'rede');
  if(feature.properties?.landUse==='institucional'||feature.properties?.landUse==='area_verde')return result('reference','O texto interno indica uso institucional ou área verde. Confira o rótulo.',true,feature.properties.landUse==='area_verde'?'verde':'institucional');
- const learned=['dxf','dwg'].includes(format)?rules.find(r=>r&&normalizeLayer(r.layer)===label&&validCadRole(r.role)):null;
+ // Old unscoped rules are retained for unclassified files. An urbanistic
+ // drawing must not mask a network just because both have a layer named "0".
+ const learned=['dxf','dwg'].includes(format)?rules.find(r=>r&&(r.discipline||'outros')===discipline&&normalizeLayer(r.layer)===label&&validCadRole(r.role)):null;
  if(learned && !(['drenagem','agua','esgoto','energia'].includes(discipline) && ['roads','lots'].includes(learned.role))){
   if(learned.role==='lots'&&!closed)return result('ignore','A regra deste projeto indica lotes, mas este contorno está aberto. Revise.',true);
-  return {...result(learned.role,'Classificação escolhida anteriormente neste projeto.',true),learned:true};
+  // Reusing a display role must not discard the object's network semantics.
+  const semantic=learned.role==='reference'?classifyCadFeature(feature,format,[],discipline).semantic:'';
+  return {...result(learned.role,'Classificação escolhida anteriormente para esta disciplina.',true,semantic),learned:true};
  }
  const network=['drenagem','agua','esgoto','energia'].includes(discipline);
  if((network||['pavimentacao','terraplanagem'].includes(discipline)) && /^(URB|URBANISMO|URBANISTICO)\b/.test(label))return result('ignore','Desenho urbanístico de apoio dentro de uma rede. A base já pode ter outra revisão.',true);
@@ -73,9 +77,11 @@ export function resolveCadRoles(parsed,analysis,{smart=true,overrides={},items={
   return [f.id,ownValue(items,f.id)||ownValue(overrides,group)||fallback];
  }));
 }
-export function mergeCadLayerRules(current=[],overrides={}){
- const map=new Map(current.filter(r=>r&&typeof r.layer==='string'&&validCadRole(r.role)).map(r=>[normalizeLayer(r.layer),{layer:r.layer,role:r.role}]));
- for(const [layer,role] of Object.entries(overrides))if(validCadRole(role))map.set(normalizeLayer(layer),{layer,role});
+export function mergeCadLayerRules(current=[],overrides={},discipline){
+ const key=(layer,scope)=>JSON.stringify([scope||'outros',normalizeLayer(layer)]);
+ const rule=(layer,role,scope)=>scope?{layer,role,discipline:scope}:{layer,role};
+ const map=new Map(current.filter(r=>r&&typeof r.layer==='string'&&validCadRole(r.role)).map(r=>[key(r.layer,r.discipline),rule(r.layer,r.role,r.discipline)]));
+ for(const [layer,role] of Object.entries(overrides))if(validCadRole(role))map.set(key(layer,discipline),rule(layer,role,discipline));
  return [...map.values()].slice(-500);
 }
 export function resolvedCadDecisions(parsed,analysis,roles,overrides={},smart=true,items={}){

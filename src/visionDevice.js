@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {watchLocation} from './geoRecords.js';
+import {sensorRank} from './visionGuide.js';
 import {devicePose} from './visionPose.js';
 
 export function screenRotation(){
@@ -63,9 +64,9 @@ export function useVisionDevice(data,report){
     function update(value,source){
       const time=performance.now(),prev=sensor.current;
       if(!value||!stream.current)return;
-      if(prev&&time-prev.time<1500&&((source!=='native'&&prev.source==='native')||
-        (source==='web'&&!value.absolute&&prev.absolute)))return;
-      sensor.current={...value,source,time};
+      const next={...value,source,time};
+      if(prev&&time-prev.time<1500&&sensorRank(prev)>sensorRank(next))return;
+      sensor.current=next;
       if(!prev||time-last>350){orient(sensor.current);last=time;}
     }
     const native=e=>update(e.detail,'native');
@@ -88,7 +89,7 @@ export function useVisionDevice(data,report){
     };
   },[live]);
 
-  async function open(){
+  async function open(withGPS=false){
     if(!navigator.mediaDevices?.getUserMedia){
       report('A câmera requer o app atualizado ou um navegador com HTTPS. Você também pode abrir uma foto.');return;
     }
@@ -122,6 +123,8 @@ export function useVisionDevice(data,report){
           {width,height,session,fov:readFov(width,height)});
       }
       element.onresize=dimensions;dimensions();
+      // Request location only after video permission has settled on Android.
+      if(withGPS&&!cancel())gps();
       setBusy(false);
     }catch(e){
       if(cancel())return;

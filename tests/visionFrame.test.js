@@ -180,3 +180,71 @@ test('o contorno de controle que cruza o plano da câmera só desenha segmentos 
   nearPair(draw[0].slice(1),[200,50]);
   nearPair(draw.at(-1).slice(1),[0,50]);
 });
+
+test('o raio GPS é circular nos quatro pontos cardeais e nas direções intermediárias',()=>{
+  const fix={easting:233328.18,northing:7923683.495};
+  const world=(x,y)=>[fix.easting+x,fix.northing+y];
+  const area=[1,0,100-fix.easting,0,-1,100+fix.northing,0,0,1];
+  const observation={fix,radius:75};
+  for(const angle of [0,Math.PI/8,Math.PI/6,Math.PI/2,Math.PI,Math.PI*1.5]){
+    const dx=Math.cos(angle),dy=Math.sin(angle),point=r=>world(r*dx,r*dy);
+    const frame=projectFrame(preparePaths([path([point(74.8)],'Caixa'),path([point(75.1)],'Fora'),
+      path([point(74),point(78)],'Tubo')]),area,200,200,observation);
+    assert.deepEqual(frame.objects.map(o=>o.item.id),['Caixa','Tubo']);
+    const [p,q]=frame.objects[1].lines[0];
+    nearPair(p,applyMatrix(area,point(74)));
+    nearPair(q,applyMatrix(area,point(75)));
+    nearPair(inspectPoint(frame,q).ground,point(75));
+    assert.equal(inspectPoint(frame,applyMatrix(area,point(75.01))),null);
+  }
+  const planes=cameraPlanes(area,200,200,observation);
+  assert.equal(clipLine(world(-80,76),world(80,76),planes),null);
+  const [a,b]=clipLine(world(-80,60),world(80,60),planes);
+  nearPair(a,world(-45,60));nearPair(b,world(45,60));
+});
+
+test('câmera dentro de uma via larga reconhece o chão sem inventar limites ou distâncias',()=>{
+  const fix={easting:233328.18,northing:7923683.495};
+  const world=(x,y)=>[fix.easting+x,fix.northing+y];
+  const area=path([world(-8,-10),world(8,-10),world(8,16),world(-8,16)],'Via',true);
+  const open={...area,id:'Linha',closed:false};
+  const outside=path([world(-9,9),world(9,9),world(9,18),world(-9,18)],'Externo',true);
+  const camera={...fix,width:1280,height:720,fov:67,eyeHeight:1.6,pose:manualPose(0,-65)};
+  const h=gpsMatrix(camera),range={fix,radius:75};
+  const frame=projectFrame(preparePaths([area,open,outside]),h,1280,720,range);
+  assert.deepEqual(frame.objects.map(o=>o.item.id),['Via']);
+  const {cover,lines}=frame.objects[0];
+  assert.equal(lines.length,0);
+  nearPair(cover.anchor,[640,360]);
+  const result=inspectPoint(frame,[640,360]);
+  nearPair(result.ground,world(0,1.6/Math.tan(65*Math.PI/180)));
+  assert.equal(result.offset,undefined);
+  assert.equal(result.item,undefined);
+  let fills=0,strokes=0;
+  const ctx={save(){},restore(){},clearRect(){},beginPath(){},moveTo(){},lineTo(){},
+    fill(){fills++;},stroke(){strokes++;}};
+  paintFrame(ctx,frame,{labels:false});
+  assert.equal(fills,1);assert.equal(strokes,0);
+  const line=path([world(-1,1),world(1,1)],'Rede');
+  const mixed=projectFrame(preparePaths([area,line]),h,1280,720,range);
+  assert.equal(inspectPoint(mixed,[640,360]).item.id,'Rede');
+});
+
+test('preenchimento respeita o horizonte, o raio, os marcos e os polígonos côncavos',()=>{
+  const area=path([[-90,-90],[90,-90],[90,90],[-90,90]],'Via',true);
+  const fix={easting:0,northing:0};
+  const frame=projectFrame(preparePaths([area]),sight,200,140,{fix,radius:10});
+  const {cover}=frame.objects[0];
+  for(const [u,v] of cover.pixels){
+    assert.ok(u>=-1e-5&&u<=200.00001&&v>=40.99999&&v<=140.00001);
+  }
+  assert.equal(inspectPoint(frame,[100,20]),null);
+  const concave=path([[-5,-5],[105,-5],[105,105],[90,105],[90,10],[10,10],[10,105],[-5,105]],'Recorte',true);
+  const bounded=projectFrame(preparePaths([area,concave]),flat,100,100,{hull});
+  assert.deepEqual(bounded.objects.map(o=>o.item.id),['Via']);
+  nearPair(bounded.objects[0].cover.anchor,[50,50]);
+  assert.equal(bounded.objects[0].cover.pixels.length,4);
+  for(const [x,y] of bounded.objects[0].cover.pixels)assert.ok(x>=20&&x<=80&&y>=20&&y<=80);
+  const up=gpsMatrix({...fix,width:800,height:600,eyeHeight:1.6,fov:70,pose:manualPose(30,70)});
+  assert.equal(projectFrame(preparePaths([area]),up,800,600,{fix,radius:10}).objects.length,0);
+});

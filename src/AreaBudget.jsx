@@ -2,6 +2,8 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Calculator,CalendarDays,Check,Crosshair,Download,Package,Ruler,Save,Search,Shapes} from 'lucide-react';
 import {csvCell,download,exactMoney,quantityText} from './model.js';
 import {estimateAreas,previewEstimate,setAreaEstimate,setAreaEstimates} from './areaBudget.js';
+import {areaDrawings,areaOrigin,fromDrawing} from './areaDrawings.js';
+import AreaDrawingFilter from './AreaDrawingFilter.jsx';
 import './areaBudget.css';
 
 const priceable=item=>item?.quantity>0&&item.unit&&!item.section?.needsQuantityReview;
@@ -18,17 +20,19 @@ const status=item=>item.complete?'Orçado':item.amount==null?'Pendente':'Parcial
 // Export only the active calculation for each stretch. An estimate using
 // resources must never also count the corresponding unit-price alternative.
 function exportBudget(rows){
-  const lines=[['Ordem','Código','Trecho','Data prevista','Desenho','Camada','Critério','Serviço','Quantidade','Unidade','Preço unitário (R$)','Fonte','Valor estimado (R$)','Situação']];
+  const lines=[['Ordem','Código','Trecho','Data prevista','Desenho','Camada','Critério','Serviço','Quantidade','Unidade','Preço unitário (R$)','Fonte','Valor estimado (R$)','Situação','Revisão do trecho','Desenho da meta','Revisão da meta','Camada da meta']];
   for(const row of rows){
     const {area}=row;
-    const selection=area.selection;
+    const selection=areaOrigin(area);
     const targets=row.mode==='area'?[row]:row.services.length?row.services:[null];
     for(const item of targets){
       const resources=item?.usingResources;
-      lines.push([area.position,area.code,area.name,area.date?.split('-').reverse().join('/'),selection?.file,selection?.layer,
+      const goal=item?.section?.takeoff;
+      lines.push([area.position,area.code,area.name,area.date?.split('-').reverse().join('/'),selection?.file||selection?.name,selection?.layer,
         row.mode==='area'?'Trecho':resources?'Recursos orçados':'Serviço',item?.section?stage(item.section):'',
         priceable(item)?String(item.quantity).replace('.',','):'',item?.unit,resources?'':rateText(item?.rate),
-        resources?'Recursos planejados':item?.source,item?.amount!=null?item.amount.toFixed(2).replace('.',','):'',status(item||row)]);
+        resources?'Recursos planejados':item?.source,item?.amount!=null?item.amount.toFixed(2).replace('.',','):'',status(item||row),
+        selection?.revision,goal?.file,goal?.revision,goal?.layer]);
     }
   }
   download('manny-orcamento-por-trecho.csv','\uFEFF'+lines.map(r=>r.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
@@ -47,7 +51,7 @@ function PriceFields({value,item,onChange}){
   </div>;
 }
 
-function EstimateForm({row,draft,edit,busy,save,onAction}){
+function EstimateForm({row,draft,edit,busy,save,onAction,drawings}){
   const {area,services}=row;
   const f=draft||draftFor(row);
   const update=patch=>edit({...f,...patch});
@@ -72,7 +76,7 @@ function EstimateForm({row,draft,edit,busy,save,onAction}){
       <h2>{area.name}</h2>
       <div className="ab-origin">
         {measured&&<strong><Shapes size={16}/>{quantity(row)}</strong>}
-        {selection&&<span>{[selection.layer,selection.file,selection.revision&&'Rev. '+selection.revision].filter(Boolean).join(' · ')}</span>}
+        {areaOrigin(area)&&<span>{[drawings.describe(areaOrigin(area)),selection?.layer].filter(Boolean).join(' · ')}</span>}
         {date&&<span>Previsto para {date}</span>}
       </div>
     </header>
@@ -96,6 +100,7 @@ function EstimateForm({row,draft,edit,busy,save,onAction}){
           const value=f.services[i];
           return <section className="ab-part" key={item.section.id} aria-label={stage(item.section)}>
             <div className="ab-flex"><h3>{stage(item.section)}</h3><strong>{quantity(item)}</strong></div>
+            {item.section.takeoff&&<p>Meta · {[drawings.describe(item.section.takeoff),item.section.takeoff.layer].filter(Boolean).join(' · ')}</p>}
             {priceable(item)?<PriceFields item={item} value={value} onChange={patch=>update({services:f.services.map((v,n)=>n===i?{...v,...patch}:v)})}/>:
               <button type="button" className="ab-link" onClick={()=>onAction({type:'takeoff',sectionId:item.section.id})}>Conferir quantidade em Quantitativos</button>}
             <div className="ab-subtotal">
@@ -125,6 +130,8 @@ function EstimateForm({row,draft,edit,busy,save,onAction}){
 
 export default function AreaBudget({data,onSave,onAction,focusId,onPricesPending}){
   const {rows,pending,complete,total}=useMemo(()=>estimateAreas(data),[data]);
+  const drawings=useMemo(()=>areaDrawings(data,rows.map(r=>r.area)),[data,rows]);
+  const [fileId,setFileId]=useState('');
   const [selection,select]=useState(focusId),[query,search]=useState(''),[missing,filter]=useState(false);
   const [busy,setBusy]=useState(false),[error,fail]=useState(''),[drafts,store]=useState(new Map());
   const form=useRef(null),currentButton=useRef(null);
@@ -134,14 +141,16 @@ export default function AreaBudget({data,onSave,onAction,focusId,onPricesPending
   },[onPricesPending,drafts.size]);
   const terms=fold(query).split(/\s+/).filter(Boolean);
   const visible=rows.filter(({area,complete})=>{
+    if(!fromDrawing(area,fileId))return false;
     if(missing&&complete)return false;
-    const name=fold([area.code,area.name,area.street,...area.services.map(stage)].join(' '));
+    if(!terms.length)return true;
+    const name=fold([area.code,area.name,area.street,drawings.describe(areaOrigin(area)),...area.services.flatMap(s=>[stage(s),drawings.describe(s.takeoff)])].join(' '));
     return terms.every(word=>name.includes(word));
   });
   const current=visible.find(r=>r.area.id===selection)||visible[0];
   const id=current?.area.id;
   const count=rows.length-pending;
-  useEffect(()=>{select(focusId);search('');filter(false);},[focusId]);
+  useEffect(()=>{select(focusId);search('');filter(false);setFileId('');},[focusId]);
   useEffect(()=>{
     const node=currentButton.current;
     if(!node)return;
@@ -209,6 +218,7 @@ export default function AreaBudget({data,onSave,onAction,focusId,onPricesPending
       <aside className="ab-panel">
         <div className="ab-tools">
           <label><Search size={16}/><input type="search" disabled={busy} aria-label="Buscar trecho ou serviço" placeholder="Trecho ou serviço" value={query} onChange={e=>search(e.target.value)}/></label>
+          <AreaDrawingFilter drawings={drawings} value={fileId} change={setFileId} disabled={busy}/>
           <label><input type="checkbox" disabled={busy} checked={missing} onChange={e=>filter(e.target.checked)}/>Somente pendentes</label>
         </div>
         <div className="ab-list">
@@ -221,10 +231,10 @@ export default function AreaBudget({data,onSave,onAction,focusId,onPricesPending
             </span>
           </button>)}
         </div>
-        {!visible.length&&<div className="ab-empty"><p>Nenhum trecho neste filtro.</p><button type="button" className="ab-link" onClick={()=>{filter(false);search('');}}>Limpar filtros</button></div>}
+        {!visible.length&&<div className="ab-empty"><p>Nenhum trecho neste filtro.</p><button type="button" className="ab-link" onClick={()=>{filter(false);search('');setFileId('');}}>Limpar filtros</button></div>}
       </aside>
       <div ref={form} className="ab-editor">
-        {current&&<EstimateForm key={id} row={current} draft={drafts.get(id)} {...{busy,edit,save,onAction}}/>}
+        {current&&<EstimateForm key={id} row={current} draft={drafts.get(id)} {...{busy,edit,save,onAction,drawings}}/>}
         {error&&<p className="ab-error" role="alert">{error}</p>}
       </div>
     </div>

@@ -1,3 +1,4 @@
+import {drawingAreas,drawingGeometry} from './drawingSources.js';
 import {planToMeters} from './geoReference.js';
 import {metricPlan} from './geoRecords.js';
 import {planCatalog} from './planCad.js';
@@ -66,7 +67,7 @@ function cadPaths(data,mode,represented) {
     if(seen.has(key))continue;
     seen.add(key);
     const label=data.cadAliases?.[item.id]?.name||item.label||item.name||properties?.network||layer;
-    paths.push({id:'cad:'+item.id,label:String(label),kind,kindLabel:visionKindLabels[kind],
+    paths.push({id:'cad:'+item.id,fileId:source?.fileId,label:String(label),kind,kindLabel:visionKindLabels[kind],
       color:colors[kind],layer,closed:!!item.closed||kind==='lots',dash:kind==='viario'||!!source?.classification?.review,
       points:item.points.map(p=>planToMeters(data.mapReference,p))});
   }
@@ -136,10 +137,10 @@ function areaShapes(data,areas){
   };
 }
 
-function areaPaths(data,mode,represented,{discipline='Todas',asOf=today()}){
+function areaPaths(data,mode,represented,{discipline='Todas',asOf=today(),fileId}){
   const state=serviceState(data,asOf);
   const paths=[];
-  const areas=areaRows(data);
+  const areas=drawingAreas(areaRows(data),fileId);
   const shapesFor=areaShapes(data,areas);
   for(const area of areas){
     const services=area.services.filter(s=>discipline==='Todas'||s.discipline===discipline);
@@ -147,12 +148,17 @@ function areaPaths(data,mode,represented,{discipline='Todas',asOf=today()}){
     const states=new Set(services.map(s=>state(s,area.date)));
     const status=['Bloqueado','Em atraso','Pendente','Concluído'].find(s=>states.has(s))||'Sem serviço';
     const service=services.length===1?services[0]:null;
-    for(const [i,shape] of shapesFor(area).entries()){
+    const selections=fileId?[...new Map((services.length?services:[{}]).map(s=>{
+      const t=s.takeoff||area.selection;
+      return [JSON.stringify(t?.items?.map(item=>item.id)),t];
+    })).values()]:[area.selection];
+    let i=0;
+    for(const selection of selections)for(const shape of shapesFor({...area,selection})){
       represented.add(shape.points);
       paths.push({
-        id:'area:'+area.id+':'+i,areaId:area.id,serviceId:service?.id,
+        id:'area:'+area.id+':'+i++,fileId:selection?.fileId,areaId:area.id,serviceId:service?.id,
         label:area.code+' · '+area.name+(shape.estimated?' · Eixo estimado':''),kind:'trecho',kindLabel:visionKindLabels.trecho,
-        layer:area.selection?.layer||'Trechos',discipline:[...new Set(services.map(s=>s.discipline).filter(Boolean))].join(' · '),
+        layer:selection?.layer||'Trechos',discipline:[...new Set(services.map(s=>s.discipline).filter(Boolean))].join(' · '),
         status,color:mode==='planning'?visionStatusColors[status]:colors.trecho,
         closed:!!shape.closed,dash:!services.length||!!shape.estimated,
         points:shape.points.map(p=>planToMeters(data.mapReference,p))
@@ -166,6 +172,7 @@ function areaPaths(data,mode,represented,{discipline='Todas',asOf=today()}){
 // Always return horizontal coordinates in the project's own metric frame.
 export function visionLayers(data,mode='project',options={}){
   if(!metricPlan(data))return [];
+  data=drawingGeometry(data,options.fileId);
   const represented=new Set();
   if(mode==='project'||mode==='underground')return cadPaths(data,mode,represented);
   if(mode!=='planning'&&mode!=='inspection')return [];

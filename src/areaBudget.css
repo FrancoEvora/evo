@@ -21,6 +21,7 @@
 .ab-tools svg{position:absolute;left:10px}
 .ab input{min-width:0;max-width:100%;min-height:42px;font-size:13px;font-weight:460}
 .ab-tools input[type=search]{padding-left:32px;width:100%}
+.ab-tools .area-drawing-filter{width:100%;min-width:0;min-height:42px;font-size:12.5px;text-overflow:ellipsis}
 .ab-tools input[type=checkbox]{min-height:0;width:16px;height:16px;margin:0;accent-color:var(--green)}
 .ab-list{position:relative;max-height:min(62vh,750px);overflow:auto;scrollbar-width:thin}
 .ab-list button{width:100%;background:white;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:11px;text-align:left;color:var(--ink);padding:15px 14px;border:0}

@@ -13,6 +13,7 @@ import {
   scheduleCSV, shiftDay, weeklySchedule
 } from './schedule.js';
 import {commitmentGoal,goalNumber,goalPercent} from './commitmentGoal.js';
+import {areaDrawings,scopeSchedule,serviceOrigin} from './areaDrawings.js';
 import './schedule.css';
 
 const dayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -77,6 +78,7 @@ function Details({row, original, now, close, edit, replan, onAction, data, catal
   const [color,text] = status(row,now);
   const expired = row.end<now;
   const origin = data.schedule.find(r=>r.id===row.originId);
+  const drawing = catalog.drawings.describe(serviceOrigin(catalog.byService.get(row.sectionId),row.section));
   const action = (type,id) => {
     close();
     const extra = type==='entry' ? {team:row.responsible} : type==='diary' ? {filter:'Aguardando'} : {};
@@ -90,6 +92,7 @@ function Details({row, original, now, close, edit, replan, onAction, data, catal
         <span className="sc-flag">{text}</span>
         <button className="text-button" onClick={()=>action('map')}><MapIcon size={15}/>Ver na planta</button>
       </div>
+      {drawing&&<p>Projeto · {drawing}</p>}
       <div className="sc-facts">
         {[['Meta',row.quantity],['Aprovado',row.approved],['A conferir',row.pending],['Falta executar',row.remaining]].map(([label,n])=>
           <div key={label}><span>{label}</span><b>{qty(n,row)}</b>
@@ -103,7 +106,7 @@ function Details({row, original, now, close, edit, replan, onAction, data, catal
       {row.afterDeadline && <p className="sc-alert">A entrega ultrapassa o prazo do serviço em {dateLabel(row.section.deadline)}.</p>}
       {row.reason && <p className="sc-alert">{row.reason}</p>}
       {row.predecessor && <button className="text-button" onClick={()=>action('section',row.predecessor.id)}>
-        {row.waiting?'Ver pré-requisito':'Pré-requisito cumprido'} · {scheduleLabel(catalog,row.predecessor)}<ArrowRight size={14}/>
+        {row.waiting?'Ver pré-requisito':'Pré-requisito cumprido'} · {scheduleLabel(catalog.full,row.predecessor)}<ArrowRight size={14}/>
       </button>}
       {origin && <p>Saldo reprogramado do período de {period(origin)}.</p>}
       {row.transferred>0 && <p>Já foram reprogramados {qty(row.transferred,row)} deste compromisso.</p>}
@@ -149,13 +152,14 @@ function AreaSelect({catalog,area,onChange,label}) {
   </label>;
 }
 
-function AreaReference({area}) {
+function AreaReference({area,drawings}) {
   const selection = area.selection;
   if (!selection) return <span className="sc-reference">{area.street||'Sem seleção vinculada'}</span>;
   const base = areaQuantity(area);
   return <div className="sc-reference">
     <span>Quantidade base <b>{base?num(base.value)+' '+base.unit:'A conferir'}</b></span>
     <span><Layers size={14}/>Camada <b>{selection.layer||'Sem camada'}</b></span>
+    {drawings.describe(selection)&&<span>Trecho · {drawings.describe(selection)}</span>}
   </div>;
 }
 
@@ -165,7 +169,7 @@ function AreaPanel({catalog,area,choose,counts,program,onAction,addService}) {
     <div className="sc-area-head">
       <AreaSelect label="Filtrar por trecho" {...{catalog,area}} onChange={choose}/>
       {area ? <>
-        <AreaReference area={area}/>
+        <AreaReference area={area} drawings={catalog.drawings}/>
         <div className="sc-area-tools">
           <button className="text-button" onClick={()=>onAction({type:'areaMap',id:area.id})}><MapIcon size={16}/>Ver na planta</button>
           <button className="text-button" onClick={()=>onAction({type:'takeoff',areaId:area.id})}><Calculator size={16}/>Quantitativos</button>
@@ -177,12 +181,15 @@ function AreaPanel({catalog,area,choose,counts,program,onAction,addService}) {
       </div>}
     </div>
     {area && <div className="sc-services">
-      {area.services.length===0 && <p>Este trecho ainda não tem serviços. Adicione um serviço para definir a meta e programar a execução.</p>}
+      {area.hiddenServices?<p>O filtro mostra os serviços deste projeto. Selecione todos os projetos para ver os demais.</p>:
+        area.services.length===0 && <p>Este trecho ainda não tem serviços. Adicione um serviço para definir a meta e programar a execução.</p>}
       {area.services.map(s=>{
         const count = counts.get(s.id)||0;
         const name = [s.discipline,s.service!==s.discipline && s.service].filter(Boolean).join(' · ')||s.name;
         return <div key={s.id} className="sc-service">
-          <span><b>{name}</b><small>{[s.responsible,s.deadline&&'Prazo '+dateLabel(s.deadline)].filter(Boolean).join(' · ')}</small></span>
+          <span><b>{name}</b><small>{[s.responsible,s.deadline&&'Prazo '+dateLabel(s.deadline)].filter(Boolean).join(' · ')}</small>
+            {s.takeoff&&<small>Meta · {catalog.drawings.describe(s.takeoff)}</small>}
+          </span>
           <span><b>{s.needsQuantityReview?'Meta a conferir':'Meta de '+qty(s.target,s)}</b>
             <small>{count?count+(count===1?' compromisso':' compromissos')+' na semana':'Sem compromisso na semana'}</small>
           </span>
@@ -242,9 +249,9 @@ function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
   const allowance = scheduleAllowance(data,f,now);
   const section = allowance?.section;
   const progress = !!initial.id && !!scheduleAllowance(data,initial,now)?.period.reported;
-  const option = s=>({value:s.id,label:[scheduleLabel(catalog,s),s.street].filter(Boolean).join(' · ')});
+  const option = s=>({value:s.id,label:[scheduleLabel(catalog.full,s),s.street].filter(Boolean).join(' · ')});
   const options = services.map(option);
-  const predecessors = catalog.services.filter(s=>s.id!==f.sectionId).map(option);
+  const predecessors = catalog.full.services.filter(s=>s.id!==f.sectionId).map(option);
   const days = dayCount(f.start>now?f.start:now,f.end);
   const goal=commitmentGoal(removing?initial:f,section?.target);
   const unchanged=!!initial.id&&initial.quantity===goal.quantity&&initial.start===f.start&&initial.end===f.end;
@@ -288,15 +295,16 @@ function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
       <>
         {f.id || f.originId ? <h3>{scheduleLabel(catalog,section)}</h3> : <>
           <AreaSelect label="Trecho" {...{catalog,area}} onChange={changeArea}/>
-          {area && <AreaReference area={area}/>}
+          {area && <AreaReference area={area} drawings={catalog.drawings}/>}
           {options.length ? field('sectionId','Serviço',{options,required:true}) : <div className="sc-hint">
-            <b>Este trecho ainda não tem serviços.</b>
+            <b>{area?.hiddenServices?'Nenhum serviço deste projeto no trecho.':'Este trecho ainda não tem serviços.'}</b>
             <button type="button" className="text-button" onClick={()=>{close();addService(area);}}><Plus size={16}/>Adicionar serviço</button>
           </div>}
         </>}
         {!!options.length && <>
         {section && <div className="sc-hint">
           <b>{allowance.overlap?'Intervalo já reservado':qty(allowance.maximum,section)+' disponíveis para a meta · '+goalPercent(allowance.maximum,section.target)+' do serviço'}</b>
+          {section.takeoff&&<span>Meta · {catalog.drawings.describe(section.takeoff)}</span>}
           <span>{qty(section.target,section)} previstos · {qty(allowance.approved,section)} aprovados · {qty(allowance.pending,section)} a conferir · {qty(allowance.reserved,section)} em outros compromissos</span>
           {allowance.period.reported>0 && <span>A meta inclui {qty(allowance.period.reported,section)} já lançados neste intervalo.</span>}
           {allowance.average!=null && <span>Média do serviço de {qty(allowance.average,section)}/dia nos dias com medição aprovada.</span>}
@@ -316,7 +324,7 @@ function Editor({initial,data,close,save,now,catalog,areaId,addService}) {
         {rhythm>0 && <p>Ritmo mínimo de <b>{qty(rhythm,section)}/dia</b> em {days} {days===1?'dia corrido':'dias corridos'}.
           {Number(f.capacity)>0 && rhythm>Number(f.capacity) && ' A capacidade informada é insuficiente.'}</p>}
         {allowance?.overlap ? <p className="sc-alert">Já há compromisso para este serviço em {period(allowance.overlap)}.</p> :
-          allowance?.shared && <p className="sc-alert">{f.responsible} também responde por {scheduleLabel(catalog,data.sections.find(s=>s.id===allowance.shared.sectionId))} em {period(allowance.shared)}. Confira a disponibilidade.</p>}
+          allowance?.shared && <p className="sc-alert">{f.responsible} também responde por {scheduleLabel(catalog.full,data.sections.find(s=>s.id===allowance.shared.sectionId))} em {period(allowance.shared)}. Confira a disponibilidade.</p>}
         {section?.blocked && <p className="sc-alert">Impedimento do serviço · {section.blockReason || 'Consulte o cadastro do serviço.'}</p>}
         <label className="check"><input type="checkbox" checked={!!f.blocked} onChange={e=>change({...f,blocked:e.target.checked})}/>Impedimento neste compromisso</label>
         {f.blocked && field('reason','Motivo do impedimento',{required:true,placeholder:'O que precisa ser liberado?'})}
@@ -358,11 +366,18 @@ export default function Schedule({data,onSave,onAction:navigate,focusId,initialF
   const [initial,edit] = useState(null);
   const [message,notify] = useState('');
   const week = useMemo(()=>weeklySchedule(data,now,anchor),[data,now,anchor]);
-  const catalog = useMemo(()=>scheduleCatalog(areaRows(data)),[data]);
+  const [fileId,setFileId] = useState('');
+  const full = useMemo(()=>scheduleCatalog(areaRows(data)),[data]);
+  const drawings = useMemo(()=>areaDrawings(data,full.areas),[data,full]);
+  const catalog = useMemo(()=>({
+    ...(fileId?scheduleCatalog(scopeSchedule(full.areas,fileId)):full),
+    drawings,full
+  }),[full,drawings,fileId]);
   const [areaId,setAreaId] = useState('');
   const {area,services,owners,counts,rows,total,summary} = scheduleView(week,catalog,areaId,owner,filter,now);
   const clear = () => {setFilter('Todos');setOwner('');};
   const choose = id => {setAreaId(id);clear();notify('');};
+  const selectDrawing = id => {setFileId(id);choose('');select(null);};
   const jump = date => {if(date){setAnchor(date);clear();notify('');}};
   const row = rows.find(r=>r.id===selected);
   const firstAction = catalog.areas.length?'Adicionar serviço':'Definir trecho';
@@ -381,8 +396,9 @@ export default function Schedule({data,onSave,onAction:navigate,focusId,initialF
     edit({sectionId:section.id,start,end:start<now?now:start,responsible:section.responsible||''});
   };
   useEffect(()=>{
-    const target = scheduleFocus(catalog,focusId,data.schedule);
+    const target = scheduleFocus(full,focusId,data.schedule);
     if (!target) return;
+    setFileId('');
     choose(target.areaId);
     select(target.commitment?.id || null);
     edit(null);
@@ -414,7 +430,7 @@ export default function Schedule({data,onSave,onAction:navigate,focusId,initialF
   };
   const defaultStart = week.end<now ? now : week.start>now ? week.start : now;
   return <section ref={top} className="sc" aria-label="Planejamento da obra">
-    <AreaCalendar {...{data,catalog,area,choose,busy,onAction,notice}} onSave={persist} onDirty={setDirty}/>
+    <AreaCalendar {...{data,catalog,area,choose,busy,onAction,notice,fileId,selectDrawing}} onSave={persist} onDirty={setDirty}/>
     <h2 className="sc-week-heading">Programação semanal</h2>
     {!!catalog.areas.length && <AreaPanel {...{catalog,area,choose,counts,addService,onAction}} program={id=>create(defaultStart,id)}/>}
     <div className="sc-command">

@@ -54,6 +54,8 @@ function Metric({label,value,detail,icon:Icon,accent=false}){return <div classNa
 function Empty({title,body,action}){return <div className="empty"><FolderOpen size={32}/><h3>{title}</h3><p>{body}</p>{action}</div>;}
 function Auth({close,user,onSignedOut,signedIn}){const [mode,setMode]=useState('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');return <Modal title={user?'Sua conta Évora':'Acessar Manny Obras'} subtitle={user?user.email:'Entre para salvar projetos reais e acessá-los em outros dispositivos.'} onClose={close}>{user?<><div className="info-box"><ShieldCheck/>Seus projetos são privados e vinculados à sua conta. A demonstração é independente.</div><button className="btn secondary full" onClick={async()=>{await cloud.auth.signOut();onSignedOut();close();}}>Sair da conta</button></>:<form onSubmit={async e=>{e.preventDefault();setBusy(true);setMessage('');try{if(!cloud)throw Error('O acesso em nuvem ainda não foi configurado.');const {error,data}=mode==='login'?await cloud.auth.signInWithPassword({email,password}):await cloud.auth.signUp({email,password,options:window.MannyAndroid?{}:{emailRedirectTo:window.location.origin}});if(error)throw error;if(data.session)signedIn();else setMessage('Conta solicitada. Confira a confirmação no seu e-mail e depois entre com sua senha.');}catch(e){setMessage(e.message==='Invalid login credentials'?'E-mail ou senha incorretos.':e.message);}finally{setBusy(false);}}}><label className="field"><span>E-mail</span><input autoComplete="email" type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="field"><span>Senha</span><input autoComplete={mode==='login'?'current-password':'new-password'} type="password" minLength="8" required value={password} onChange={e=>setPassword(e.target.value)}/></label><p className="form-hint">Use sua conta de gestão Évora ou cadastre uma conta. Projetos desta versão são privados por usuário.</p>{message&&<p className="info-box" role="status">{message}</p>}<button className="btn primary full" disabled={busy}>{busy?<Loader2 className="spin" size={16}/>:<LogIn size={16}/>} {mode==='login'?'Entrar':'Criar conta'}</button><button type="button" className="text-button full" onClick={()=>{setMode(mode==='login'?'signup':'login');setMessage('');}}>{mode==='login'?'Ainda não tenho conta':'Já tenho uma conta'}</button></form>}</Modal>;}
 function App(){
+ const cadDiscipline=useRef('');
+ const [sourceRequest,setSourceRequest]=useState(null);
  const [geoFocus,setGeoFocus]=useState(null);
  const [data,setData]=useState(loadDemo),[view,setView]=useState('overview'),[selected,setSelected]=useState('D01'),[discipline,setDiscipline]=useState('Todas'),[technical,setTechnical]=useState(false),[menu,setMenu]=useState(false),[dialog,setDialog]=useState(null),[user,setUser]=useState(null),[projects,setProjects]=useState([]),[row,setRow]=useState(null),[saving,setSaving]=useState(false),[toast,setToast]=useState(null),[background,setBackground]=useState(null),[scope,setScope]=useState('Todos'),[diaryFilter,setDiaryFilter]=useState('Todos'),[drawRequest,setDrawRequest]=useState(0);const uploadRef=useRef(null),uploadRole=useRef('roads'),cadRef=useRef(null),backupRef=useRef(null),lock=useRef(false);
  const [scheduleFilter,filterPlan]=useState('Todos'),[scheduleDay,openDay]=useState(),[focusId,focus]=useState(null),[workDay,setWorkDay]=useState(today),[diarySection,setDiarySection]=useState(null);
@@ -293,9 +295,11 @@ function App(){
    if(user)setDialog(draft);
    else{intent.current=draft;setDialog({type:'auth'});}
  }
- function go(v,refresh=true){setGeoFocus(null);if(refresh&&v==='directory'&&user&&!lock.current)loadProjects();focus(null);filterPlan('Todos');openDay(undefined);setDrawRequest(0);setView(v);setMenu(false);setScope('Todos');setDiscipline('Todas');setDiarySection(null);setDiaryFilter('Todos');setWorkDay(today());window.scrollTo(0,0);}
- function onAction({type,id,sectionId,areaId,filter,team,day,discipline:category,objectName,geo,comparison,vision}){
+ function go(v,refresh=true){setSourceRequest(null);setGeoFocus(null);if(refresh&&v==='directory'&&user&&!lock.current)loadProjects();focus(null);filterPlan('Todos');openDay(undefined);setDrawRequest(0);setView(v);setMenu(false);setScope('Todos');setDiscipline('Todas');setDiarySection(null);setDiaryFilter('Todos');setWorkDay(today());window.scrollTo(0,0);}
+ function onAction({type,id,fileId,sectionId,areaId,filter,team,day,discipline:category,objectName,geo,comparison,vision}){
    if(keepDrafts())return;
+   if(type==='vision'&&fileId){go('vision');setSourceRequest({fileId});return;}
+   if(type==='takeoffFile'){go('define');setSourceRequest({fileId,discipline:category});return;}
    if(type==='geoMap'){go('map');setGeoFocus({geo,project:row?.id,key:uid()});return;}
    if(type==='occurrence')return setDialog({type,geo,areaId,comparison,vision});
    if(['standalone','attach','reject'].includes(type))return setDialog({type,id,geo});
@@ -373,9 +377,9 @@ function App(){
  setDialog(null);notify('Registro salvo com sucesso.');}
  async function review(id,state){const e=data.entries.find(e=>e.id===id);if(!e||e.state!=='pending'||saving)return;try{await save({...data,entries:data.entries.map(e=>e.id===id?{...e,state,reviewedAt:new Date().toISOString(),reviewer:user?.email||'Demonstração'}:e)},`Execução ${e.activity||id} ${state==='approved'?'aprovada':'rejeitada'}`);notify('Conferência registrada.');}catch(e){notify(e.message,true);}}
  function exportReport(){const rows=[['Trecho','Rua','Disciplina','Etapa','Unidade','Previsto','Informado','Aprovado','Orçamento','Incorrido','Pago','A pagar','Para concluir','Previsão final'],...filtered.map(s=>{const m=sectionMetrics(data,s);return [s.name,s.street,s.discipline,s.service||'',s.unit,s.target,m.reported,m.approved,m.budget,m.actual,m.paid,m.payable,m.remaining,m.forecast];})];download('manny-obras-relatorio.csv','\uFEFF'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');notify('Relatório exportado.');}
- function chooseCadFile(){cadRef.current.click();}
- function readCadFiles(files){setDialog({type:'cad-batch',files});}
- async function saveCadBatch({next,steps}){
+ function chooseCadFile(value){cadDiscipline.current=typeof value==='string'?value:'';cadRef.current.click();}
+ function readCadFiles(files,discipline=''){setDialog({type:'cad-batch',files,discipline});}
+ async function saveCadBatch({next,steps,takeoffFile}){
   if(!user||!row||data.demo)throw Error('Abra um projeto real na sua conta para importar.');
   validateData(next);
   const storage=cloud.storage.from('manny-files');
@@ -386,7 +390,9 @@ function App(){
   }
   const total=field=>steps.reduce((sum,step)=>sum+step.counts[field],0);
   await save(next,'Importação CAD · '+steps.map(step=>step.record.name).join(', ')+' · '+total('roads')+' eixos, '+total('lots')+' lotes, '+total('reference')+' referências');
-  go('map');setSelected(null);setDiscipline('Todas');setDialog(null);
+  setSelected(null);setDialog(null);
+  if(takeoffFile){onAction(takeoffFile);notify('Projeto salvo. Marque os objetos do trecho.');return;}
+  go('map');
   notify('Planta atualizada. Use “Definir trecho na planta” para selecionar os objetos.');
  }
  async function useOriginal(doc,read=false){
@@ -417,7 +423,7 @@ function App(){
   go('projects');notify('Original guardado com acesso privado.');
  }
  async function importFile(event,kind){const files=Array.from(event.target.files||[]),file=files[0];event.target.value='';if(!file)return;try{
-  if(kind==='cad'){readCadFiles(files);return;}
+  if(kind==='cad'){readCadFiles(files,cadDiscipline.current);cadDiscipline.current='';return;}
   if(kind!=='backup'){
    let drawings;
    if(nativeFormat(file.name)==='zip'){
@@ -451,7 +457,7 @@ function App(){
   {loading&&<div className="project-info" role="status">Carregando empreendimentos…</div>}
   {view!=='vision'&&<Heading data={active} {...{view,go,exportReport}} register={()=>newEntry()} create={openCreateProject} addSection={()=>go('define')} importDrawings={chooseCadFile}/>}
   {view==='vision'&&<React.Suspense fallback={<div role="status">Abrindo Manny Vision…</div>}>
-    <Vision key={row?.id||'demo'} {...{data,onSave,onAction}} context={attachmentContext} dialogOpen={!!dialog}/>
+    <Vision initialFile={sourceRequest?.fileId} key={row?.id||'demo'} {...{data,onSave,onAction}} context={attachmentContext} dialogOpen={!!dialog}/>
   </React.Suspense>}
   {view==='directory'&&<Projects projects={projects} activeId={row?.id} user={user} busy={loading||saving}
     onOpen={id=>openProject(id,'projects')} onCreate={openCreateProject} onLogin={auth}
@@ -462,7 +468,7 @@ function App(){
     <Schedule onDatesPending={setPendingDates} key={row?.id||'demo'} {...viewProps} initialFilter={scheduleFilter} initialDay={scheduleDay}/>
   </React.Suspense>}
   {(view==='takeoff'||view==='define')&&<React.Suspense fallback={<div className="project-info" role="status">Abrindo a seleção de objetos…</div>}>
-    <Takeoff defining={view==='define'} key={view+'-'+(row?.id||'demo')} {...viewProps}/>
+    <Takeoff sourceRequest={sourceRequest} defining={view==='define'} key={view+'-'+(row?.id||'demo')+'-'+(sourceRequest?.fileId||'')} {...viewProps}/>
   </React.Suspense>}
   {view==='budget'&&<React.Suspense fallback={<div className="project-info" role="status">Calculando estimativas…</div>}>
     <AreaBudget onPricesPending={setPendingPrices} key={row?.id||'demo'} {...viewProps}/>
@@ -483,7 +489,7 @@ function App(){
    <Diary key={(row?.id||'demo')+'-'+data.entries.length} data={active}
      {...{onAction,attachmentContext,diarySection,setDiarySection,diaryFilter,setDiaryFilter,saving,review}}/>
  </React.Suspense>}
- {view==='projects'&&<ProjectHub key={row?.id||'demo'} data={data} connection={connection} canEdit={!!row&&!!user}
+ {view==='projects'&&<ProjectHub onAction={onAction} key={row?.id||'demo'} data={data} connection={connection} canEdit={!!row&&!!user}
    row={row} busy={saving||loading} onSave={manualSave} onEdit={()=>setDialog({type:'project',edit:true})}
    onDirectory={()=>go('directory')} onTrash={()=>setDialog({type:'trash',project:row})}
    onFile={(file,restore=false)=>setDialog({type:'trash',file,restore})}
@@ -492,7 +498,7 @@ function App(){
    restore={()=>backupRef.current.click()} guide={()=>setDialog({type:'cad-guide'})}
    read={doc=>useOriginal(doc,true)} download={doc=>useOriginal(doc)} aps={file=>setDialog({type:'aps',file})}
    define={()=>go('define')} openMap={()=>go('map')} measure={()=>go('takeoff')}/>}
- <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 3.0.0</span></footer>
+ <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 3.1.0</span></footer>
  </main></div>
  {view!=='vision'&&<FieldNav view={view} go={navigate} menu={()=>setMenu(true)}/>}
  <input type="file" ref={cadRef} className="hidden" multiple accept=".dwg,.xml,.landxml,.dxf" onChange={e=>importFile(e,'cad')}/>
@@ -502,7 +508,7 @@ function App(){
    onSubmit={saveDiary} onClose={()=>!saving&&setDialog(null)}/>}
  {dialog?.type==='aps'&&row&&<ApsDialog file={dialog.file} data={data} onSetup={()=>{setDialog(null);go('autodesk');}} projectId={row.id} onClose={()=>setDialog(null)}/>}
  {dialog?.type==='cad-guide'&&<ImportGuide onClose={()=>setDialog(null)} onChoose={()=>{setDialog(null);chooseCadFile();}} onExample={openCadExample}/>}
- {dialog?.type==='cad-batch'&&<CadBatch files={dialog.files} data={data} owner={user?.id} project={row?.id} onSave={saveCadBatch} onClose={()=>!saving&&setDialog(null)} onCreateProject={openCreateProject}/>}
+ {dialog?.type==='cad-batch'&&<CadBatch discipline={dialog.discipline} files={dialog.files} data={data} owner={user?.id} project={row?.id} onSave={saveCadBatch} onClose={()=>!saving&&setDialog(null)} onCreateProject={openCreateProject}/>}
  </React.Suspense>
  <input type="file" ref={uploadRef} className="hidden" accept={uploadRole.current==='roads'?'.dwg':NATIVE_ACCEPT} onChange={e=>importFile(e,'source')}/><input type="file" ref={backupRef} className="hidden" accept=".json" onChange={e=>importFile(e,'backup')}/>
  {dialog?.type==='autodesk'&&<AutodeskInfo hasProject={!!row} onClose={()=>setDialog(null)} onUpload={()=>{setDialog(null);if(row)chooseNativeFile('roads');else openCreateProject();}}/>}

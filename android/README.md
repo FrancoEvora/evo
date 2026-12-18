@@ -1,4 +1,4 @@
-# Manny Obras 3.0.0 no Android
+# Manny Obras 3.1.0 no Android
 
 O aplicativo híbrido inclui a interface web compilada no APK. A conta, os empreendimentos e os anexos privados usam o projeto Supabase da compilação. É preciso ter internet para entrar, consultar e salvar na nuvem. Abra a mesma obra e toque em **Atualizar obra** para obter as mudanças salvas no outro aparelho. Enquanto o aplicativo estiver aberto, conclua o lançamento antes de alternar de dispositivo.
 
@@ -7,6 +7,10 @@ No Galaxy Tab S6, mantenha o Android System WebView atualizado. Abra o APK assin
 ## Manny Vision
 
 Abra a obra e entre no Manny Vision. Ao ativar o vídeo, autorize a câmera enquanto o aplicativo estiver em uso. Para mudar essa escolha, abra **Configurações → Aplicativos → Manny Obras Campo → Permissões → Câmera**. A câmera também pode ser solicitada ao tirar uma foto do diário. A galeria e o seletor de documentos funcionam independentemente dessa permissão.
+
+Em **Projeto no Vision**, escolha o arquivo da disciplina. Para isolar um traçado, escolha **Camadas → Camada CAD**. Em uma planta UTM confirmada, **Abrir câmera com GPS** inicia também a localização. Aguarde a posição e confira a quantidade de objetos no quadro.
+
+Se não houver localização ou a bússola não apontar corretamente, use **Posicionar na planta** com a câmera aberta. Marque onde está o tablet e depois um ponto visível do traçado, entre 1 e 180 m. Use o zoom para ajustar. Centralize esse ponto na câmera e toque em **Projetar na câmera**. A orientação fica fixa. Repita se mover ou girar o tablet.
 
 Use a lente traseira. A sobreposição serve para orientação visual. Faça a calibração com pontos de controle da obra, confira um ponto independente e repita o ajuste ao mudar de posição ou enquadramento. Metal, veículos e equipamentos podem desviar a bússola. A estimativa do campo de visão depende dos metadados da lente e pode variar com o recorte do vídeo. Uma referência relativa pode derivar com o tempo. Use os instrumentos topográficos adequados para locação e verificação de cotas.
 
@@ -40,7 +44,7 @@ Assine com a chave de distribuição mantida pela empresa. Informe o caminho em 
 
 ```bash
 tools="$ANDROID_HOME/build-tools/35.0.0"
-apk=/tmp/Manny-Obras-Campo-3.0.0.apk
+apk=/tmp/Manny-Obras-Campo-3.1.0.apk
 "$tools/apksigner" sign --ks "$KEYSTORE" --out "$apk" /tmp/Manny-unsigned.apk
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/zipalign" -c 4 "$apk"
