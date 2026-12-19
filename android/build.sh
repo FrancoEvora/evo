@@ -51,7 +51,7 @@ xml.write(tmp/'AndroidManifest.xml',encoding='utf-8',xml_declaration=True)
 (tmp/'gen'/'CaptureAuthority.java').write_text(
     'package br.com.evora.mannyobras; final class CaptureAuthority { static final String NAME = "' + provider + '"; }')
 paths = [f for f in dist.rglob('*') if f.is_file() or f.is_symlink()]
-names = ('index.html','icon.svg','manifest.webmanifest','font-licenses.txt','acad-ts-LICENSE.txt')
+names = ('index.html','icon.svg','manifest.webmanifest','font-licenses.txt','acad-ts-LICENSE.txt','three-LICENSE.txt')
 hosts = set()
 public_key = False
 for f in paths:

@@ -1,6 +1,18 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 3.2.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 4.0.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Manny VDC
+
+Em **Mais → Manny VDC** no tablet ou **Gestão → Manny VDC** na web, selecione a obra e o cenário. Para testar sem alterar dados de campo, selecione **Jardins de Évora · Demo** e compare o plano vigente, a sequência das redes antes da pavimentação e o reforço de equipes. Os dados da demo ficam no dispositivo. Em obras reais, use a mesma conta nas duas versões. Salve a edição e atualize a obra antes de alternar de aparelho.
+
+1. Em **Projetos e arquivos**, confira o desenho e a referência espacial de cada disciplina. Em **Quantitativos**, selecione as geometrias, nomeie e ordene os trechos, vincule serviços e confira as unidades. Defina compromissos, custos e recursos. O VDC usa esses vínculos e mantém a execução avulsa separada.
+2. Em **Modelo 3D**, filtre arquivos e disciplinas, gire, aproxime e toque em um elemento. Confira o perfil e ajuste dimensões e cotas de estudo. Para um terreno, use uma superfície triangulada LandXML no mesmo sistema métrico e confirme a sobreposição. Confira a procedência das cotas. A edição vale para o modelo e preserva as análises de interferências e o desenho original. A simulação 4D usa as datas do cenário ou da linha de base sobre a geometria da revisão atual.
+3. Em **Cenários e caminho crítico**, crie ou duplique uma alternativa. Teste datas de liberação, dependências término-início, ritmo, duração, equipes, diárias e mobilização. O cálculo usa dias corridos, saldo após medições aprovadas e produtividade linear por equipe. Confira os prazos provisórios e os bloqueios. Uma atividade sem folga é crítica. A equipe de planejamento decide como resolver os conflitos de alocação.
+4. Em **Produção**, confira o pico de equipes, as esperas, a demanda de equipamento e os materiais previstos. Em **Histórico**, use os dias com medição aprovada de um serviço de mesma disciplina e unidade para simular outro ritmo. Os apontamentos são a fonte do consumo informado.
+5. Em **Fluxo de caixa**, informe a data e o saldo de abertura, as entradas e o prazo de pagamento. Confira despesas, avulsas e medições já provisionadas. O cálculo considera as datas registradas e distribui o custo ainda previsto pelo período de execução. Faça a conciliação das avulsas já pagas ou cobertas por despesas. Confira o menor saldo diário mesmo no agrupamento mensal. A comparação aplica as condições de caixa atuais aos dois planos.
+6. Em **Visão geral**, estabeleça metas de prazo, orçamento e equipes. **Aprovar linha de base** registra uma referência com autor, data e justificativa. Em **Linhas de base**, compare prazo e custo com a aprovação atual ou com uma anterior. Uma aprovação preserva o cronograma de campo. Para emitir compromissos de execução, atualize **Planejamento**.
+7. Em **Decisões e qualidade**, acompanhe decisões ICE, inspeções e ensaios, responsáveis, prazos e evidências. Em **As built**, registre pontos executados e compare coordenadas e cotas com o projeto. Use levantamento conferido para aceitação. A atualização do modelo depende de dados inseridos pela equipe.
 
 ## Como testar em Jardins de Évora
 

@@ -1,0 +1,58 @@
+.vpr{display:grid;gap:15px;min-width:0;grid-template-columns:minmax(0,1fr);color:#183546;font-size:13px}
+.vpr button,.vpr input,.vpr select{font:inherit}
+.vpr button{cursor:pointer}
+.vpr button:disabled{opacity:.4;cursor:default}
+.vpr .vpr-head,.vpr h2,.vpr-mode,.vpr-controls,.vpr .vpr-head label,.vpr-cards span,.vpr-link{display:flex;align-items:center;gap:8px}
+.vpr .vpr-head{flex-wrap:wrap;justify-content:space-between;gap:12px}
+.vpr .vpr-head>*:first-child{margin-right:auto}
+.vpr h2{font-size:16px;letter-spacing:-.3px;margin:0}
+.vpr p,.vpr small{line-height:1.5;color:#587080;font-size:12px}
+.vpr p{margin:4px 0 0}
+.vpr .vpr-box,.vpr-cards button,.vpr-empty{background:white;border:1px solid #d7e3e8;border-radius:12px;min-width:0}
+.vpr .vpr-box{padding:17px}
+.vpr-empty{padding:24px;text-align:center}
+.vpr .vpr-mode{background:#edf3f6;border-radius:9px;gap:0;padding:3px}
+.vpr .vpr-mode button,.vpr .vpr-controls button,.vpr .vpr-controls input,.vpr .vpr-head select{border:1px solid #d7e3e8;border-radius:7px;background:#fff;height:38px;min-height:38px;width:auto;padding:0 10px;color:inherit;font-size:12px;font-weight:600}
+.vpr .vpr-controls button{display:grid;place-items:center}
+.vpr .vpr-controls input{max-width:148px}
+.vpr .vpr-mode button{border-color:transparent;background:transparent;color:#536c7c}
+.vpr .vpr-mode button[aria-pressed=true]{color:#006a59;box-shadow:0 1px 4px #0001;background:#fff}
+.vpr-scroll{overflow:auto;min-width:0;scrollbar-width:thin}
+.vpr-chart{display:flex;align-items:stretch;width:100%;height:180px;position:relative;margin-top:10px}
+.vpr .vpr-chart button{position:relative;flex:1;min-width:0;max-width:105px;display:flex;flex-direction:column;align-items:center;background:none;gap:3px;color:inherit;border:0;padding:33px 0 0;border-radius:8px}
+.vpr .vpr-chart button:hover{background:#f5f8fa}
+.vpr .vpr-chart button[aria-pressed=true]{background:#e7f5ef;color:#006653}
+.vpr .vpr-bar{height:95px;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #c3d3dc}
+.vpr-bar i{display:block;width:52%;max-width:44px;border-radius:5px 5px 0 0;background:#a4bbc9;position:relative}
+.vpr .vpr-chart button[aria-pressed=true] i{background:#068672}
+.vpr .vpr-chart .over i{background:#ee9762}
+.vpr .vpr-chart .over[aria-pressed=true] i{background:#bf5534}
+.vpr-bar b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding:2px 4px;font-size:12px;font-style:normal;background:#fff;border-radius:4px;z-index:1}
+.vpr-chart strong,.vpr .vpr-chart small{font-size:11px}
+.vpr-chart strong{margin-top:6px}
+.vpr-line{position:absolute;pointer-events:none;left:0;right:0;border-top:1px dashed #ca6d40}
+.vpr-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.vpr .vpr-cards button{display:grid;grid-template-rows:auto 1fr auto;gap:8px;padding:14px;text-align:left;overflow-wrap:anywhere;color:#153246}
+.vpr .vpr-cards button[aria-pressed=true],.vpr .vpr-cards button:hover{border-color:#0a8069;background:#f4faf8;box-shadow:inset 0 -2px #0d826d}
+.vpr .vpr-cards button span{color:#486374;font-size:12px;font-weight:600}
+.vpr .vpr-cards svg{flex:none;color:#08725f}
+.vpr-cards b{align-self:center;font-size:clamp(16px,1.42vw,22px);letter-spacing:-.035em}
+.vpr .vpr-red,.vpr em{color:#a64027}
+.vpr .vpr-warn{background:#fff2d8;border-radius:8px;margin:0;padding:10px 15px;color:#80510f}
+.vpr .vpr-scroll table{width:100%;border-spacing:0;border-collapse:collapse;min-width:600px;margin:12px 0 0}
+.vpr .vpr-scroll td,.vpr .vpr-scroll th{font-size:12px;text-align:right;padding:12px 9px;color:inherit;white-space:nowrap;line-height:1.4;border-bottom:1px solid #e4ecf0}
+.vpr .vpr-scroll th{background:#f0f5f7;color:#4c6575;font-weight:600;letter-spacing:0;text-transform:none}
+.vpr .vpr-scroll :is(td,th):first-child{text-align:left;min-width:190px;max-width:320px;white-space:normal;overflow-wrap:anywhere}
+.vpr td small,.vpr td em{display:block;margin-top:4px;font-style:normal;font-size:11px}
+.vpr .vpr-link{font-weight:600;color:#006a59;line-height:1.5;border:none;padding:0;background:none;text-align:left;overflow-wrap:anywhere;min-height:30px}
+.vpr-link svg{flex:none}
+.vpr-link:hover{text-decoration:underline}
+.vpr details{margin-top:14px;font-size:12px}
+.vpr details p{padding-top:5px}
+.vpr summary{font-weight:600;cursor:pointer}
+@media(max-width:1050px){.vpr-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.vpr .vpr-cards button{padding:12px}.vpr .vpr-head>div:first-child{flex-basis:100%}}
+@media(max-width:580px){.vpr .vpr-box{padding:11px}.vpr .vpr-head{gap:7px}.vpr .vpr-cards button{padding:10px}.vpr .vpr-controls{gap:5px}.vpr .vpr-cards span,.vpr .vpr-cards small{font-size:11px}.vpr .vpr-head h2{font-size:14px}.vpr .vpr-mode button{padding:0 7px}.vpr .vpr-cards b{font-size:15px}.vpr .vpr-chart{margin-top:5px}.vpr .vpr-controls input{max-width:135px}}
+.vpr .vpr-date{display:flex;position:relative}
+.vpr .vpr-controls .vpr-date input{width:134px;max-width:134px}
+.vpr .vpr-date span{position:absolute;inset:5px 32px 5px 5px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;pointer-events:none;background:white}
+.vpr .vpr-date:focus-within span{display:none}

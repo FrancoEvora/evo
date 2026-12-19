@@ -1,3 +1,4 @@
+import {detachRecordFiles} from './vdcRecords.js';
 import {validateDiaryAttachments} from './diaryFiles.js';
 
 export function checkExecutionDate(date,latest){
@@ -80,6 +81,7 @@ export function openDiary(data){
 // from the original project or silently link a copy to another owner.
 export function detachDiaryFiles(data){
   const {orthophoto,...portable}=data;
+  if(portable.vdc)portable.vdc=detachRecordFiles(portable.vdc);
   if(data.occurrences)portable.occurrences=data.occurrences.map(item=>{
     const {attachments,...rest}=item;
     if(!attachments?.length)return item;

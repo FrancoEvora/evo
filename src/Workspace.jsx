@@ -1,11 +1,12 @@
 import React from 'react';
-import {PlayCircle,ScanSearch,ScanLine,Calculator, LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, RefreshCw, Save, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
+import {Boxes,PlayCircle,ScanSearch,ScanLine,Calculator, LayoutDashboard, CalendarDays, PanelsTopLeft, Map, FileStack, Ruler, HardHat, Package, Wallet, ClipboardList, Building2, ChevronRight, Menu, Cloud, RefreshCw, Save, Loader2, Plus, Download, FileCheck2, Unplug, X} from 'lucide-react';
 import {today} from './model.js';
 import {dateLabel} from './projectStore.js';
 
 const groups=[
   ['Gestão',[
     ['overview','Painel da obra',LayoutDashboard],
+    ['vdc','Manny VDC',Boxes],
     ['directory','Empreendimentos',Building2],
     ['schedule','Planejamento',CalendarDays],
     ['timeline','Simular cronograma',PlayCircle],
@@ -92,6 +93,7 @@ export function Heading({view,go,data,create,register,exportReport,addSection,im
     {['schedule','clashes'].includes(view)&&<button className="btn secondary" onClick={()=>go('timeline')}><PlayCircle size={16}/>Simular cronograma</button>}
     {['map','projects','timeline'].includes(view)&&<button className="btn secondary" onClick={()=>go('clashes')}><ScanSearch size={16}/>Interferências</button>}
     {view==='timeline'&&<button className="btn secondary" onClick={()=>go('schedule')}><CalendarDays size={16}/>Planejamento</button>}
+    {['overview','map','budget','timeline','schedule','clashes'].includes(view)&&<button className="btn secondary" onClick={()=>go('vdc')}><Boxes size={16}/>Manny VDC</button>}
     {canLog&&<button className={data.sections.length?'btn primary':'btn secondary'} onClick={register}><Plus size={17}/>{data.sections.length?'Registrar execução':'Execução avulsa'}</button>}
   </div>
  </div>;

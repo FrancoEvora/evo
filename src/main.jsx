@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {PlayCircle,ScanSearch,ScanLine,HardHat,Package,Wallet,FolderOpen,Plus,Upload,Check,AlertTriangle,LogIn,X,PenLine,CheckCircle2,TrendingUp,Layers,Shapes,ShieldCheck,Loader2,Receipt,SlidersHorizontal} from 'lucide-react';
+import {Boxes,PlayCircle,ScanSearch,ScanLine,HardHat,Package,Wallet,FolderOpen,Plus,Upload,Check,AlertTriangle,LogIn,X,PenLine,CheckCircle2,TrendingUp,Layers,Shapes,ShieldCheck,Loader2,Receipt,SlidersHorizontal} from 'lucide-react';
 import {Modal,EditForm} from './Forms';import {cloud} from './cloud';import {demoProject} from './demo';
 import {uid,today,money,exactMoney,num,quantityText,numeric,disciplines,sectionMetrics,totals,addEntry,validateData,emptyProject,download,csvCell} from './model';
 import {GeometryEditor} from './RoadTools';
@@ -13,6 +13,8 @@ import {cleanLine} from './roads';
 import {attachToEntry,detachDiaryFiles,openDiary,serializeDiary,mergeDiaryAddition} from './diary.js';
 import {uploadDiaryFiles} from './diaryFiles.js';
 import {enhanceDemo} from './demoCoordination.js';
+import {demoVdc} from './vdcDemo.js';
+const Vdc=React.lazy(()=>import('./Vdc.jsx'));
 const Timeline=React.lazy(()=>import('./Timeline.jsx'));
 const ProjectClashes=React.lazy(()=>import('./ProjectClashes.jsx'));
 const Vision=React.lazy(()=>import('./Vision.jsx'));
@@ -48,10 +50,10 @@ function loadDemo(){
   const stored=localStorage.getItem('manny-demo-v1');
   if(stored){
     const data=validateData(openDiary(JSON.parse(stored)));
-    if(data.demo)return validateData(enhanceDemo(seedSchedule(data)));
+    if(data.demo)return validateData(demoVdc(enhanceDemo(seedSchedule(data))));
   }
  }catch{}
- return enhanceDemo(seedSchedule(demoProject()));
+ return demoVdc(enhanceDemo(seedSchedule(demoProject())));
 }
 function Metric({label,value,detail,icon:Icon,accent=false}){return <div className={`metric ${accent?'accent':''}`}><div><span>{label}</span><strong>{value}</strong><small>{detail}</small></div><span className="metric-icon"><Icon size={21}/></span></div>;}
 function Empty({title,body,action}){return <div className="empty"><FolderOpen size={32}/><h3>{title}</h3><p>{body}</p>{action}</div>;}
@@ -64,17 +66,18 @@ function App(){
  const [scheduleFilter,filterPlan]=useState('Todos'),[scheduleDay,openDay]=useState(),[focusId,focus]=useState(null),[workDay,setWorkDay]=useState(today),[diarySection,setDiarySection]=useState(null);
  const connection=useConnection(user);
  const [pendingDates,setPendingDates]=useState(false),[pendingPrices,setPendingPrices]=useState(false);
- const hasDrafts=pendingDates||pendingPrices;
+ const [pendingVdc,setPendingVdc]=useState(false);
+ const hasDrafts=pendingDates||pendingPrices||pendingVdc;
  useEffect(()=>{
-   if(!pendingPrices)return;
+   if(!pendingPrices&&!pendingVdc)return;
    const warn=e=>{e.preventDefault();e.returnValue='';};
    window.addEventListener('beforeunload',warn);
    return ()=>window.removeEventListener('beforeunload',warn);
- },[pendingPrices]);
+ },[pendingPrices,pendingVdc]);
  function keepDrafts(){
    if(!hasDrafts)return false;
    setMenu(false);
-   notify(pendingDates?'Salve ou descarte as datas do cronograma antes de sair.':'Salve ou descarte as alterações do orçamento antes de sair.',true);
+   notify(pendingVdc?'Salve ou cancele a edição no Manny VDC antes de sair.':pendingDates?'Salve ou descarte as datas do cronograma antes de sair.':'Salve ou descarte as alterações do orçamento antes de sair.',true);
    return true;
  }
  function navigate(v){
@@ -107,7 +110,7 @@ function App(){
  // refresh a form, a pending save or a view with local edits in progress.
  useEffect(()=>{
    if(!user||!row||row.owner_id!==user.id||dialog||saving||loading||hasDrafts||saveError||
-      !['overview','diary'].includes(view))return;
+      !['overview','diary','vdc'].includes(view))return;
    let cancelled=false,running=false;
    const current=request.current;
    async function refresh(){
@@ -223,6 +226,7 @@ function App(){
  }
  async function manualSave(){
    if(!row||dialog)return;
+   if(pendingVdc){notify('Use o botão de salvar na edição aberta no Manny VDC.',true);return;}
    if(hasDrafts){
      document.getElementById(pendingDates?'save-area-dates':'save-area-prices')?.click();
      return;
@@ -299,8 +303,11 @@ function App(){
    else{intent.current=draft;setDialog({type:'auth'});}
  }
  function go(v,refresh=true){setSourceRequest(null);setGeoFocus(null);if(refresh&&v==='directory'&&user&&!lock.current)loadProjects();focus(null);filterPlan('Todos');openDay(undefined);setDrawRequest(0);setView(v);setMenu(false);setScope('Todos');setDiscipline('Todas');setDiarySection(null);setDiaryFilter('Todos');setWorkDay(today());window.scrollTo(0,0);}
- function onAction({type,id,fileId,otherFileId,sectionId,areaId,predecessorId,commitmentId,demoTest,filter,team,day,discipline:category,objectName,geo,comparison,vision}){
+ function onAction({type,id,fileId,otherFileId,tab,recordTab,sectionId,areaId,predecessorId,commitmentId,demoTest,filter,team,day,discipline:category,objectName,geo,comparison,vision}){
    if(keepDrafts())return;
+   if(type==='vdc'){
+     go('vdc');setSourceRequest({tab,recordTab,sectionId,areaId,fileId,day});return;
+   }
    if(type==='vision'){go('vision');setSourceRequest({fileId,demoTest:!!data.demo&&demoTest});return;}
    if(type==='clashes'||type==='timeline'){go(type);setSourceRequest({fileId,otherFileId,areaId,sectionId,day,discipline:category});return;}
    if(type==='takeoffFile'){go('define');setSourceRequest({fileId,discipline:category});return;}
@@ -462,8 +469,14 @@ function App(){
   </div>}
   {saveError&&row&&<div className="danger-save" role="alert"><span>{saveError}</span><button className="btn secondary" disabled={saving||loading} onClick={()=>openProject(row.id)}>Reabrir versão salva</button></div>}
   {loading&&<div className="project-info" role="status">Carregando empreendimentos…</div>}
-  {view!=='vision'&&<Heading data={active} go={navigate} {...{view,exportReport}} register={()=>newEntry()} create={openCreateProject} addSection={()=>go('define')} importDrawings={chooseCadFile}/>}
+  {view!=='vision'&&view!=='vdc'&&<Heading data={active} go={navigate} {...{view,exportReport}} register={()=>newEntry()} create={openCreateProject} addSection={()=>go('define')} importDrawings={chooseCadFile}/>}
+  {view==='vdc'&&<React.Suspense fallback={<div role="status">Preparando o Manny VDC…</div>}>
+    <Vdc key={row?.id||'demo'} {...viewProps} initial={sourceRequest} author={row&&user?.email||'Equipe demo'}
+      context={attachmentContext} onDirty={setPendingVdc} revision={row?.revision} projects={activeProjects}
+      loadHistory={row&&user?async id=>(await readProject(cloud,user,id)).data:null}/>
+  </React.Suspense>}
   {view==='overview'&&data.demo&&<nav className="sample-toolbar" aria-label="Explorar demonstração">
+    <button onClick={()=>onAction({type:'vdc',tab:'model'})}><Boxes/>Explorar modelo 3D</button>
     <button onClick={()=>onAction({type:'vision',demoTest:true})}><ScanLine/>Testar realidade aumentada</button>
     <button onClick={()=>navigate('timeline')}><PlayCircle/>Simular cronograma</button>
     <button onClick={()=>navigate('clashes')}><ScanSearch/>Ver interferências</button>
@@ -516,7 +529,7 @@ function App(){
    restore={()=>backupRef.current.click()} guide={()=>setDialog({type:'cad-guide'})}
    read={doc=>useOriginal(doc,true)} download={doc=>useOriginal(doc)} aps={file=>setDialog({type:'aps',file})}
    define={()=>go('define')} openMap={()=>go('map')} measure={()=>go('takeoff')}/>}
- <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 3.2.0</span></footer>
+ <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 4.0.0</span></footer>
  </main></div>
  {view!=='vision'&&<FieldNav view={view} go={navigate} menu={()=>setMenu(true)}/>}
  <input type="file" ref={cadRef} className="hidden" multiple accept=".dwg,.xml,.landxml,.dxf" onChange={e=>importFile(e,'cad')}/>
