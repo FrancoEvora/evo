@@ -1,0 +1,55 @@
+.field-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+.mf-start,.mf-tools{min-width:0;display:grid;gap:12px;margin-bottom:14px}
+.mf-start svg,.mf-tools svg{width:17px;height:17px;flex-shrink:0}
+.mf-heading,.mf-heading>div,.mf-hero,.mf-launch,.mf-setup,.mf-context,.mf-office,.mf-tabs{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.mf-heading,.mf-hero{justify-content:space-between}
+.mf-heading h1{font-size:26px;letter-spacing:-.04em;line-height:1.18;margin:0;color:#102d41}
+.mf-heading span{font-size:14px;color:#506981}
+.mf-start button:not(.btn),.mf-office button,.mf-tools button{display:inline-flex;justify-content:center;align-items:center;gap:7px;font:inherit;font-size:13px;font-weight:620;cursor:pointer;border:1px solid transparent;min-height:42px;line-height:1.2;padding:7px 12px;color:#164a54;background:transparent;border-radius:8px}
+.mf-hero{padding:18px 22px;background:linear-gradient(109deg,#102c40,#10474b);border-radius:14px;color:#fff;box-shadow:0 4px 12px #1a405010;gap:14px}
+.mf-hero h2{display:flex;align-items:center;gap:9px;font-size:20px;letter-spacing:-.025em;margin:0;color:#fff;line-height:1.35}
+.mf-hero h2 svg{width:22px;height:22px;color:#72e3bd}
+.mf-hero p{color:#d2e6e6;font-size:13px;margin:5px 0 0;overflow-wrap:anywhere}
+.mf-start .mf-launch button:not(.btn){color:white;background:#ffffff0d;border-color:#ffffff55;padding:8px 15px;min-height:46px;font-size:14px}
+.mf-start .mf-launch button:hover{background:#ffffff24}
+.mf-start .mf-launch button:last-child{background:#7df0c2;color:#093936;border-color:transparent;font-weight:700}
+.mf-start .mf-launch button:last-child:hover{background:#adffde}
+.mf-start .mf-heading button:not(.btn):hover,.mf-context button,.mf-setup button:not(.btn):hover{background:#e3f3ef;color:#0a584b}
+.mf-start .mf-setup{gap:4px;border:1px solid #d3dfe6;background:white;padding:10px 16px;border-radius:12px;font-size:14px}
+.mf-tools,.mf-office{gap:8px}
+.mf-tabs,.mf-office{background:#fff;border:1px solid #d7e0e7;border-radius:12px;padding:4px;gap:4px;box-shadow:0 2px 6px #1a405008}
+.mf-tabs button{flex:1 0 auto}
+.mf-tabs .mf-more{flex:0 0 auto;color:#496273}
+.mf-tabs button:hover,.mf-office button:hover,.mf-context button:hover,.mf-options summary:hover{background:#edf4f6}
+.mf-tabs button[aria-current=page],.mf-office button[aria-current=page]{color:white;background:#0b5952}
+.mf-tools .mf-context{gap:7px}
+.mf-context select{flex:1;min-width:0;width:100%;text-overflow:ellipsis;height:43px;font-size:14px;color:#193849;border:1px solid #c9d8df;border-radius:9px;padding:0 8px;background:#fff}
+.mf-office{margin-bottom:14px}
+.mf-tools .mf-office{margin:0}
+.mf-options{margin:-8px 0 6px}
+.mf-options summary{cursor:pointer;font-size:13px;width:fit-content;color:#365d70;font-weight:600;padding:9px 5px;border-radius:7px}
+.mf-options .toolbar{margin-top:6px}
+@media(max-width:760px){
+ .mf-heading{gap:8px}.mf-heading>div{gap:6px}.mf-heading h1{font-size:22px}.mf-heading span{font-size:12px}
+ .mf-launch{display:grid;grid-template-columns:1fr .8fr 1fr;width:100%;gap:6px}
+ .mf-start .mf-launch button:not(.btn){padding:7px 4px;font-size:12px}
+ .mf-hero{padding:14px 12px}
+ .mf-hero h2{font-size:18px}
+ .mf-tools,.mf-start{gap:9px}
+ .mf-office{flex-wrap:nowrap;overflow:auto}
+ .mf-office button{white-space:nowrap;padding:7px}
+ .mf-tabs button{padding:4px 6px;gap:4px;font-size:12px}
+}
+@media(max-width:560px){
+ .mf-tabs{display:grid;grid-template-columns:1.1fr .9fr .7fr 1fr 1.3fr;gap:0;padding:3px}
+ .mf-tabs button{flex-direction:column;min-width:0;font-size:10.5px;padding:3px 0;min-height:50px}
+ .mf-tabs .mf-more{flex-direction:column-reverse}
+ .mf-tools .mf-context select{flex-basis:100%}.mf-tools .mf-context button{flex-grow:1}
+ .mf-start .mf-launch button:not(.btn){flex-direction:column;min-height:58px}
+ .mf-heading{flex-wrap:nowrap}.mf-heading>div:first-child{display:grid;gap:1px}
+ .mf-heading>div:last-child{justify-content:flex-end;gap:0}
+ .mf-heading .btn,.mf-start .mf-heading button:not(.btn){font-size:12px;padding:5px;min-height:38px}
+ .mf-heading .btn{white-space:nowrap}
+ .mf-heading .btn svg{display:none}
+}
+@media print{.mf-tools,.mf-office,.mf-options,.mf-start{display:none!important}}

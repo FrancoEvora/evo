@@ -1,0 +1,35 @@
+.va,.va-receipt{color:#152e40;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.va,.va-list,.va-order,.va-details,.va-footer,.va-locked[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
+.va p,.va-receipt p,.va small,.va .va-notice{margin:0;line-height:1.5}
+.va p,.va-receipt p,.va small{font-size:13px;color:#455f70}
+.va-order{padding:12px 14px;border:1px solid #d9e3e8;border-radius:10px;gap:6px}
+.va-check strong{color:#006b58;font-size:13.5px}
+.va-selected{background:#f6fcfa;border-color:#5ea593}
+.va-pick{display:flex;gap:10px;align-items:center;cursor:pointer;min-height:34px}
+.va-pick input{width:20px;height:20px;flex:none;margin:0;accent-color:#006957}
+.va-pick span{display:grid;gap:3px}
+.va-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.va-grid label{display:grid;gap:4px;min-width:0;font-size:12.5px;color:#405868;font-weight:600}
+.va-grid input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:42px;border:1px solid #c7d8df;border-radius:8px;background:white;color:#152e40;padding:8px 10px;font:inherit;font-size:14px;font-weight:500}
+.va-balance,.va-buttons,.va-receipt,.va-receipt>div:last-child{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.va .text-button{min-height:36px}
+.va-locked{background:#f0f5f7;padding:12px;border-radius:8px}
+.va-locked summary{color:#375262;font-weight:650;cursor:pointer}
+.va-locked p{margin:7px 0}
+.va .va-notice{background:#fff3df;color:#824615;font-size:13px;padding:10px 12px;border-radius:8px}
+.va .va-notice svg{vertical-align:middle;margin-right:5px}
+.va ul.va-notice{padding-left:28px}
+.va-footer{position:sticky;z-index:1;bottom:-28px;background:white;padding:10px 0 15px;border-top:1px solid #d9e3e8}
+.va-buttons{justify-content:flex-end}
+.va-receipt{background:#e8f8f2;padding:15px;border:1px solid #aedccf;border-radius:10px}
+.va-receipt b{color:#006957}
+.va-receipt>div{min-width:0}
+@media(max-width:760px){.va-footer{bottom:-22px}}
+@media(max-width:490px){
+ .va-order{padding:10px}
+ .va-grid{grid-template-columns:minmax(0,1fr)}
+ .va-buttons .btn,.va-receipt .btn{flex:1 1 auto}
+ .va-pick b{font-size:13px}
+ .va-footer{position:static}
+}
+@media(max-height:540px){.va-footer{position:static}}

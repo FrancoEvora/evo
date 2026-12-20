@@ -7,6 +7,7 @@ import {validateOrthophoto} from './ortho.js';
 import {validateDiaryAttachments} from './diaryFiles.js';
 import {validateAreaEstimates} from './areaEstimateSchema.js';
 import {validateWorkAreas} from './areaSchema.js';
+import {validateSheets} from './sheets.js';
 import {validateVdc} from './vdcCore.js';
 import {validateSchedule} from './schedule.js';
 export const disciplines = ['Drenagem','Terraplenagem','Pavimentação','Energia','Paisagismo','Água','Esgoto','Sinalização','Sistema viário','Urbanístico','Outros / multidisciplinar'];
@@ -68,7 +69,7 @@ for(const e of d.entries){
    numeric(e.quantity,'Medição',true);
  }
 }
-for(const e of d.expenses){if(!ids.has(e.sectionId))throw Error('Despesa sem trecho.');numeric(e.amount,'Despesa',true);}for(const s of d.sections)if(sectionMetrics(d,s).reported>s.target+1e-7)throw Error('Execução superior à quantidade prevista.');validateWorkAreas(d);validateAreaEstimates(d);validateVdc(d.vdc);return validateSchedule(d);}
+for(const e of d.expenses){if(!ids.has(e.sectionId))throw Error('Despesa sem trecho.');numeric(e.amount,'Despesa',true);}for(const s of d.sections)if(sectionMetrics(d,s).reported>s.target+1e-7)throw Error('Execução superior à quantidade prevista.');validateWorkAreas(d);validateAreaEstimates(d);validateVdc(d.vdc);validateSheets(d.sheets);return validateSchedule(d);}
 export function emptyProject(name){return {schemaVersion:1,name,location:'',demo:false,roads:[],sections:[],resources:[],entries:[],expenses:[],files:[],lots:[],audit:[],extent:[0,0,1200,800]};}
 export function insights(d){let list=[];for(const s of d.sections){const m=sectionMetrics(d,s);if(s.blocked)list.push({type:'danger',title:`Liberar ${s.name}`,body:s.blockReason||'Há uma restrição registrada.',sectionId:s.id});if(m.pending>0)list.push({type:'warning',title:`Conferir ${num(m.pending)} ${s.unit}`,body:`${s.name} tem execução aguardando aprovação.`,sectionId:s.id});const shortage=m.resources.filter(r=>r.category==='Material'&&r.quantity-r.used-r.stock>0);if(shortage.length)list.push({type:'warning',title:`Planejar compra • ${s.name}`,body:`${shortage.length} recurso(s) com saldo a comprar.`,sectionId:s.id});if(m.forecast>m.budget*1.01)list.push({type:'danger',title:`Revisar previsão • ${s.name}`,body:`Previsão ${money(m.forecast-m.budget)} acima do orçamento atual.`,sectionId:s.id});if(s.deadline&&s.deadline<today()&&m.pct<100)list.push({type:'danger',title:`Prazo vencido • ${s.name}`,body:`Verificar o cronograma e a produtividade.`,sectionId:s.id});}return list;}
 export function download(name,content,type='application/json'){

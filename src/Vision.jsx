@@ -17,8 +17,11 @@ import VisionCanvas,{canRotate} from './VisionCanvas.jsx';
 import VisionAlignment from './VisionAlignment.jsx';
 import VisionControls from './VisionControls.jsx';
 import './vision.css';
+import {paintRibbon,routeLine} from './visionNavigation.js';
+import {RouteSelect,RouteMap,meters} from './VisionGuide.jsx';
+import './visionNavigation.css';
 
-const modes={project:'Projeto',inspection:'Inspeção',underground:'Subterrâneo',planning:'Planejamento'};
+const modes={guide:'Guia',project:'Projeto',inspection:'Inspeção',underground:'Subterrâneo',planning:'Planejamento'};
 const panels={layers:'Camadas',align:'Calibrar',points:'Marcos',settings:'Orientação',detail:'Inspeção'};
 const defaults={opacity:85,labels:true,extend:false,radius:75,eyeHeight:1.6,fov:65,manual:false,heading:0,pitch:-15,trim:0};
 
@@ -58,16 +61,20 @@ function Info({selection,data,onAction,log,allowed,camera}){
 
 export default function Vision(props){
   const [practice,setPractice]=useState(!!props.demoTest);
-  if(props.data.demo&&practice)return <VisionPractice data={props.data} dialogOpen={props.dialogOpen}
-    onVision={()=>setPractice(false)} onLeave={()=>props.onAction({type:'map'})}/>;
-  return <VisionWorkspace {...props} onPractice={()=>setPractice(true)}/>;
+  const [initial,setInitial]=useState(props.initial||{});
+  if(props.data.demo&&practice)return <VisionPractice data={props.data} initial={initial} dialogOpen={props.dialogOpen}
+    onVision={sectionId=>{if(sectionId)setInitial({sectionId});setPractice(false);}}
+    onLeave={sectionId=>props.onAction({type:'map',sectionId})}/>;
+  return <VisionWorkspace {...props} initial={initial} onPractice={selection=>{setInitial(selection);setPractice(true);}}/>;
 }
 
-function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,onPractice}){
-  const [fileId,chooseFile]=useState(initialFile||''),[station,setStation]=useState(null),[placing,place]=useState(false);
+function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,initial,onPractice}){
+  const section=data.sections.find(s=>s.id===initial.sectionId);
+  const [target,setTarget]=useState(null),[reverse,flip]=useState(false);
+  const [fileId,chooseFile]=useState(initial.fileId||section?.takeoff?.fileId||section?.source?.fileId||initialFile||''),[station,setStation]=useState(null),[placing,place]=useState(false);
   const [visible,setVisible]=useState(0);
   const drawings=useMemo(()=>drawingSources(data),[data]);
-  const [notice,report]=useState(''),[mode,changeMode]=useState('project'),[panel,show]=useState(null);
+  const [notice,report]=useState(''),[mode,changeMode]=useState('guide'),[panel,show]=useState(null);
   const [discipline,filter]=useState('Todas'),[hidden,hide]=useState([]),[options,configure]=useState(defaults);
   const [frame,freeze]=useState(null),[pairs,setPairs]=useState([]),[active,choose]=useState('');
   const [applied,accept]=useState(false),[rotating,track]=useState(false),[selection,select]=useState(null);
@@ -80,17 +87,35 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,on
   const available=useMemo(()=>availableControls(data),[data]);
   const controls=useMemo(()=>new Map(available.map(p=>[p.id,p])),[available]);
   const geometry=useMemo(()=>visionLayers(data,mode,{discipline,fileId}),[data,mode,discipline,fileId]);
+  const chosen=useMemo(()=>{
+    if(mode!=='guide')return null;
+    if(target)return geometry.find(g=>g.id===target);
+    if(target===null){
+      if(initial.navTarget)return geometry.find(g=>g.id===initial.navTarget);
+      if(initial.sectionId)return geometry.find(g=>g.serviceId===initial.sectionId);
+      if(initial.areaId)return geometry.find(g=>g.areaId===initial.areaId);
+    }
+    return geometry[0];
+  },[geometry,initial,mode,target]);
+  const route=useMemo(()=>routeLine(chosen,reverse),[chosen,reverse]);
+  const destination={fileId:fileId||chosen?.fileId,sectionId:chosen?.serviceId,areaId:chosen?.areaId,navTarget:chosen?.id};
   const [cadLayer,setLayer]=useState('');
   const layerNames=useMemo(()=>[...new Set(geometry.map(item=>item.layer).filter(Boolean))]
     .sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true})),[geometry]);
-  const layerGeometry=useMemo(()=>cadLayer?geometry.filter(g=>g.layer===cadLayer):geometry,[geometry,cadLayer]);
+  const layerGeometry=useMemo(()=>mode==='guide'?(chosen?[chosen]:[]):
+    cadLayer?geometry.filter(g=>g.layer===cadLayer):geometry,[geometry,cadLayer,mode,chosen]);
   // The base map is a visual guide only. Bounds and snapping always follow the active selection.
   const backdrop=useMemo(()=>{
-    if(!placing||!fileId)return [];
+    if(!placing)return [];
+    if(mode==='guide'){
+      const context=visionLayers(data,'project').filter(i=>i.id!==chosen?.id);
+      return preparePaths(context.map(i=>({...i,color:'#456271',dash:false})));
+    }
+    if(!fileId)return [];
     const ids=new Set(drawings.filter(s=>s.discipline==='urbanismo'&&s.fileId!==fileId).map(s=>s.fileId));
     if(!ids.size)return [];
     return preparePaths(visionLayers(data,'project').filter(i=>ids.has(i.fileId)).map(i=>({...i,color:'#456271',dash:false})));
-  },[data,placing,fileId,drawings]);
+  },[data,placing,fileId,drawings,mode,chosen]);
   const groups=useMemo(()=>{
     const byType=new Map();
     for(const item of layerGeometry){
@@ -102,6 +127,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,on
   },[layerGeometry]);
   const paths=useMemo(()=>preparePaths(layerGeometry.filter(l=>!hidden.includes(l.kind))),[layerGeometry,hidden]);
   const emptyText=hidden.length&&geometry.length?'Todas as camadas estão ocultas. Abra Camadas para exibir.':
+    mode==='guide'?(geometry.length?'Escolha um trecho disponível neste projeto.':'Sem trechos ou eixos visíveis. Confira a revisão em Quantitativos ou escolha outro projeto.'):
     mode==='planning'?'Não há trechos neste filtro. Confira o projeto e as definições em Quantitativos.':
     mode==='underground'?'Sem redes identificadas nesta seleção. Confira o desenho em Projeto.':
       'Nenhuma geometria nesta seleção. Confira o arquivo em Projetos.';
@@ -130,10 +156,10 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,on
     if(pairs.length&&!window.confirm('Descartar a marcação desta imagem? Os marcos cadastrados continuarão na obra.'))return false;
     invalidate();freeze(null);report('');return true;
   }
-  function leave(){
+  function leave(type='map'){
     if(pending||!discard())return;
     device.close();
-    onAction({type:'map'});
+    onAction({type,...destination});
   }
   useEffect(()=>{mount.current=true;return ()=>{mount.current=false;};},[]);
   useEffect(()=>{drawer.current?.scrollTo(0,0);},[panel]);
@@ -141,8 +167,9 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,on
     if(!mismatch)return;
     invalidate();show('align');report('Um marco usado no ajuste foi modificado. Confira os pontos novamente.');
   },[mismatch]);
+  const startManual=useRef(false);
   useEffect(()=>{
-    place(false);setStation(null);
+    place(!!live&&startManual.current);startManual.current=false;setStation(null);
     if(!live)return;
     update({fov:Math.round(live.fov),manual:false,trim:0});
   },[live]);
@@ -166,6 +193,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,on
 
   function start(withGPS){
     if(!discard())return;
+    startManual.current=mode==='guide'&&!withGPS;
     show(null);device.open(withGPS);
   }
   function setSight(sight){
@@ -177,7 +205,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,on
     setStation(null);place(false);update({manual:false});device.gps();
   }
   function pickSource(id){
-    chooseFile(id);setLayer('');hide([]);filter('Todas');select(null);report('');
+    setTarget('');flip(false);chooseFile(id);setLayer('');hide([]);filter('Todas');select(null);report('');
     if(panel==='detail')show(null);
   }
   function position(){
@@ -247,7 +275,8 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,on
         const traces=document.createElement('canvas');
         traces.width=result.width;traces.height=result.height;
         paintFrame(traces.getContext('2d'),result,{unit:Math.max(.32,result.width/canvas.clientWidth),
-          opacity:options.opacity/100,labels:options.labels,focus:hit});
+          opacity:options.opacity/100,labels:options.labels&&!route,focus:hit});
+        if(route)paintRibbon(traces.getContext('2d'),route,result,options.opacity/100);
         picture=stillFrame(source);
         picture.getContext('2d').drawImage(traces,0,0,picture.width,picture.height);
       }
@@ -290,10 +319,11 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,on
   const sourceName=frame&&!rotating?'Quadro fixo':live?'Ao vivo':'Em planta';
   return <div className="mv" inert={dialogOpen||undefined} data-vision="" aria-label="Manny Vision">
     <header className="mv-header">
-      <button className="mv-icon" aria-label="Voltar à planta" onClick={leave}><ArrowLeft/></button>
+      <button className="mv-icon" aria-label="Voltar à planta" onClick={()=>leave()}><ArrowLeft/></button>
       <div className="mv-brand"><img src="/icon.svg" alt=""/><span>Manny <b>Vision</b></span></div>
       <span className="mv-project">{data.name}</span>
       <div className="mv-source"><i className={live&&(!frame||rotating)?'on':''}/>{sourceName}</div>
+      <button className="mv-icon" aria-label="Abrir prancha" title="Abrir prancha" onClick={()=>leave('sheets')}><FileImage/></button>
       {(live||frame||device.busy)&&<button className="mv-icon" aria-label="Encerrar visualização" onClick={()=>{
         if(discard()){device.close();show(null);}
       }}><CameraOff/></button>}
@@ -306,16 +336,19 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,on
       {drawings.map(s=><option value={s.fileId} key={s.fileId}>{sourceLabel(s)}</option>)}
     </select>}
     </div>
+    {mode==='guide'&&!!geometry.length&&!placing&&<RouteSelect items={geometry} route={route} flip={()=>flip(!reverse)}
+      onChange={id=>{setTarget(id);flip(false);select(null);hide([]);if(panel==='detail')show(null);}}/>}
     <div className={'mv-work'+(panel?' expanded':'')}>
       <div className="mv-body">
-        <VisionCanvas {...{data,device,paths,frame,rotating,fit,pairs,active,editing,options,selection,scene,station,gpsReady,emptyText}} onVisible={setVisible} onTap={tap}>
+        <VisionCanvas {...{data,device,paths,route,placing,frame,rotating,fit,pairs,active,editing,options,selection,scene,station,gpsReady,emptyText}} onVisible={setVisible} onTap={tap}>
           {!camera&&<div className="mv-start">
-            <div className="mv-emblem"><ScanLine/></div>
-            <h2>{noData?'Prepare a planta da obra':!paths.length?'Sem traçados visíveis':'Veja o projeto no terreno'}</h2>
+            {route?<RouteMap route={route}/>:<div className="mv-emblem"><ScanLine/></div>}
+            <h2>{noData?'Prepare a planta da obra':!paths.length?'Sem traçados visíveis' :route?(route.length?(chosen.closed?'Contorno':'Traçado')+' de '+meters(route.length):'Ponto de referência'):'Veja o projeto no terreno'}</h2>
             <p>{noData?'Abra um empreendimento com desenho em metros. Use os marcos topográficos para uma área plana e o GPS se a projeção UTM estiver confirmada.':
-              !paths.length?emptyText:gpsReady?'A câmera usa a localização e a orientação do tablet para projetar o desenho.':
+              !paths.length?emptyText:route?(gpsReady?'Abra a câmera e aponte para o terreno. A seta mostra a direção do próximo ponto.':
+              'Sem GPS no projeto. Ao abrir a câmera, marque na planta onde está e para onde olha. A vista ficará fixa.'):gpsReady?'A câmera usa a localização e a orientação do tablet para projetar o desenho.':
                 'Planta sem referência UTM válida. Posicione o tablet na planta ou calibre com marcos topográficos.'}</p>
-            {data.demo&&<button type="button" className="mv-action primary mvp-open" onClick={onPractice} disabled={device.busy||pending}>
+            {data.demo&&<button type="button" className="mv-action primary mvp-open" onClick={()=>onPractice(destination)} disabled={device.busy||pending}>
               <ScanLine/>Testar realidade aumentada</button>}
             {noData?<button className="mv-action primary" onClick={()=>onAction({type:data.demo?'directory':'projects'})}>
               <MapIcon/>{data.demo?'Abrir empreendimento':'Projetos e arquivos'}</button>:<>
@@ -354,13 +387,13 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,on
               {mode==='planning'&&<label>Disciplina<select value={discipline} onChange={e=>{filter(e.target.value);setLayer('');hide([]);select(null);}}>
                 <option>Todas</option>{[...new Set(data.sections.map(s=>s.discipline).filter(Boolean))].map(d=><option key={d}>{d}</option>)}
               </select></label>}
-              {(layerNames.length>1||cadLayer)&&<label>Camada CAD<select aria-label="Camada CAD" value={cadLayer} onChange={e=>{setLayer(e.target.value);hide([]);select(null);}}>
+              {mode!=='guide'&&(layerNames.length>1||cadLayer)&&<label>Camada CAD<select aria-label="Camada CAD" value={cadLayer} onChange={e=>{setLayer(e.target.value);hide([]);select(null);}}>
                 <option value="">Todas as camadas</option>
                 {layerNames.map(name=><option key={name}>{name}</option>)}
               </select></label>}
               {slider('opacity','Opacidade',10,100,5,'%')}
-              <label className="mv-check"><input type="checkbox" checked={options.labels} onChange={()=>update({labels:!options.labels})}/>Nomes dos objetos</label>
-              {groups.map(g=><label key={g.key} className="mv-check"><input type="checkbox" checked={!hidden.includes(g.key)}
+              {mode!=='guide'&&<label className="mv-check"><input type="checkbox" checked={options.labels} onChange={()=>update({labels:!options.labels})}/>Nomes dos objetos</label>}
+              {mode!=='guide'&&groups.map(g=><label key={g.key} className="mv-check"><input type="checkbox" checked={!hidden.includes(g.key)}
                 onChange={e=>{hide(e.target.checked?hidden.filter(k=>k!==g.key):[...hidden,g.key]);select(null);}}/>
                 <i style={{background:g.color}}/>{g.name}<b>{g.count}</b></label>)}
               {!groups.length&&<p>Não há objetos compatíveis com este modo e filtro na revisão atual.</p>}
@@ -400,6 +433,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,on
         options.extend&&frame?'Projeção extrapolada até 10 m. Confira no terreno.':
           fix&&fix.accuracy>10?'GPS com baixa precisão. Use marcos para conferir a posição.':
           options.manual&&fix?'Orientação fixa. Não acompanha giros. Mantenha o tablet na posição ajustada.':
+          route?'Referência visual em plano horizontal. Não indica passagem segura ou local para escavar.':
           'Plano local estimado · Não use para locação topográfica.'}</div>
   </div>;
 }

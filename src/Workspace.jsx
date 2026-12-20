@@ -32,17 +32,28 @@ const labels=Object.fromEntries(groups.flatMap(([,pages])=>pages.map(([id,name])
 labels.timeline='Simulação do cronograma';
 labels.clashes='Interferências entre projetos';
 labels.define='Quantitativos · Definir trecho';
+const primary=[
+ ['order','Hoje',FileCheck2],['map','Obra',Map],['schedule','Planejamento',CalendarDays],
+ ['diary','Diário',ClipboardList],['overview','Gestão',LayoutDashboard]
+];
+const menuGroups=[['Área de trabalho',primary],['Cadastro',[['directory','Empreendimentos',Building2]]]];
+export function parentView(view){
+ if(['sheets','model','vision','projects','clashes','define','takeoff','sections','autodesk'].includes(view))return 'map';
+ if(['costs','resources','budget','vdc'].includes(view))return 'overview';
+ if(view==='timeline')return 'schedule';
+ return view;
+}
 export function Sidebar({data,view,go,menu,setMenu,user,auth}){
  const pending=data.entries.filter(e=>e.state==='pending').length;
  return <>
   <aside className={'sidebar'+(menu?' open':'')} aria-label="Menu principal">
-    <div className="identity"><a href="#" className="brand" onClick={e=>{e.preventDefault();go('overview')}} aria-label="Manny Obras">
+    <div className="identity"><a href="#" className="brand" onClick={e=>{e.preventDefault();go('order')}} aria-label="Manny Obras">
       <img src="/icon.svg" alt="" width="48" height="48"/>
       <span>Manny<span className="brand-sub">OBRAS</span></span>
     </a><button className="collapse-nav" onClick={()=>setMenu(false)} aria-label="Fechar menu"><X size={20}/></button></div>
-    <nav>{groups.map(([title,pages])=><React.Fragment key={title}>
+    <nav>{menuGroups.map(([title,pages])=><React.Fragment key={title}>
       <div className="nav-heading">{title}</div>
-      {pages.map(([id,label,Icon])=><button key={id} className={(view==='define'?'takeoff':view)===id?'active':''} aria-current={(view==='define'?'takeoff':view)===id?'page':undefined} onClick={()=>go(id)}>
+      {pages.map(([id,label,Icon])=><button key={id} className={parentView(view)===id?'active':''} aria-current={parentView(view)===id?'page':undefined} onClick={()=>go(id)}>
         <Icon size={18} strokeWidth={1.75}/>{label}{id==='diary'&&pending>0&&<b className="nav-count">{pending}</b>}
       </button>)}
     </React.Fragment>)}</nav>
@@ -90,19 +101,13 @@ export function Heading({view,go,data,create,register,exportReport,addSection,im
     {['resources','costs'].includes(view)&&<button className="btn secondary" onClick={()=>go('budget')}><Calculator size={16}/>Orçamento por trecho</button>}
     {['resources','costs','sections'].includes(view)&&<button className="btn secondary" onClick={exportReport}><Download size={16}/>Exportar custos</button>}
     {['directory','projects'].includes(view)&&<button className="btn primary" onClick={create}><Plus size={17}/>Novo empreendimento</button>}
-    {['schedule','clashes'].includes(view)&&<button className="btn secondary" onClick={()=>go('timeline')}><PlayCircle size={16}/>Simular cronograma</button>}
-    {['map','projects','timeline'].includes(view)&&<button className="btn secondary" onClick={()=>go('clashes')}><ScanSearch size={16}/>Interferências</button>}
-    {view==='timeline'&&<button className="btn secondary" onClick={()=>go('schedule')}><CalendarDays size={16}/>Planejamento</button>}
-    {['overview','map','budget','timeline','schedule','clashes'].includes(view)&&<button className="btn secondary" onClick={()=>go('vdc')}><Boxes size={16}/>Manny VDC</button>}
     {canLog&&<button className={data.sections.length?'btn primary':'btn secondary'} onClick={register}><Plus size={17}/>{data.sections.length?'Registrar execução':'Execução avulsa'}</button>}
   </div>
  </div>;
 }
 
-export function FieldNav({view,go,menu}){
- const shortcuts=[['overview','Painel',LayoutDashboard],['schedule','Planejar',CalendarDays],['order','Hoje',FileCheck2],['map','Planta',Map],['diary','Diário',ClipboardList]];
+export function FieldNav({view,go}){
  return <nav className="field-nav" aria-label="Atalhos de campo">
-  {shortcuts.map(([id,title,Icon])=><button key={id} aria-current={(view==='define'?'takeoff':view)===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/>{title}</button>)}
-  <button onClick={menu}><Menu size={19}/>Mais</button>
+  {primary.map(([id,title,Icon])=><button key={id} aria-label={title} aria-current={parentView(view)===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/>{id==='schedule'?'Planejar':title}</button>)}
  </nav>;
 }

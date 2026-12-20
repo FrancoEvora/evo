@@ -4,6 +4,7 @@ export function practiceGround(ctx,route,{width:w,height:h,fov,turn}){
   const rad=Math.PI/180,pitch=route.pitch*rad,yaw=(route.bearing+turn-route.heading)*rad;
   const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
   const f=w/(2*Math.tan(fov*rad/2)),horizon=h/2+f*Math.tan(pitch);
+  const walk=route.walk||0;
   const scale=Math.min(h,w)/720;
   let seed=123;
   const rng=()=>((seed=1664525*seed+1013904223>>>0)/4294967296);
@@ -68,8 +69,8 @@ export function practiceGround(ctx,route,{width:w,height:h,fov,turn}){
     ellipse(x,y-k*.53,k*.81,k*.65,i%2?'#4f7156':'#527451');
   }
   for(const side of [-1,1])for(let i=0;i<12;i++){
-    seed=960+side*30+i;
-    const x=(8+rng()*6)*side,z=105-i*8,ht=3+rng()*3;
+    seed=960+side*30+i-Math.floor(walk/8);
+    const x=(8+rng()*6)*side,z=105-i*8-walk%8,ht=3+rng()*3;
     const [cx,y,depth]=pixel([x,z]),sy=pixel([x,z,ht])[1];
     if(depth<=1||cx<-w*.5||cx>w*1.5)continue;
     const k=(y-sy)*.46;
@@ -92,13 +93,13 @@ export function practiceGround(ctx,route,{width:w,height:h,fov,turn}){
   // Seed the gravel pattern for consistent scenery when the heading changes.
   seed=73;
   for(let i=0;i<2300;i++){
-    const x=15*(rng()-.5),z=2+Math.pow(rng(),2)*40;
+    const x=15*(rng()-.5),z=1+((rng()*40-walk)%40+40)%40;
     const [u,v,d]=pixel([x,z]);
     if(u<0||u>w||v<0||v>h||d<=0)continue;
     const size=Math.max(.8*scale,f*.018/d);
     ellipse(u,v,size*1.3,size*.53,i%3?'#422f2133':'#ffedbd42');
   }
-  for(let z=75;z>=5;z-=5)for(const x of [-4,4]){
+  for(let z=75-walk%5;z>=1;z-=5)for(const x of [-4,4]){
     const [u,v,d]=pixel([x,z]);
     if(d<1||u<-50||u>w+50)continue;
     const k=f/d;

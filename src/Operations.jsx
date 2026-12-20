@@ -148,16 +148,16 @@ export default function Operations({data,onAction:act,background}){
    <div className="op-welcome">
    {[[FileStack,'01','Trazer os projetos','Comece pelo urbanístico. Confira a escala, as camadas e a sobreposição das redes.','import'],
      [MapIcon,'02','Definir trecho','Selecione os objetos do projeto na planta ou na lista e dê um nome ao trecho.','define'],
-     [CalendarClock,'03','Programar a execução','Organize os trechos em sequência e marque a data de cada um.','schedule']].map(([Icon,n,title,detail,type])=>
+     [CalendarClock,'03','Programar a execução','Ordene os trechos, confira a meta e a equipe e confirme a ordem para o dia.','schedule']].map(([Icon,n,title,detail,type])=>
      <button key={n} className="op-panel" onClick={()=>act({type})}><Icon size={24}/><b>{n}</b><h2>{title}</h2><p>{detail}</p><ArrowUpRight size={20}/></button>)}
    </div>
  </div>;
  return <div className="operations">
    {sections>0&&<div className="op-kpis">
-    <Indicator primary icon={Activity} label="Avanço físico" amount={pct(progress)} hint={covered===sections?'Ponderado por recursos orçados':covered+' de '+sections+' serviços com peso válido'} onClick={()=>act({type:'sections'})}/>
+    <Indicator primary icon={Activity} label="Avanço físico" amount={pct(progress)} hint={covered===sections?'Ponderado pelo valor dos recursos':covered+' de '+sections+' serviços com peso válido'} onClick={()=>act({type:'sections'})}/>
     <Indicator icon={ClipboardCheck} label="Plano cumprido" amount={pct(week.ppc)} hint={week.closed?week.closed===1?week.met+' de 1 compromisso encerrado':week.met+' de '+week.closed+' metas encerradas na semana':'Sem metas encerradas nesta semana'} onClick={()=>act({type:'schedule'})}/>
-    <Indicator icon={Wallet} label="Custo incorrido" amount={money(actual)} hint={budget?'Recursos orçados · '+money(budget):'Sem recursos orçados'} onClick={()=>act({type:'costs'})}/>
-    <Indicator icon={HardHat} label="Frentes em execução" amount={summary.active.length+' / '+sections} hint={summary.blocked.length+(summary.blocked.length===1?' bloqueada · ':' bloqueadas · ')+summary.overdue.length+' em atraso'} onClick={()=>act({type:'sections'})} danger={summary.overdue.length>0}/>
+    <Indicator icon={Wallet} label="Despesas registradas" amount={money(actual)} hint={budget?'Recursos orçados · '+money(budget):'Sem recursos orçados'} onClick={()=>act({type:'costs'})}/>
+    <Indicator icon={HardHat} label="Frentes em execução" amount={summary.active.length+' / '+sections} hint={summary.blocked.length+(summary.blocked.length===1?' bloqueada · ':' bloqueadas · ')+summary.overdue.length+(summary.overdue.length===1?' serviço vencido':' serviços vencidos')} onClick={()=>act({type:'sections'})} danger={summary.overdue.length>0}/>
    </div>}
    {consumption}
    <AreaOverview areas={catalog} estimate={estimate} asOf={asOf} act={act}/>

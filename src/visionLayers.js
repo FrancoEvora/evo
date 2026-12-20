@@ -116,7 +116,7 @@ function serviceState(data,asOf){
 function areaShapes(data,areas){
   const isCurrent=inForce(data);
   const objects=new Map();
-  if(areas.some(area=>area.selection)){
+  if(areas.some(area=>area.selection||area.services.some(s=>s.takeoff))){
     for(const row of takeoffInventory(data).rows){
       if(!isCurrent(row.item)||(row.pair&&!isCurrent(row.pair)))continue;
       objects.set(row.id,row);
@@ -145,6 +145,25 @@ function areaPaths(data,mode,represented,{discipline='Todas',asOf=today(),fileId
   for(const area of areas){
     const services=area.services.filter(s=>discipline==='Todas'||s.discipline===discipline);
     if(!services.length&&discipline!=='Todas')continue;
+    if(mode==='guide'){
+      // Keep each quantity selection independent, even within a single service.
+      for(const service of services.length?services:[null]){
+        const selection=service?.takeoff||area.selection;
+        const shapes=shapesFor({...area,selection});
+        for(const [i,shape] of shapes.entries()){
+          represented.add(shape.points);
+          paths.push({id:'guide:'+area.id+':'+(service?.id||'')+':'+i,
+            fileId:selection?.fileId||service?.source?.fileId,areaId:area.id,serviceId:service?.id,
+            label:[area.code,area.name,service?.service||(area.name?.includes(service?.discipline)?'':service?.discipline),shape.estimated?'Eixo estimado':'',
+              shapes.length>1?'Parte '+(i+1):''].filter(Boolean).join(' · '),
+            kind:'trecho',kindLabel:visionKindLabels.trecho,layer:selection?.layer||'Trechos',
+            discipline:service?.discipline,status:service?state(service,area.date):'Sem serviço',
+            color:colors.trecho,closed:!!shape.closed,dash:!!shape.estimated,
+            points:shape.points.map(p=>planToMeters(data.mapReference,p))});
+        }
+      }
+      continue;
+    }
     const states=new Set(services.map(s=>state(s,area.date)));
     const status=['Bloqueado','Em atraso','Pendente','Concluído'].find(s=>states.has(s))||'Sem serviço';
     const service=services.length===1?services[0]:null;
@@ -175,6 +194,11 @@ export function visionLayers(data,mode='project',options={}){
   data=drawingGeometry(data,options.fileId);
   const represented=new Set();
   if(mode==='project'||mode==='underground')return cadPaths(data,mode,represented);
+  if(mode==='guide'){
+    const areas=areaPaths(data,mode,represented,options);
+    const axes=cadPaths(data,mode,represented).filter(p=>networkKinds.has(p.kind)||['roads','viario','pavimentacao'].includes(p.kind));
+    return [...areas,...axes];
+  }
   if(mode!=='planning'&&mode!=='inspection')return [];
   const areas=areaPaths(data,mode,represented,options);
   return mode==='planning'?areas:[...cadPaths(data,mode,represented),...areas];

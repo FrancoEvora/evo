@@ -41,6 +41,12 @@ import FieldOrder from './FieldOrder.jsx';
 const AreaBudget=React.lazy(()=>import('./AreaBudget.jsx'));
 const Takeoff=React.lazy(()=>import('./Takeoff.jsx'));
 import './console.css';
+import {fieldSelection} from './sheets.js';
+import {FlowNav,Today} from './FieldFlow.jsx';
+const OfflineCopies=React.lazy(()=>import('./OfflineCopies.jsx'));
+const Sheets=React.lazy(()=>import('./Sheets.jsx'));
+const FieldModel=React.lazy(()=>import('./FieldModel.jsx'));
+import './flow.css';
 import Projects from './Projects.jsx';
 import {ProjectEditor,TrashConfirm} from './ProjectActions.jsx';
 import {assertNotTrashed,trashFile,restoreFile} from './fileLifecycle.js';
@@ -62,28 +68,32 @@ function App(){
  const cadDiscipline=useRef('');
  const [sourceRequest,setSourceRequest]=useState(null);
  const [geoFocus,setGeoFocus]=useState(null);
- const [data,setData]=useState(loadDemo),[view,setView]=useState('overview'),[selected,setSelected]=useState('D01'),[discipline,setDiscipline]=useState('Todas'),[technical,setTechnical]=useState(false),[menu,setMenu]=useState(false),[dialog,setDialog]=useState(null),[user,setUser]=useState(null),[projects,setProjects]=useState([]),[row,setRow]=useState(null),[saving,setSaving]=useState(false),[toast,setToast]=useState(null),[background,setBackground]=useState(null),[scope,setScope]=useState('Todos'),[diaryFilter,setDiaryFilter]=useState('Todos'),[drawRequest,setDrawRequest]=useState(0);const uploadRef=useRef(null),uploadRole=useRef('roads'),cadRef=useRef(null),backupRef=useRef(null),lock=useRef(false);
+ const [data,setData]=useState(loadDemo),[view,setView]=useState('order'),[selected,setSelected]=useState(null),[discipline,setDiscipline]=useState('Todas'),[technical,setTechnical]=useState(false),[menu,setMenu]=useState(false),[dialog,setDialog]=useState(null),[user,setUser]=useState(null),[projects,setProjects]=useState([]),[row,setRow]=useState(null),[saving,setSaving]=useState(false),[toast,setToast]=useState(null),[background,setBackground]=useState(null),[scope,setScope]=useState('Todos'),[diaryFilter,setDiaryFilter]=useState('Todos'),[drawRequest,setDrawRequest]=useState(0);const uploadRef=useRef(null),uploadRole=useRef('roads'),cadRef=useRef(null),backupRef=useRef(null),lock=useRef(false);
  const [scheduleFilter,filterPlan]=useState('Todos'),[scheduleDay,openDay]=useState(),[focusId,focus]=useState(null),[workDay,setWorkDay]=useState(today),[diarySection,setDiarySection]=useState(null);
  const connection=useConnection(user);
  const [pendingDates,setPendingDates]=useState(false),[pendingPrices,setPendingPrices]=useState(false);
  const [pendingVdc,setPendingVdc]=useState(false);
- const hasDrafts=pendingDates||pendingPrices||pendingVdc;
+ const [pendingField,setPendingField]=useState(false);
+ const [fieldFile,setFieldFile]=useState();
+ const sheetMemory=useRef(null);
+ const hasDrafts=pendingDates||pendingPrices||pendingVdc||pendingField;
  useEffect(()=>{
-   if(!pendingPrices&&!pendingVdc)return;
+   if(!pendingPrices&&!pendingVdc&&!pendingField)return;
    const warn=e=>{e.preventDefault();e.returnValue='';};
    window.addEventListener('beforeunload',warn);
    return ()=>window.removeEventListener('beforeunload',warn);
- },[pendingPrices,pendingVdc]);
+ },[pendingPrices,pendingVdc,pendingField]);
  function keepDrafts(){
    if(!hasDrafts)return false;
    setMenu(false);
-   notify(pendingVdc?'Salve ou cancele a edição no Manny VDC antes de sair.':pendingDates?'Salve ou descarte as datas do cronograma antes de sair.':'Salve ou descarte as alterações do orçamento antes de sair.',true);
+   notify(pendingField?'Conclua ou cancele a edição em campo antes de sair.':pendingVdc?'Salve ou cancele a edição no Manny VDC antes de sair.':pendingDates?'Salve ou descarte as datas do cronograma antes de sair.':'Salve ou descarte as alterações do orçamento antes de sair.',true);
    return true;
  }
  function navigate(v){
+   if(['map','sheets','vision','model'].includes(v))return onAction({type:v});
    if(!keepDrafts())go(v);
  }
- const auth=()=>{setMenu(false);setDialog({type:'auth'});};
+ const auth=()=>{if(keepDrafts())return;setMenu(false);setDialog({type:'auth'});};
  useEffect(()=>{focus(null);filterPlan('Todos');openDay(undefined);setDiarySection(null);setDiaryFilter('Todos');setWorkDay(today());},[row?.id]);
  useEffect(()=>{if(!menu)return;const close=e=>{if(e.key==='Escape')setMenu(false);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[menu]);
 
@@ -110,7 +120,7 @@ function App(){
  // refresh a form, a pending save or a view with local edits in progress.
  useEffect(()=>{
    if(!user||!row||row.owner_id!==user.id||dialog||saving||loading||hasDrafts||saveError||
-      !['overview','diary','vdc'].includes(view))return;
+      !['overview','diary','vdc','order'].includes(view))return;
    let cancelled=false,running=false;
    const current=request.current;
    async function refresh(){
@@ -160,21 +170,20 @@ function App(){
  }
  function openDemo(){
    request.current++;setLoading(false);
-   setDialog(null);setRow(null);setData(loadDemo());setSelected('D01');
+   setDialog(null);setRow(null);setData(loadDemo());setSelected(null);setFieldFile();sheetMemory.current=null;setSourceRequest(null);
    setScope('Todos');setDiscipline('Todas');setSaveError('');
  }
  function selectRow(r){
    checkUser();
    remember(user.id,r.id);
    setProjects(items=>mergeProject(items,r));setData(r.data);setRow(r);
-   const first=areaRows(r.data)[0];
-   setSelected(first?.services[0]?.id||first?.id||null);setScope('Todos');setDiscipline('Todas');
+   if(row?.id!==r.id){setSelected(null);setFieldFile();sheetMemory.current=null;setSourceRequest(null);}setScope('Todos');setDiscipline('Todas');
    setDialog(null);setSaveError('');
  }
  async function openProject(id,destination){
    if(keepDrafts())return;
    if(lock.current||saving)return;
-   if(!id){openDemo();go('overview');return;}
+   if(!id){openDemo();go('order');return;}
    const current=++request.current;
    setLoading(true);
    try{
@@ -226,6 +235,7 @@ function App(){
  }
  async function manualSave(){
    if(!row||dialog)return;
+   if(pendingField){notify('Use o botão de salvar na edição aberta.',true);return;}
    if(pendingVdc){notify('Use o botão de salvar na edição aberta no Manny VDC.',true);return;}
    if(hasDrafts){
      document.getElementById(pendingDates?'save-area-dates':'save-area-prices')?.click();
@@ -279,6 +289,7 @@ function App(){
    });
  }
  const areas=useMemo(()=>areaRows(data),[data]);
+ const field=fieldSelection(areas,selected,fieldFile);
  const services=useMemo(()=>areas.flatMap(a=>a.services),[areas]);
  // A presentation-only view. All writes and backups use the complete project.
  const active=useMemo(()=>({...data,sections:activeSections(data)}),[data]);
@@ -302,33 +313,42 @@ function App(){
    if(user)setDialog(draft);
    else{intent.current=draft;setDialog({type:'auth'});}
  }
- function go(v,refresh=true){setSourceRequest(null);setGeoFocus(null);if(refresh&&v==='directory'&&user&&!lock.current)loadProjects();focus(null);filterPlan('Todos');openDay(undefined);setDrawRequest(0);setView(v);setMenu(false);setScope('Todos');setDiscipline('Todas');setDiarySection(null);setDiaryFilter('Todos');setWorkDay(today());window.scrollTo(0,0);}
- function onAction({type,id,fileId,otherFileId,tab,recordTab,sectionId,areaId,predecessorId,commitmentId,demoTest,filter,team,day,discipline:category,objectName,geo,comparison,vision}){
+ function go(v,refresh=true){setSourceRequest(null);setGeoFocus(null);if(refresh&&v==='directory'&&user&&!lock.current)loadProjects();focus(null);filterPlan('Todos');openDay(undefined);setDrawRequest(0);setView(v);setMenu(false);setScope('Todos');setDiscipline('Todas');setDiarySection(null);setDiaryFilter('Todos');if(v==='order'&&!['map','sheets','model','vision'].includes(view))setWorkDay(today());window.scrollTo(0,0);}
+ function onAction({type,id,navTarget,resetField,fileId,otherFileId,tab,recordTab,sectionId,areaId,predecessorId,commitmentId,demoTest,filter,team,day,discipline:category,objectName,geo,comparison,vision}){
    if(keepDrafts())return;
    if(type==='vdc'){
      go('vdc');setSourceRequest({tab,recordTab,sectionId,areaId,fileId,day});return;
    }
-   if(type==='vision'){go('vision');setSourceRequest({fileId,demoTest:!!data.demo&&demoTest});return;}
+   if(type==='order'){
+     go('order');if(day)setWorkDay(day);
+     if(sectionId||areaId){
+       focus(sectionId||areaId);setSelected(sectionId||areaId);setFieldFile();
+       setSourceRequest({sectionId,areaId});
+     }
+     return;
+   }
+   if(['map','areaMap','sheets','model','vision'].includes(type)){
+     const from=sectionId||areaId||id;
+     const target=from||(!resetField&&!fileId?selected:null);
+     const source=fileId??(resetField||from?undefined:fieldFile);
+     const dest=fieldSelection(areas,target,source);
+     const service=dest.sectionId||dest.areaId||null;
+     go(type==='areaMap'?'map':type);setSelected(service);setFieldFile(source);focus(service);
+     setSourceRequest({fileId:dest.fileId,sectionId:dest.sectionId,areaId:dest.areaId,navTarget,demoTest:!!data.demo&&demoTest});return;
+   }
    if(type==='clashes'||type==='timeline'){go(type);setSourceRequest({fileId,otherFileId,areaId,sectionId,day,discipline:category});return;}
    if(type==='takeoffFile'){go('define');setSourceRequest({fileId,discipline:category});return;}
-   if(type==='geoMap'){go('map');setGeoFocus({geo,project:row?.id,key:uid()});return;}
+   if(type==='geoMap'){go('map');setSelected(null);setFieldFile();setGeoFocus({geo,project:row?.id,key:uid()});return;}
    if(type==='occurrence')return setDialog({type,geo,areaId,comparison,vision});
    if(['standalone','attach','reject'].includes(type))return setDialog({type,id,geo});
    if(type==='areaSaved'){
-     setSelected(sectionId||id);return;
+     setSelected(sectionId||id);setFieldFile();return;
    }
    if(type==='define')return go('define');
    if(type==='renameArea'||type==='addService')return setDialog({type,id});
    const section=services.find(s=>s.id===(sectionId||id));
-   if(type==='areaMap'||(type==='map'&&!section&&(sectionId||id))){
-     const area=areas.find(a=>a.id===(areaId||sectionId||id));
-     if(area){
-       const target=area.services[0]?.id||area.id;
-       go('map');setSelected(target);focus(target);return;
-     }
-   }
    if(type==='rename'&&section?.areaId)return setDialog({type:'renameArea',id:section.areaId});
-   if(section)setSelected(section.id);
+   if(section){setSelected(section.id);setFieldFile();}
    if(type==='renameCad')return setDialog({type,id,objectName});
    if(section&&['rename','goal'].includes(type))return setDialog({type,sectionId:section.id,suggestedStreet:labels.get(section.id)?.suggestion?.name});
    if(type==='trace')return section&&!section.areaId&&!section.takeoff?setDialog({type,id:section.id}):undefined;
@@ -469,7 +489,15 @@ function App(){
   </div>}
   {saveError&&row&&<div className="danger-save" role="alert"><span>{saveError}</span><button className="btn secondary" disabled={saving||loading} onClick={()=>openProject(row.id)}>Reabrir versão salva</button></div>}
   {loading&&<div className="project-info" role="status">Carregando empreendimentos…</div>}
-  {view!=='vision'&&view!=='vdc'&&<Heading data={active} go={navigate} {...{view,exportReport}} register={()=>newEntry()} create={openCreateProject} addSection={()=>go('define')} importDrawings={chooseCadFile}/>}
+  <FlowNav key={view} {...{areas,field,view,onAction}}/>
+  {view==='sheets'&&<React.Suspense fallback={<div role="status">Abrindo pranchas…</div>}>
+    <Sheets key={(user?.id||'local')+':'+(row?.id||'demo')} data={data} context={attachmentContext} field={field}
+      onSave={onSave} author={user?.email||'Equipe local'} onDirty={setPendingField} memory={sheetMemory}/>
+  </React.Suspense>}
+  {view==='model'&&<React.Suspense fallback={<div role="status">Preparando modelo 3D…</div>}>
+    <FieldModel key={[row?.id,field.sectionId,field.areaId,field.fileId].join(':')} {...viewProps} field={field} onDirty={setPendingField}/>
+  </React.Suspense>}
+  {!['map','model','sheets','vision','order','vdc'].includes(view)&&<Heading data={active} go={navigate} {...{view,exportReport}} register={()=>newEntry()} create={openCreateProject} addSection={()=>go('define')} importDrawings={chooseCadFile}/>}
   {view==='vdc'&&<React.Suspense fallback={<div role="status">Preparando o Manny VDC…</div>}>
     <Vdc key={row?.id||'demo'} {...viewProps} initial={sourceRequest} author={row&&user?.email||'Equipe demo'}
       context={attachmentContext} onDirty={setPendingVdc} revision={row?.revision} projects={activeProjects}
@@ -488,7 +516,10 @@ function App(){
     <ProjectClashes key={row?.id||'demo'} data={data} onAction={onAction} initial={sourceRequest||undefined}/>
   </React.Suspense>}
   {view==='vision'&&<React.Suspense fallback={<div role="status">Abrindo Manny Vision…</div>}>
-    <Vision demoTest={!!data.demo&&!!sourceRequest?.demoTest} initialFile={sourceRequest?.fileId} key={row?.id||'demo'} {...{data,onSave,onAction}} context={attachmentContext} dialogOpen={!!dialog}/>
+    <Vision initial={sourceRequest||{}} demoTest={!!data.demo&&!!sourceRequest?.demoTest} initialFile={sourceRequest?.fileId} key={row?.id||'demo'} {...{data,onSave,onAction}} context={attachmentContext} dialogOpen={!!dialog}/>
+  </React.Suspense>}
+  {(view==='directory'||view==='sheets'&&!row)&&user?.id&&<React.Suspense fallback={null}>
+    <OfflineCopies key={user.id} owner={user.id} auto={!!listError}/>
   </React.Suspense>}
   {view==='directory'&&<Projects projects={projects} activeId={row?.id} user={user} busy={loading||saving}
     onOpen={id=>openProject(id,'projects')} onCreate={openCreateProject} onLogin={auth}
@@ -504,14 +535,17 @@ function App(){
   {view==='budget'&&<React.Suspense fallback={<div className="project-info" role="status">Calculando estimativas…</div>}>
     <AreaBudget onPricesPending={setPendingPrices} key={row?.id||'demo'} {...viewProps}/>
   </React.Suspense>}
-  {view==='order'&&<FieldOrder key={row?.id||'demo'} data={active} date={workDay} onDateChange={setWorkDay} onAction={onAction}/>}
+  {view==='order'&&<>
+    <Today data={active} day={workDay} onAction={onAction} login={!user&&cloud?auth:null}/>
+    <FieldOrder key={row?.id||'demo'} data={active} date={workDay} sectionId={sourceRequest?.sectionId} areaId={sourceRequest?.areaId} onDateChange={v=>{setSourceRequest(null);setWorkDay(v);}} onAction={onAction}/>
+  </>}
   {view==='autodesk'&&<Connection key={user?.id} connection={connection} user={user} login={auth} files={()=>go('projects')}/>}
 
  {(view==='costs'||view==='resources')&&<div className="metrics"><Metric label="Recursos orçados" value={money(t.budget)} detail="Quantidade prevista × preço" icon={Wallet}/><Metric label="Custo incorrido" value={money(t.actual)} detail="Despesas registradas" icon={Receipt}/><Metric label="Para concluir" value={money(t.remaining)} detail="Saldo dos recursos × preço" icon={Package}/><Metric label="Previsão final" value={money(t.forecast)} detail={t.forecast>t.budget?`${money(t.forecast-t.budget)} acima do orçamento`:'Incorrido + custo para concluir'} icon={TrendingUp} accent/></div>}
  {view==='resources'&&<PlanningAssistant data={active} sections={filtered} onAction={n=>{setSelected(n.sectionId);setDialog(n.dialog);}}/>}
 
- {view==='map'&&<div className="road-toolbar"><button className="btn primary" onClick={()=>go('define')}><Shapes size={16}/>Definir trecho na planta</button><button className="btn secondary" onClick={()=>{go('map');setSelected(null);setDrawRequest(v=>v+1);}}><PenLine size={16}/>Desenhar outro trecho</button><button className="text-button" onClick={chooseCadFile}><Upload size={16}/>Importar projetos</button><p className="form-hint">{areas.length} {areas.length===1?'trecho definido':'trechos definidos'} · {services.length} {services.length===1?'serviço':'serviços'}</p></div>}
- {view==='map'&&<><div className="toolbar"><div className="chips"><button className={!technical?'active':''} onClick={()=>setTechnical(false)}><Layers size={16}/>Humanizada</button><button className={technical?'active':''} onClick={()=>setTechnical(true)}>Técnica</button></div><select aria-label="Disciplina da planta" value={discipline} onChange={e=>{const filter=e.target.value;setDiscipline(filter);if(filter!=='Todas'&&s?.discipline!==filter)setSelected(services.find(t=>t.discipline===filter)?.id||null);}}><option value="Todas">Todas as disciplinas</option>{disciplines.map(d=><option key={d}>{d}</option>)}</select><button className="btn secondary" onClick={()=>go('sections')}>Trechos e execução</button></div><FieldMap key={row?.id||'demo'} context={attachmentContext} onSave={onSave} geoFocus={geoFocus?.project===row?.id?geoFocus:null} {...{data,selected,discipline,technical,background,onAction,drawRequest}} initialFocus={focusId} onDrawingEnd={()=>setDrawRequest(0)} onSelect={setSelected} onDraw={points=>setDialog({type:'section',id:s&&!s.areaId&&!s.points.length&&!s.takeoff?s.id:undefined,points})}/></>}
+ {view==='map'&&<><details className="mf-options"><summary>Camadas, disciplinas e desenho</summary><div className="road-toolbar"><button className="btn primary" onClick={()=>go('define')}><Shapes size={16}/>Definir trecho na planta</button><button className="btn secondary" onClick={()=>{go('map');setSelected(null);setDrawRequest(v=>v+1);}}><PenLine size={16}/>Desenhar outro trecho</button><button className="text-button" onClick={chooseCadFile}><Upload size={16}/>Importar projetos</button><p className="form-hint">{areas.length} {areas.length===1?'trecho definido':'trechos definidos'} · {services.length} {services.length===1?'serviço':'serviços'}</p></div>
+ <div className="toolbar"><div className="chips"><button className={!technical?'active':''} onClick={()=>setTechnical(false)}><Layers size={16}/>Humanizada</button><button className={technical?'active':''} onClick={()=>setTechnical(true)}>Técnica</button></div><select aria-label="Disciplina da planta" value={discipline} onChange={e=>{const filter=e.target.value;setDiscipline(filter);setFieldFile();if(filter!=='Todas'&&s?.discipline!==filter)setSelected(services.find(t=>t.discipline===filter)?.id||null);}}><option value="Todas">Todas as disciplinas</option>{disciplines.map(d=><option key={d}>{d}</option>)}</select><button className="btn secondary" onClick={()=>go('sections')}>Trechos e execução</button></div></details><FieldMap key={(row?.id||'demo')+':'+field.fileId} initialFile={field.fileId} onFileChange={id=>{setFieldFile(id);focus(null);}} context={attachmentContext} onSave={onSave} geoFocus={geoFocus?.project===row?.id?geoFocus:null} {...{data,selected,discipline,technical,background,onAction,drawRequest}} initialFocus={focusId} onDrawingEnd={()=>setDrawRequest(0)} onSelect={setSelected} onDraw={points=>setDialog({type:'section',id:s&&!s.areaId&&!s.points.length&&!s.takeoff?s.id:undefined,points})}/></>}
  {view==='sections'&&<WorkAreas initialDiscipline={discipline} key={row?.id||'demo'} {...viewProps} labels={labels}/>}
  {view==='resources'&&<><div className="toolbar"><div className="scope"><SlidersHorizontal size={17}/>{scopeControl}</div><button className="btn primary" onClick={()=>openRecord('resource',scope==='Todos'?selected:filtered[0]?.id)}><Plus size={16}/>Adicionar recurso</button></div><section className="card"><div className="card-heading"><div><h2>Planejamento de recursos</h2><span>Materiais, equipes, equipamentos e custos indiretos</span></div><Package size={21} className="muted"/></div><div className="table-scroll"><table><thead><tr><th>Recurso / trecho</th><th>Previsto</th><th>Utilizado</th><th>Em estoque</th><th>A comprar¹</th><th>Preço unitário</th><th>Orçamento</th><th/></tr></thead><tbody>{data.resources.filter(r=>filtered.some(s=>s.id===r.sectionId)).map(r=><tr key={r.id}><td><b>{r.name}</b><small>{serviceLabel(data.sections.find(s=>s.id===r.sectionId))} • {r.category}</small><small>{r.stage&&`${r.stage} • `}{r.source}</small></td><td>{num(r.quantity)} {r.unit}</td><td>{num(r.used)} {r.unit}</td><td>{r.category==='Material'?`${num(r.stock)} ${r.unit}`:'—'}</td><td>{r.category==='Material'?<span className={r.quantity-r.used-r.stock>0?'text-amber':''}>{num(Math.max(0,r.quantity-r.used-r.stock))} {r.unit}</span>:'—'}</td><td>{exactMoney(r.price)}</td><td className="strong">{exactMoney(r.quantity*r.price)}</td><td><button className="icon-button" aria-label={`Editar recurso ${r.name}`} onClick={()=>setDialog({type:'resource',id:r.id})}><PenLine size={16}/></button></td></tr>)}</tbody></table>{!data.resources.filter(r=>filtered.some(s=>s.id===r.sectionId)).length&&<Empty title="Recursos ainda não planejados" body="Adicione materiais, equipes e equipamentos para estimar os custos."/>}</div><div className="card-footnote">¹ A comprar = previsto − utilizado − estoque reservado, limitado a zero. Recursos compartilhados devem ser rateados por trecho.</div></section></>}
  {view==='costs'&&<><div className="toolbar"><div className="scope"><SlidersHorizontal size={17}/>{scopeControl}</div><button className="btn primary" onClick={()=>openRecord('expense',scope==='Todos'?selected:filtered[0]?.id)}><Plus size={16}/>Registrar despesa</button></div><div className="cost-summary"><div><span>Já pago</span><strong>{money(t.paid)}</strong></div><div><span>Incorrido, ainda a pagar</span><strong>{money(t.payable)}</strong></div><div><span>Variação prevista</span><strong>{money(t.forecast-t.budget)}</strong><small>Previsão final − orçamento atual</small></div></div><section className="card"><div className="card-heading"><div><h2>Despesas por trecho</h2><span>O custo é reconhecido uma vez; o pagamento é acompanhado separadamente.</span></div></div><div className="table-scroll"><table><thead><tr><th>Descrição / trecho</th><th>Fornecedor</th><th>Data</th><th>Valor</th><th>Pagamento</th><th/></tr></thead><tbody>{data.expenses.filter(e=>filtered.some(s=>s.id===e.sectionId)).map(e=><tr key={e.id}><td><b>{e.description}</b><small>{serviceLabel(data.sections.find(s=>s.id===e.sectionId))}</small></td><td>{e.supplier||'—'}</td><td>{e.date.split('-').reverse().join('/')}</td><td className="strong">{exactMoney(e.amount)}</td><td><span className={`badge ${e.paid?'green':'amber'}`}>{e.paid?'Pago':'A pagar'}</span></td><td><button className="text-button" disabled={saving} onClick={async()=>{try{await save({...data,expenses:data.expenses.map(x=>x.id===e.id?{...x,paid:!x.paid}:x)},`Pagamento ${e.paid?'reaberto':'confirmado'}: ${e.description}`);notify('Pagamento atualizado.');}catch(e){notify(e.message,true);}}}>{e.paid?'Reabrir':'Marcar pago'}</button></td></tr>)}</tbody></table>{!data.expenses.filter(e=>filtered.some(s=>s.id===e.sectionId)).length&&<Empty title="Nenhuma despesa neste filtro" body="Registre os custos de serviços executados e materiais consumidos."/>}</div></section><section className="card methodology"><ShieldCheck size={22}/><div><h3>Estimativa com origem clara</h3><p>Esta previsão considera os recursos planejados. Consulte Orçamento para estimar pelos quantitativos. O custo para concluir soma as quantidades ainda não utilizadas × os preços cadastrados, incluindo reservas. Atualize o consumo de recursos junto com a execução para que a previsão permaneça coerente.</p></div></section></>}
@@ -529,7 +563,7 @@ function App(){
    restore={()=>backupRef.current.click()} guide={()=>setDialog({type:'cad-guide'})}
    read={doc=>useOriginal(doc,true)} download={doc=>useOriginal(doc)} aps={file=>setDialog({type:'aps',file})}
    define={()=>go('define')} openMap={()=>go('map')} measure={()=>go('takeoff')}/>}
- <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 4.0.0</span></footer>
+ <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 5.0.0</span></footer>
  </main></div>
  {view!=='vision'&&<FieldNav view={view} go={navigate} menu={()=>setMenu(true)}/>}
  <input type="file" ref={cadRef} className="hidden" multiple accept=".dwg,.xml,.landxml,.dxf" onChange={e=>importFile(e,'cad')}/>

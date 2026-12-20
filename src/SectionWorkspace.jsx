@@ -1,5 +1,5 @@
-import React,{useEffect,useState,useMemo,useRef} from 'react';
-import {ArrowUpRight,Crosshair,Focus,Tags,PenLine,Ruler,Target,CalendarDays,Wallet,Plus,Search,Settings2,MapPinned,ChevronDown} from 'lucide-react';
+import React,{useEffect,useLayoutEffect,useState,useMemo,useRef} from 'react';
+import {ArrowUpRight,Crosshair,ScanLine,FileText,Focus,Tags,PenLine,Ruler,Target,CalendarDays,Wallet,Plus,Search,Settings2,MapPinned,ChevronDown} from 'lucide-react';
 import {drawingAreas,drawingGeometry} from './drawingSources.js';
 import Plan from './Plan.jsx';
 import CadLinks from './CadLinks.jsx';
@@ -42,13 +42,15 @@ function AreaInfo({area,located,onAction,aliases}){
  </div>;
 }
 
-function SectionPanel({data,section:s,label,locate,onAction,located,services,area}){
+function SectionPanel({data,section:s,label,locate,onAction,located,services,area,fileId}){
  if(!s)return <aside className="section-panel section-blank"><MapPinned size={28}/><h2>Selecione um trecho</h2>
    <p>Toque no traçado ou escolha um trecho na lista para conferir os objetos e acompanhar a execução.</p></aside>;
  const areaId=s.areaId||s.id;
  const add=()=>onAction({type:'addService',id:areaId});
  const selection=area?.selection;
  const action=type=>()=>onAction({type,sectionId:s.id});
+ const openView=type=>()=>onAction({type,areaId,sectionId:s.definitionOnly?undefined:s.id,
+   fileId:fileId||s.takeoff?.fileId||selection?.fileId||s.source?.fileId||''});
  const rename=s.areaId?()=>onAction({type:'renameArea',id:areaId}):action('rename');
  const m=s.definitionOnly?null:sectionMetrics(data,s);
  const status=m?.status||'Sem serviço';
@@ -63,6 +65,10 @@ function SectionPanel({data,section:s,label,locate,onAction,located,services,are
   <div className="work-links">
    <button type="button" onClick={rename}><PenLine size={14}/>Renomear trecho</button>
    {located&&<button type="button" onClick={()=>locate(s.id)}><Crosshair size={15}/>Localizar</button>}
+  </div>
+  <div className="work-shortcuts field-destinations">
+   <button type="button" className="btn secondary" aria-label="Abrir prancha deste trecho" onClick={openView('sheets')}><FileText size={16}/>Prancha</button>
+   <button type="button" className="btn primary" aria-label="Abrir guia AR deste trecho" onClick={openView('vision')} disabled={!located} title={located?'Ver traçado no terreno':'Confira a geometria em Quantitativos'}><ScanLine size={16}/>Guia AR</button>
   </div>
   {area&&<AreaInfo {...{area,located,onAction}} aliases={data.cadAliases}/>}
   {s.definitionOnly?<div className="work-no-service">
@@ -106,13 +112,21 @@ function SectionPanel({data,section:s,label,locate,onAction,located,services,are
  </aside>;
 }
 
-export default function SectionWorkspace({data:source,fileId='',withUrban=false,selected,onSelect,discipline='Todas',onAction,initialFocus,onDraw,drawRequest,...planProps}){
+export default function SectionWorkspace({data:source,fileId='',withUrban=false,selected:selectionId,onSelect,externalSelector=false,discipline='Todas',onAction,initialFocus,onDraw,drawRequest,...planProps}){
  const drawing=useMemo(()=>drawingGeometry(source,fileId,withUrban),[source,fileId,withUrban]);
- const view=useMemo(()=>mapView(drawing,discipline,selected,fileId),[drawing,discipline,selected,fileId]);
+ const requested=selectionId||(!drawRequest&&initialFocus)||null;
+ const view=useMemo(()=>{
+   const map=mapView(drawing,discipline,requested,fileId);
+   if(fileId||!requested)return map;
+   // Even in the combined plan a service measured on a second drawing
+   // must line up with its own objects when moving between PDF, plan and AR.
+   return {...map,sections:map.sections.map(s=>s.id===requested&&s.areaId&&s.takeoff?.fileId?
+     {...s,displaySelection:s.takeoff}:s)};
+ },[drawing,discipline,requested,fileId]);
  // Labels and codes come from the complete view, before applying the source filter.
  const labels=useMemo(()=>mapLabels(view),[view]);
  const shapes=useMemo(()=>sectionShapes(view),[view]);
- const [showCodes,toggle]=useState(true),[query,search]=useState(''),[focusRequest,frame]=useState(()=>initialFocus?{id:initialFocus}:null);
+ const [showCodes,toggle]=useState(true),[query,search]=useState(''),[focusRequest,frame]=useState(null);
  const [onlyTakeoff,filter]=useState(false);
  const card=useRef(null);
  const areas=useMemo(()=>new Map(drawingAreas(areaRows(source),fileId).map(a=>[a.id,a])),[source,fileId]);
@@ -122,7 +136,13 @@ export default function SectionWorkspace({data:source,fileId='',withUrban=false,
  const filtered=mixed&&onlyTakeoff;
  const sections=filtered?measured:eligible;
  const data=useMemo(()=>filtered?{...view,sections}:view,[view,filtered,sections]);
- const current=sections.find(s=>s.id===selected);
+ const current=sections.find(s=>s.id===requested)||sections.find(s=>s.areaId===requested);
+ const selected=current?.id;
+ const focused=selected&&shapes.has(selected)?selected:null;
+ useLayoutEffect(()=>{
+   if(!drawRequest&&focused)frame({id:focused});
+   else frame(previous=>!drawRequest&&previous?.id?{id:null}:null);
+ },[focused,fileId,initialFocus,drawRequest]);
  const base=areas.get(current?.areaId||current?.id);
  const area=base&&current?.displaySelection?{...base,selection:current.displaySelection}:base;
  const services=area?.services.filter(s=>discipline==='Todas'||s.discipline===discipline)||[];
@@ -133,8 +153,8 @@ export default function SectionWorkspace({data:source,fileId='',withUrban=false,
  });
  // A record opened elsewhere in the app takes priority over the local filter.
  useEffect(()=>{
-   if(onlyTakeoff&&(!mixed||eligible.some(s=>s.id===selected&&!areas.get(s.areaId||s.id)?.selection)))filter(false);
- },[eligible,selected,areas,mixed,onlyTakeoff]);
+   if(onlyTakeoff&&(!mixed||eligible.some(s=>(s.id===requested||s.areaId===requested)&&!areas.get(s.areaId||s.id)?.selection)))filter(false);
+ },[eligible,requested,areas,mixed,onlyTakeoff]);
  function toggleSource(){
    const next=filtered?eligible:measured;
    filter(!filtered);
@@ -146,27 +166,29 @@ export default function SectionWorkspace({data:source,fileId='',withUrban=false,
    frame({id});
    card.current?.scrollIntoView({block:'nearest'});
  }
- const panel=<SectionPanel key={current?.id||'none'} section={current} label={labels.get(current?.id)} located={shapes.has(current?.id)} data={source} {...{onAction,locate,services,area}}/>;
+ const panel=<SectionPanel key={current?.id||'none'} section={current} label={labels.get(current?.id)} located={shapes.has(current?.id)} data={source} {...{onAction,locate,services,area,fileId}}/>;
  const linked=!!(area?.selection||current?.takeoff);
- return <>
-  <div className="map-layout work-map">
-   <section className="card map-card" ref={card}>
-    {sections.length>0&&<div className="work-locator">
-      <label><Crosshair size={16}/><select aria-label="Localizar trecho" value={current?.id||''} onChange={e=>locate(e.target.value)}>
+ const locator=sections.length>0&&<div className="work-locator">
+      {!externalSelector&&<label><Crosshair size={16}/><select aria-label="Localizar trecho" value={current?.id||''} onChange={e=>locate(e.target.value)}>
        <option value="" disabled>Localizar trecho</option>
        {sections.map(s=>{const l=labels.get(s.id);return <option key={s.id} value={s.id}>{l.code} · {l.name} · {l.subtitle}</option>;})}
-      </select></label>
+      </select></label>}
       {mixed&&<button type="button" aria-pressed={filtered} onClick={toggleSource} title="Mostrar somente trechos definidos em Quantitativos"><Ruler size={15}/>Só Quantitativos</button>}
       <button type="button" title="Enquadrar os trechos visíveis" disabled={!sections.some(s=>shapes.has(s.id))} onClick={()=>locate(null)}><Focus size={15}/>Ver trechos</button>
       <button type="button" aria-pressed={showCodes} onClick={()=>toggle(!showCodes)} title="Códigos dos trechos"><Tags size={15}/>Códigos</button>
-    </div>}
+    </div>;
+ return <>
+  <div className={'map-layout work-map'+(externalSelector?' field-compact':'')}>
+   <section className="card map-card" ref={card}>
+    {!externalSelector&&locator}
     <Plan key={fileId} {...{data,selected,onSelect,discipline,labels,shapes,focusRequest,showCodes}} {...planProps}
       onDraw={linked?undefined:onDraw} drawRequest={linked?0:drawRequest}/>
+    {externalSelector&&locator}
    </section>
    {planProps.field?.panel?<aside className="field-side">
      {planProps.field.panel}
      {current&&<details key={current.id}><summary>Ver trecho selecionado · {current.name}</summary>{panel}</details>}
-   </aside>:panel}
+   </aside>:current||!externalSelector?panel:null}
   </div>
   {!!sections.length&&<section className="card work-index">
     <div className="between"><h2>Trechos · {matches.length}</h2>

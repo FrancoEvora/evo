@@ -85,7 +85,10 @@ final class BundledApp extends WebViewClient {
 
     private static String mime(String file) {
         if (file.endsWith(".html")) return "text/html";
-        if (file.endsWith(".js")) return "text/javascript";
+        if (file.endsWith(".js") || file.endsWith(".mjs")) return "text/javascript";
+        if (file.endsWith(".wasm")) return "application/wasm";
+        if (file.endsWith(".ttf")) return "font/ttf";
+        if (file.endsWith(".bcmap") || file.endsWith(".pfb")) return "application/octet-stream";
         if (file.endsWith(".css")) return "text/css";
         if (file.endsWith(".svg")) return "image/svg+xml";
         if (file.endsWith(".png")) return "image/png";

@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Camera,Download,Eye,FileText,Image as ImageIcon,MapPin,Paperclip,X} from 'lucide-react';
 import {download} from './model.js';
@@ -14,11 +14,8 @@ const sizeLabel = bytes => {
   return (mb?bytes/1048576:Math.max(1,bytes/1024)).toLocaleString('pt-BR',{maximumFractionDigits:1})+(mb?' MB':' KB');
 };
 const isPhoto = mime=>mime.startsWith('image/');
-const previewable = mime => isPhoto(mime) || (
-  mime==='application/pdf' && typeof navigator!=='undefined' &&
-  navigator.pdfViewerEnabled && !globalThis.MannyAndroid &&
-  !/Android/i.test(navigator.userAgent+' '+navigator.userAgentData?.platform)
-);
+const previewable = mime => isPhoto(mime) || mime==='application/pdf';
+const SheetReader=lazy(()=>import('./SheetReader.jsx'));
 
 function ChooseFiles({icon:Icon,label,disabled,onFiles,...options}) {
   const input=useRef(null);
@@ -46,16 +43,43 @@ function useLocalURL(blob) {
   return url;
 }
 
+// Keep the diary draft available even if the reader chunk cannot be loaded.
+class PdfBoundary extends React.Component {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){
+    return this.state.failed?<p role="alert">Leitor indisponível. Baixe o PDF para abrir em outro aplicativo.</p>:this.props.children;
+  }
+}
+
+function DiaryPdf({blob,name}) {
+  const [page,setPage]=useState(1),[bytes,setBytes]=useState(null),[failed,setFailed]=useState(false);
+  useEffect(()=>{
+    let active=true;
+    blob.arrayBuffer().then(data=>{if(active)setBytes(data);},()=>{if(active)setFailed(true);});
+    return ()=>{active=false;};
+  },[blob]);
+  if(failed)return <p role="alert">Falha ao ler o PDF. Tente abrir o anexo novamente.</p>;
+  const loading=<p role="status">Abrindo PDF…</p>;
+  return <PdfBoundary>
+    <Suspense fallback={loading}>
+      {bytes?<SheetReader bytes={bytes} fileKey={name} page={page} onPage={setPage}/>:loading}
+    </Suspense>
+  </PdfBoundary>;
+}
+
 function Preview({blob,name,close}) {
   const ref=useRef(null);
-  const url=useLocalURL(blob);
+  const photo=isPhoto(blob.type);
+  const url=useLocalURL(photo?blob:null);
   useEffect(()=>{
     const dialog=ref.current;
     dialog.showModal();
     return ()=>dialog.close();
   },[]);
   return createPortal(
-    <dialog className="df-dialog" ref={ref} onCancel={close} aria-label={name}>
+    <dialog className={photo?'df-dialog':'df-dialog df-pdf'} ref={ref} onCancel={close} aria-label={name}
+      onSubmit={event=>event.stopPropagation()}>
       <div className="df-tools">
         <strong>{name}</strong>
         <button type="button" className="btn secondary small" onClick={()=>download(name,blob,blob.type)}>
@@ -63,10 +87,7 @@ function Preview({blob,name,close}) {
         </button>
         <button type="button" className="icon-button" aria-label="Fechar visualização" onClick={close}><X size={19}/></button>
       </div>
-      {url && (isPhoto(blob.type)?<img src={url} alt={name}/>:
-        <object data={url} type="application/pdf" aria-label={name}>
-            <p>Baixe o arquivo para abrir no leitor de PDF deste dispositivo.</p>
-          </object>)}
+      {photo?(url&&<img src={url} alt={name}/>):<DiaryPdf blob={blob} name={name}/>}
     </dialog>,document.body
   );
 }

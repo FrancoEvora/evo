@@ -3,6 +3,8 @@ import {gpsMatrix,gridOffset,manualPose,rotateCalibration} from './visionPose.js
 import {guideText,hasNorth,nearestPath} from './visionGuide.js';
 import {freshFix} from './geoRecords.js';
 import {paintFrame,projectFrame,planView} from './visionFrame.js';
+import {GuideHUD} from './VisionGuide.jsx';
+import {navigationQuality,paintRibbon} from './visionNavigation.js';
 import {screenRotation} from './visionDevice.js';
 
 export function canRotate(frame,live,pose){
@@ -12,7 +14,7 @@ export function canRotate(frame,live,pose){
 }
 const previewSize={width:1100,height:740};
 
-export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs,active,editing,options,selection,scene,onTap,children,station,gpsReady,emptyText,onVisible}){
+export default function VisionCanvas({data,device,paths,route,placing,frame,rotating,fit,pairs,active,editing,options,selection,scene,onTap,children,station,gpsReady,emptyText,onVisible}){
   const holder=useRef(),overlay=useRef(),still=useRef(),lastTouch=useRef(null);
   const {live,video,sensor,locating}=device;
   const fix=station||device.fix;
@@ -44,13 +46,14 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
     let animation,last=-Infinity,previous;
     const isPlan=!frame&&!live;
     const plan=isPlan&&planView(paths,width,height);
-    const moving=rotating||(!frame&&live&&fix&&!options.manual);
+    const moving=rotating||(!frame&&live&&fix&&(!options.manual||!station));
     function draw(){
       let pose=sensor.current;
       if(pose&&performance.now()-pose.time>3000)pose=null;
       const gpsOk=!!station||freshFix(fix);
-      if(previous&&previous.pose===pose&&previous.gpsOk===gpsOk)return;
-      previous={pose,gpsOk};
+      const issue=route&&fix&&!frame&&navigationQuality(fix,pose,{manual:options.manual});
+      if(previous&&previous.pose===pose&&previous.gpsOk===gpsOk&&previous.issue===issue)return;
+      previous={pose,gpsOk,issue};
       let matrix=null,range=null,notice='';
       try{
         if(isPlan)matrix=plan;
@@ -62,7 +65,8 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
               range={hull:fit.hull,margin:options.extend?10:0};
             }
           }else if(!editing)notice='Calibre esta imagem com os marcos do levantamento.';
-        }else if(!gpsOk)notice=locating?'Buscando a posição do tablet…':gpsReady?
+        }else if(issue)notice='Projeção pausada. Aguarde os sensores ou use Posicionar na planta.';
+        else if(!gpsOk)notice=locating?'Buscando a posição do tablet…':gpsReady?
           'Sem posição. Ative o GPS ou marque sua posição na planta.':
           'Planta sem referência UTM válida. Marque sua posição na planta ou use marcos.';
         else if(!options.manual&&!hasNorth(pose))
@@ -78,14 +82,19 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
         if(!editing&&!paths.length)notice=emptyText;
         else if(!result.objects.length&&matrix&&!editing&&!isPlan){
           if(frame)notice='Nenhum traçado no quadro calibrado. Confira os marcos e as camadas.';
+          else if(route)notice=nearest?.distance>options.radius?
+            'Traçado além do alcance de '+options.radius+' m. Consulte a planta.':
+            options.manual?'Fora do quadro. Confira a posição e ajuste o azimute em Orientação.':
+            'Fora do quadro. Aponte a câmera para o terreno na direção da seta.';
           else if(options.manual)notice=nearest?.distance>options.radius?
             'Traçado a '+Math.round(nearest.distance)+' m. Ajuste o alcance em Orientação.':
             'Fora do quadro. Marque a direção de um traçado na planta ou ajuste o azimute.';
           else notice=guideText(nearest,pose,correction+options.trim,options.radius);
         }
         scene.current={result,canvas:overlay.current,source:snapshot?frame.canvas:video.current};
-        paintFrame(ctx,result,{unit,opacity:options.opacity/100,labels:options.labels&&!editing,
+        paintFrame(ctx,result,{unit,opacity:options.opacity/100,labels:options.labels&&!editing&&!route,
           focus:selection,pairs:editing?pairs:[],active,hull:editing?fit?.hull:null});
+        if(route&&!editing&&!isPlan)paintRibbon(ctx,route,result,options.opacity/100);
       }catch(e){
         scene.current=null;ctx.clearRect(0,0,width,height);
         notice=e.message;
@@ -99,7 +108,7 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
     }
     draw();if(moving)animation=requestAnimationFrame(loop);
     return ()=>{cancelAnimationFrame(animation);scene.current=null;};
-  },[width,height,live,frame,paths,options,selection,editing,active,pairs,rotating,fix,fit,unit,correction,snapshot,sensor,video,scene,station,nearest,gpsReady,emptyText,onVisible,locating]);
+  },[width,height,live,frame,paths,route,options,selection,editing,active,pairs,rotating,fix,fit,unit,correction,snapshot,sensor,video,scene,station,nearest,gpsReady,emptyText,onVisible,locating]);
 
   function touch(e){
     const down=lastTouch.current;
@@ -117,6 +126,8 @@ export default function VisionCanvas({data,device,paths,frame,rotating,fit,pairs
         className="mv-traces" onPointerDown={e=>{lastTouch.current={id:e.pointerId,x:e.clientX,y:e.clientY};}}
         onPointerCancel={()=>{lastTouch.current=null;}} onPointerUp={touch}/>
     </div>
+    {route&&live&&!frame&&!placing&&<GuideHUD {...{route,fix}} pose={device.orientation} manual={options.manual}
+      heading={options.heading} correction={correction+options.trim}/>}
     {station&&<span className="mv-aim" aria-hidden="true">+</span>}
     {message&&<div className="mv-toast" role="status">{message}</div>}
     {children}

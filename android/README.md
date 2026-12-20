@@ -1,12 +1,36 @@
-# Manny Obras 4.0.0 no Android
+# Manny Obras 5.0.0 no Android
 
 O aplicativo híbrido inclui a interface web compilada no APK. A conta, os empreendimentos e os anexos privados usam o projeto Supabase da compilação. É preciso ter internet para entrar, consultar e salvar na nuvem. Abra a mesma obra e toque em **Atualizar obra** para obter as mudanças salvas no outro aparelho. Enquanto o aplicativo estiver aberto, conclua o lançamento antes de alternar de dispositivo.
 
 No Galaxy Tab S6, mantenha o Android System WebView atualizado. Abra o APK assinado para instalar. O Android pode solicitar permissão de instalação para o aplicativo que abriu o arquivo. Use a mesma conta da versão web. No diário, **Tirar foto** aciona a câmera do tablet e **Documento ou ART** abre o seletor do Android. A câmera precisa gerar um JPEG de até 10 MB. O seletor também aceita arquivos de provedores de armazenamento instalados. Os downloads pedem uma pasta de destino e as ordens de serviço usam o diálogo de impressão do sistema.
 
+## Uso em campo
+
+- **Hoje** reúne as ordens publicadas para o dia, filtráveis por equipe. Escolha uma ordem para abrir a prancha, ver a planta, seguir o traçado ou registrar a execução. Use **Execução avulsa** para uma atividade sem trecho. Em Jardins de Évora, toque em **Testar guia AR → Simular percurso**. O teste usa dados e posições fictícios, mesmo quando se abre a câmera.
+- **Obra** reúne **Prancha PDF**, **Planta**, **3D** e **Guia AR**. O seletor de trecho e serviço permite mudar a disciplina sem voltar ao início. Em **Ferramentas**, cadastre os projetos por disciplina, defina os trechos em Quantitativos ou confira interferências.
+- **Planejamento** distingue uma previsão de uma ordem. Informe a data, toque em **Programar** e confirme serviço, meta e equipe. Em **Hoje**, confira a ordem no dia escolhido. A equivalência entre quantidade e percentual usa o total do serviço. Para um cenário VDC, revise o que será aplicado ao planejamento e confirme as ordens separadamente da linha de base.
+- **Diário** recebe medições, avulsas, ocorrências, fotos e ARTs. Abra PDFs no leitor interno. **Gestão** concentra indicadores, orçamento, despesas, recursos e Manny VDC.
+
+### Abrir e levar uma prancha
+
+Em **Prancha PDF → Abrir PDF**, informe a revisão e a disciplina. Selecione um serviço, abra a folha desejada e use **Vincular pág.**. A folha pode receber anotações com posição, autor e data. Use a lupa para buscar texto, os links internos do projeto ou o número da página. A busca exige texto presente no PDF.
+
+Uma prancha salva na conta aceita até 10 MB. Para consultar em campo, toque em **Guardar offline** antes de sair. Com a sessão mantida no tablet, acesse **Empreendimentos → Pranchas offline da conta** para consultar uma cópia sem rede. Confirme a revisão antes de usar. Abra a obra com internet para atualizar a cópia e editar dados da conta. Uma prancha local aceita até 80 MB e fica apenas no aparelho. Limpar os dados do aplicativo remove as cópias locais. O backup de gestão não inclui as pranchas.
+
+A calibração de cada folha usa pontos correspondentes na planta ou coordenadas de controle. Distribua os pontos, confira a sobreposição em outro ponto conhecido e revise a referência antes de usar o GPS. Uma prancha avulsa não gera trajetos automaticamente.
+
+### Seguir a via
+
+1. Em **Obra → Planta**, confira o arquivo e o trecho em metros. Confirme a projeção UTM e a referência da obra em **Configurar GPS**. Uma projeção incorreta pode deslocar toda a indicação.
+2. Abra **Guiar no local** na ordem ou **Guia AR**. Confira o sentido no minimapa e use **Inverter sentido** para partir da outra extremidade. A faixa representa o objeto escolhido. Em polígonos, o guia segue o contorno. Para seguir o eixo da via, escolha seu eixo.
+3. Abra a câmera com GPS. Permita a localização precisa e a câmera. A seta indica o rumo do próximo ponto e o painel exibe a distância restante. O guia suspende a faixa com posição antiga, incerteza acima de 15 m ou rumo insuficiente. Esses limites só controlam a exibição.
+4. Sem GPS configurado, assinale na planta a posição da câmera e o ponto para onde olha. Essa vista é fixa. Para calibrar por marcos, congele a imagem e selecione os pontos topográficos. Repita a posição ou a calibração ao mudar de estação.
+
+A faixa é uma referência visual projetada em plano horizontal. Não avalia relevo, tráfego ou obstáculos. Não use para condução de veículos, locação topográfica, liberação de serviço ou escavação.
+
 ## Manny VDC
 
-Em **Mais → Manny VDC** no tablet ou **Gestão → Manny VDC** na web, selecione a obra e o cenário. Para testar sem alterar dados de campo, selecione **Jardins de Évora · Demo** e compare o plano vigente, a sequência das redes antes da pavimentação e o reforço de equipes. Os dados da demo ficam no dispositivo. Em obras reais, use a mesma conta nas duas versões. Salve a edição e atualize a obra antes de alternar de aparelho.
+Em **Gestão → Manny VDC** no tablet ou na web, selecione a obra e o cenário. Para testar sem alterar dados de campo, selecione **Jardins de Évora · Demo** e compare o plano vigente, a sequência das redes antes da pavimentação e o reforço de equipes. Os dados da demo ficam no dispositivo. Em obras reais, use a mesma conta nas duas versões. Salve a edição e atualize a obra antes de alternar de aparelho.
 
 1. Em **Projetos e arquivos**, confira o desenho e a referência espacial de cada disciplina. Em **Quantitativos**, selecione as geometrias, nomeie e ordene os trechos, vincule serviços e confira as unidades. Defina compromissos, custos e recursos. O VDC usa esses vínculos e mantém a execução avulsa separada.
 2. Em **Modelo 3D**, filtre arquivos e disciplinas, gire, aproxime e toque em um elemento. Confira o perfil e ajuste dimensões e cotas de estudo. Para um terreno, use uma superfície triangulada LandXML no mesmo sistema métrico e confirme a sobreposição. Confira a procedência das cotas. A edição vale para o modelo e preserva as análises de interferências e o desenho original. A simulação 4D usa as datas do cenário ou da linha de base sobre a geometria da revisão atual.
@@ -64,7 +88,7 @@ Assine com a chave de distribuição mantida pela empresa. Informe o caminho em 
 
 ```bash
 tools="$ANDROID_HOME/build-tools/35.0.0"
-apk=/tmp/Manny-Obras-Campo-4.0.0.apk
+apk=/tmp/Manny-Obras-Campo-5.0.0.apk
 "$tools/apksigner" sign --ks "$KEYSTORE" --out "$apk" /tmp/Manny-unsigned.apk
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/zipalign" -c 4 "$apk"

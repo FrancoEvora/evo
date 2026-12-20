@@ -1,5 +1,5 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {ArrowLeft,Camera,ChevronLeft,ChevronRight,Crosshair,Focus,Image,Rotate3D,ScanLine,X} from 'lucide-react';
+import {ArrowLeft,ArrowLeftRight,Pause,Play,Camera,ChevronLeft,ChevronRight,Crosshair,Focus,Image,Rotate3D,ScanLine,X} from 'lucide-react';
 import {num,sectionMetrics,quantityText} from './model.js';
 import {areaRows} from './areaSchema.js';
 import {useVisionDevice,screenRotation} from './visionDevice.js';
@@ -7,7 +7,10 @@ import {paintFrame,inspectPoint} from './visionFrame.js';
 import {practiceRoutes,practiceView} from './visionPractice.js';
 import {practiceGround} from './practiceGround.js';
 
-function PracticeView({device,route,turn,anchor,resetAnchor,hit,inspect}){
+import {GuideHUD,meters} from './VisionGuide.jsx';
+import {routeLine,walkRoute,paintRibbon} from './visionNavigation.js';
+
+function PracticeView({device,route,path,turn,anchor,resetAnchor,hit,inspect}){
   const {video,live,sensor}=device;
   const holder=useRef(),ground=useRef(),overlay=useRef(),scene=useRef();
   const [size,setSize]=useState([500,300]),[message,setMessage]=useState('');
@@ -42,8 +45,9 @@ function PracticeView({device,route,turn,anchor,resetAnchor,hit,inspect}){
       try{
         const result=practiceView(route,{width,height,fov,turn,anchor:anchor?.pose,pose});
         paintFrame(ctx,result,{unit:1/scale,labels:false,focus:hit});
+        paintRibbon(ctx,path,result);
         scene.current=result;
-        setMessage(result.objects.length?'':'Traçado fora do quadro. Toque em Recentralizar.');
+        setMessage(result.objects.length?'':path.length-route.walk<3?'Fim do trecho. Reinicie o percurso.':'Traçado fora do quadro. Toque em Recentralizar.');
       }catch{
         scene.current=null;ctx.clearRect(0,0,width,height);
         if(anchor)resetAnchor();
@@ -56,7 +60,7 @@ function PracticeView({device,route,turn,anchor,resetAnchor,hit,inspect}){
     }
     render();if(anchor)animation=requestAnimationFrame(loop);
     return ()=>{cancelAnimationFrame(animation);scene.current=null;};
-  },[route,width,height,scale,turn,anchor,sensor,fov,live,hit,resetAnchor]);
+  },[route,path,width,height,scale,turn,anchor,sensor,fov,live,hit,resetAnchor]);
   function tap(e){
     if(!scene.current)return;
     const box=overlay.current.getBoundingClientRect();
@@ -70,19 +74,35 @@ function PracticeView({device,route,turn,anchor,resetAnchor,hit,inspect}){
       <canvas ref={ground} width={width} height={height} hidden={!!live} aria-label="Via simulada"/>
       <canvas className="mv-traces" ref={overlay} width={width} height={height} onPointerUp={tap} aria-label="Projeção do projeto"/>
     </div>
-    <div className="mvp-badge">Demonstração · Posição simulada</div>
+    {!anchor?<GuideHUD route={path} fix={route.station} manual simulated heading={route.bearing+turn}/>:
+      <div className="mvp-badge">Demonstração · Posição simulada</div>}
     {message&&<div role="status" className="mv-toast">{message}</div>}
   </div>;
 }
 
-export default function VisionPractice({data,dialogOpen,onLeave,onVision}){
+export default function VisionPractice({data,initial,dialogOpen,onLeave,onVision}){
   const routes=useMemo(()=>practiceRoutes(data),[data]);
   const [id,choose]=useState(''),[turn,pan]=useState(0),[hit,inspect]=useState(null);
   const [message,report]=useState(''),[anchor,track]=useState(null);
   const device=useVisionDevice(data,report);
   const {live,busy,orientation}=device;
-  const route=routes.find(r=>r.item.id===id)||routes.find(r=>r.item.serviceId==='D01')||routes[0];
-  const services=useMemo(()=>areaRows(data).find(a=>a.id===route?.item.areaId)?.services||[],[data,route]);
+  const [playing,play]=useState(false),[progress,seek]=useState(0),[reverse,flip]=useState(false);
+  const sample=routes.find(r=>r.item.id===id)||routes.find(r=>r.item.serviceId===initial?.sectionId)||
+    routes.find(r=>r.item.serviceId==='D01')||routes[0];
+  const path=useMemo(()=>routeLine(sample?.item,reverse),[sample,reverse]);
+  const route=useMemo(()=>path?walkRoute(sample,path,progress):null,[sample,path,progress]);
+  const ended=path&&progress>=path.length;
+  useEffect(()=>{
+    if(!path||!playing||ended||dialogOpen)return;
+    const timer=setInterval(()=>seek(p=>Math.min(path.length,p+.3)),100);
+    const pause=()=>{if(document.hidden)play(false);};
+    document.addEventListener('visibilitychange',pause);
+    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',pause);};
+  },[path,playing,ended,dialogOpen]);
+  function relocate(d=0){
+    adjust();play(false);seek(d);
+  }
+  const services=useMemo(()=>areaRows(data).find(a=>a.id===sample?.item.areaId)?.services||[],[data,sample]);
   const service=services.find(s=>s.id===route?.item.serviceId)||services[0];
   const resetAnchor=React.useCallback(()=>{
     track(null);pan(0);inspect(null);report('Giro interrompido. Traçado centralizado na posição simulada.');
@@ -92,11 +112,11 @@ export default function VisionPractice({data,dialogOpen,onLeave,onVision}){
   }
   function follow(){
     const pose=device.sensor.current;
-    adjust();
+    adjust();play(false);
     if(!anchor&&pose&&live)track({pose,live,angle:screenRotation()});
   }
   function leave(action){
-    device.close();action();
+    device.close();action(route?.item.serviceId);
   }
   useEffect(()=>{
     const escape=e=>{if(e.key==='Escape'&&!dialogOpen)leave(onLeave);};
@@ -114,14 +134,24 @@ export default function VisionPractice({data,dialogOpen,onLeave,onVision}){
     </header>
     {route?<>
       <div className="mvp-bar">
-        <label>Trecho<select aria-label="Trecho do teste" value={route.item.id} onChange={e=>{choose(e.target.value);adjust();}}>
+        <label>Trecho<select aria-label="Trecho do teste" value={route.item.id} onChange={e=>{choose(e.target.value);flip(false);relocate();}}>
           {routes.map(r=><option key={r.item.id} value={r.item.id}>{r.item.label}</option>)}
         </select></label>
         <button className="mv-action primary" onClick={()=>{
           adjust();if(live||busy)device.close();else device.open(false);
         }}>{live?<><Image/>Usar cenário</>:busy?<><X/>Cancelar</>:<><Camera/>Usar câmera</>}</button>
       </div>
-      <PracticeView {...{device,route,turn,anchor,resetAnchor,hit,inspect}}/>
+      <PracticeView {...{device,route,path,turn,anchor,resetAnchor,hit}} inspect={value=>{play(false);inspect(value);}}/>
+      <div className="mv-route mv-walk">
+        <button className="mv-play" onClick={()=>{
+          if(ended)seek(0);adjust();play(ended||!playing);
+        }}>{playing&&!ended?<><Pause/>Pausar</>:<><Play/>{ended?'Reiniciar':'Simular percurso'}</>}</button>
+        <input type="range" min="0" max={path.length} step="any" value={progress}
+          onChange={e=>relocate(Number(e.target.value))} aria-label="Posição no percurso simulado"/>
+        <output>{meters(progress)} / {meters(path.length)}</output>
+        <button aria-label="Inverter sentido" aria-pressed={reverse} onClick={()=>{flip(!reverse);relocate();}}>
+          <ArrowLeftRight/><span>{reverse?'Invertido':'Inverter sentido'}</span></button>
+      </div>
       <div className="mvp-inspector">
         <div><i/><strong>{route.item.discipline||'Trecho'} · {route.item.status}</strong>
           {service&&<span>{quantityText(sectionMetrics(data,service).approved)} de {quantityText(service.target)} {service.unit} aprovados</span>}

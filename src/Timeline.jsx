@@ -232,7 +232,7 @@ function Details({row,day,onAction}){
   </div>;
 }
 function Summary({summary:s,flag}){
-  const bars=[['Previsto',s.plannedPct],['Aprovado',s.actualPct]];
+  const bars=[['Previsto · média por serviço',s.plannedPct],['Aprovado · média por serviço',s.actualPct]];
   return <div className="tl-summary">
     <div className="tl-pair">
       {bars.map(([key,value])=><div key={key}><span>{key}</span>
@@ -244,7 +244,7 @@ function Summary({summary:s,flag}){
     <div><span>Executado estimado{s.partial?' · parcial':''}</span><strong>{valueBR(s.earnedCost)}</strong></div>
     <div className="tl-count">
       <span><b>{s.done}</b> {s.done===1?'concluído':'concluídos'}</span>
-      <button title="Selecionar próximo atraso" disabled={!s.late} onClick={()=>flag('late')}><b>{s.late}</b> em atraso</button>
+      <button title="Selecionar próximo atraso" disabled={!s.late} onClick={()=>flag('late')}><b>{s.late}</b> em atraso sem bloqueio</button>
       <button title="Selecionar próximo bloqueio" disabled={!s.blocked} onClick={()=>flag('blocked')}><b>{s.blocked}</b> {s.blocked===1?'bloqueado':'bloqueados'}</button>
     </div>
   </div>;

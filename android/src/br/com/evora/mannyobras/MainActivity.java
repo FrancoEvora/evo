@@ -263,13 +263,20 @@ public final class MainActivity extends Activity {
             } else {
                 String[] accepts = params.getAcceptTypes();
                 boolean multiple = params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
-                // Keep the gallery filter. World files may lack a MIME type in Android.
+                // PDF-only sheets use the document provider. Keep the broad
+                // picker for mixed attachments and CAD files lacking a MIME type.
                 boolean onlyImages = accepts.length > 0;
-                for (String type : accepts) {
-                    if (type == null || !type.startsWith("image/")) onlyImages = false;
+                boolean onlyPdf = accepts.length > 0;
+                for (String group : accepts) {
+                    if (group == null) { onlyImages = onlyPdf = false; break; }
+                    for (String type : group.split(",", -1)) {
+                        type = type.trim();
+                        if (!type.startsWith("image/")) onlyImages = false;
+                        if (!"application/pdf".equalsIgnoreCase(type) && !".pdf".equalsIgnoreCase(type)) onlyPdf = false;
+                    }
                 }
                 intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(onlyImages ? "image/*" : "*/*")
+                    .setType(onlyPdf ? "application/pdf" : onlyImages ? "image/*" : "*/*")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
             }

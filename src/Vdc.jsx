@@ -1,5 +1,5 @@
 import React,{useState,useMemo,useEffect,useRef,lazy,Suspense} from 'react';
-import {Boxes,Box,CalendarRange,ChartNoAxesCombined,Wallet,Users,GitBranch,ClipboardCheck,History,Flag,ArrowUpRight,Download,ArrowRight,TriangleAlert,Settings2,ScanLine} from 'lucide-react';
+import {Boxes,Box,CalendarRange,ChartNoAxesCombined,CalendarCheck,Wallet,Users,GitBranch,ClipboardCheck,History,Flag,ArrowUpRight,Download,ArrowRight,TriangleAlert,Settings2,ScanLine} from 'lucide-react';
 import {Modal} from './Forms.jsx';
 import {today,money,exactMoney,download,quantityText} from './model.js';
 import {dateLabel} from './projectStore.js';
@@ -9,6 +9,7 @@ import {activityLabel,displayDate as date,ganttCSV} from './vdcScenarioTools.js'
 import {buildCashFlow} from './vdcCash.js';
 import {recordSummary} from './vdcRecords.js';
 import './vdc.css';
+import ApplyDialog,{ApplyReceipt} from './vdcApplyDialog.jsx';
 
 const Model=lazy(()=>import('./VdcModel.jsx')),Scenarios=lazy(()=>import('./VdcScenarios.jsx'));
 const Cash=lazy(()=>import('./VdcCash.jsx')),Records=lazy(()=>import('./VdcRecords.jsx'));
@@ -113,7 +114,7 @@ function Home({data,plan,scenarioId,onScenario,onAction,onEdit,baseline}){
             <td>{date(a.end)}</td><td>{a.duration}</td><td>{a.peak}</td><td>{cashFmt(a.cost)}{a.partial?' *':''}</td><td>{cashFmt(a.need)}{a.missing?' *':''}</td></>}
         </tr>)}
       </tbody></table></div>
-      <p>Selecione uma alternativa para estudar a mesma estratégia no modelo 3D, na produção e no caixa. {alternatives.some(a=>a.partial||a.missing)&&'* Valores parciais. Confira preços, datas e saldo de abertura.'}</p>
+      <p>Selecione uma alternativa para comparar a execução e o caixa. Use Aplicar ao planejamento para revisar as ordens antes de confirmar. {alternatives.some(a=>a.partial||a.missing)&&'* Valores parciais. Confira preços, datas e saldo de abertura.'}</p>
     </section>
     <section className="vc-pane">
       <div className="vc-between"><h2>Antes de liberar as frentes</h2><button className="vc-link" onClick={()=>focus('records')}>{checks.open} registros em aberto · {checks.overdue} em atraso <ArrowRight size={15}/></button></div>
@@ -135,7 +136,7 @@ function Baselines({data,plan,onBaseline}){
   const versions=[data.vdc?.baseline,...(data.vdc?.history||[])].filter(Boolean);
   const ref=versions.find(b=>b.id===pick)||versions[0];
   if(!ref)return <section className="vc-pane"><h2>Referência de prazo e custo</h2>
-    <p>Escolha um cenário e aprove a linha de base para medir desvios futuros. A referência guarda as datas, as dependências, as metas e os custos da estratégia escolhida.</p>
+    <p>A linha de base guarda uma referência de comparação sem emitir ordens de serviço. A referência guarda as datas, as dependências, as metas e os custos da estratégia escolhida.</p>
     <button className="btn primary" onClick={onBaseline} disabled={plan.invalid||!plan.rows.length}>Definir linha de base</button></section>;
   const diff=compareBase(plan,ref);
   return <section className="vc-pane">
@@ -184,7 +185,7 @@ function Setup({goalsOnly,data,author,revision,scenario,plan,onSave,close}){
       <p>Deixe em branco os limites que ainda não foram estabelecidos.</p>
     </>:<>
       <b>{scenario?.name||'Plano vigente'} · {plan.duration} dias · {exactMoney(plan.cost)}</b>
-      <p>A referência oficial do VDC guardará {plan.rows.length} atividades com entrega projetada para {date(plan.end)}. A aprovação preserva os compromissos de campo, medições e versões anteriores.</p>
+      <p>Esta referência guarda {plan.rows.length} atividades com entrega projetada para {date(plan.end)}. As ordens atuais serão mantidas. Para criar ou revisar ordens, escolha um cenário e use <b>Aplicar ao planejamento</b>.</p>
       {!!warnings.length&&<ul className="vc-alert">{[...new Set(warnings)].map(w=><li key={w}>{w}</li>)}</ul>}
       <label className="vc-field">Nome da linha de base<input value={name} required maxLength={120} onChange={e=>setName(e.target.value)}/></label>
       <label className="vc-field">Justificativa e premissas<textarea rows={3} maxLength={1200} value={note} onChange={e=>setNote(e.target.value)}/></label>
@@ -199,7 +200,8 @@ function Setup({goalsOnly,data,author,revision,scenario,plan,onSave,close}){
 export default function Vdc({data,onSave,onAction:external,initial,author,context,onDirty,projects,loadHistory,revision}){
   const [route,show]=useState(initial||{}),[version,bump]=useState(0);
   const tab=tabs.some(t=>t[0]===route.tab)?route.tab:'home';
-  const [selection,pick]=useState(data.vdc?.baseline?.scenarioId||''),[setup,open]=useState('');
+  const [selection,pick]=useState(''),[setup,open]=useState('');
+  const [receipt,applied]=useState(null);
   const [dirty,mark]=useState(false),[notice,report]=useState(''),top=useRef();
   const baseline=data.vdc?.baseline;
   const scenario=data.vdc?.scenarios?.find(s=>s.id===selection),scenarioId=scenario?.id||'';
@@ -215,6 +217,13 @@ export default function Vdc({data,onSave,onAction:external,initial,author,contex
     if(action.type==='vdc')move(action);else external(action);
   }
   const onBaseline=()=>{if(!dirty&&plan.rows.length&&!plan.invalid)open('base');};
+  async function finishApplication(result){
+    if(result){
+      await onSave(result.next,result.action);
+      applied(result.receipt);pick('');move({tab:'home'});
+    }
+    open('');
+  }
   const props={data,onSave,onAction:go,initial:route,plan,scenario,scenarioId,baseline,onDirty:mark,author,context};
   const invalid=plan.invalid&&['home','cash','production','history'].includes(tab);
   return <div className="vc-main" ref={top}>
@@ -225,7 +234,10 @@ export default function Vdc({data,onSave,onAction:external,initial,author,contex
         {(data.vdc?.scenarios||[]).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>
       <button className="btn secondary" disabled={dirty||!plan.rows.length||plan.invalid} onClick={onBaseline}><Flag size={15}/>{baseline?'Nova linha de base':'Aprovar linha de base'}</button>
+      {scenario&&<button className="btn primary" disabled={dirty||plan.invalid||!plan.rows.some(r=>!r.completed)}
+        onClick={()=>open('apply')}><CalendarCheck size={16}/>Aplicar ao planejamento</button>}
     </div>
+    {receipt&&<ApplyReceipt receipt={receipt} onAction={go} close={()=>applied(null)}/>}
     <nav className="vc-tabs" aria-label="Módulos VDC">{tabs.map(([k,text,Icon])=><button key={k} aria-pressed={tab===k} onClick={()=>{if(k!==tab)go({type:'vdc',tab:k});}}><Icon size={16}/><span>{text}</span></button>)}</nav>
     {(notice||planError)&&<p role="alert" className="vc-alert"><TriangleAlert size={16}/>{notice||planError}</p>}
     {invalid?<div className="vc-pane"><p>Revise as premissas e os vínculos entre serviços para recalcular a projeção.</p>
@@ -240,6 +252,7 @@ export default function Vdc({data,onSave,onAction:external,initial,author,contex
       {tab==='history'&&<HistoryPanel {...props} projects={projects} loadHistory={loadHistory} onUse={id=>{mark(false);pick(id);move({tab:'scenarios'});}}/>}
       {tab==='bases'&&<Baselines {...props} onBaseline={onBaseline}/>}
     </Suspense>}
-    {setup&&<Setup {...props} revision={revision} goalsOnly={setup==='goals'} close={adopted=>{open('');if(adopted)move({tab:'bases'});}}/>}
+    {setup==='apply'&&<ApplyDialog {...{data,scenarioId}} close={finishApplication}/>}
+    {setup&&setup!=='apply'&&<Setup {...props} revision={revision} goalsOnly={setup==='goals'} close={adopted=>{open('');if(adopted)move({tab:'bases'});}}/>}
   </div>;
 }

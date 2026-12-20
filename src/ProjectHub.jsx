@@ -36,6 +36,7 @@ export default function ProjectHub({data,row,busy,onSave,onEdit,onDirectory,onTr
   <section className="op-panel">
     <div className="op-title"><div><h2>{data.name}</h2><p>{data.location||'Localização não informada'}</p></div>
      <div className="hub-tools">
+      <button className="btn secondary" onClick={()=>onAction({type:'sheets'})}>Pranchas PDF</button>
       <button className="btn secondary" onClick={store} disabled={busy}><Archive size={16}/>Guardar originais</button>
      </div>
     </div>

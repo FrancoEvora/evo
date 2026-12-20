@@ -51,16 +51,23 @@ xml.write(tmp/'AndroidManifest.xml',encoding='utf-8',xml_declaration=True)
 (tmp/'gen'/'CaptureAuthority.java').write_text(
     'package br.com.evora.mannyobras; final class CaptureAuthority { static final String NAME = "' + provider + '"; }')
 paths = [f for f in dist.rglob('*') if f.is_file() or f.is_symlink()]
-names = ('index.html','icon.svg','manifest.webmanifest','font-licenses.txt','acad-ts-LICENSE.txt','three-LICENSE.txt')
+names = ('index.html','icon.svg','manifest.webmanifest','font-licenses.txt','acad-ts-LICENSE.txt',
+         'three-LICENSE.txt','pdfjs-LICENSE.txt','pdfjs-NOTICE.txt')
+# Only the reader's local support files. A user's PDF never belongs in dist.
+assets = re.compile(
+    r'assets/[\w.-]+\.(?:m?js|css|woff2|svg|png)|examples/viario-exemplo\.(?:xml|dxf)|(?:icons/)?[\w.-]+\.png'
+    r'|pdf-assets/cmaps/[\w-]+\.bcmap'
+    r'|pdf-assets/standard_fonts/[\w-]+\.(?:pfb|ttf)'
+    r'|pdf-assets/wasm/(?:[\w-]+\.wasm|openjpeg_nowasm_fallback\.js)'
+    r'|pdf-assets/(?:cmaps/|standard_fonts/|wasm/)?LICENSE(?:_[A-Z0-9_]+)?(?:\.txt)?',re.ASCII)
 hosts = set()
 public_key = False
 for f in paths:
     name = f.relative_to(dist).as_posix()
-    allowed = name in names or re.fullmatch(
-        r'assets/[\w.-]+\.(?:js|css|woff2|svg|png)|examples/viario-exemplo\.(?:xml|dxf)|(?:icons/)?[\w.-]+\.png',name)
-    if f.is_symlink() or not allowed:
+    allowed = name in names or assets.fullmatch(name)
+    if f.is_symlink() or '..' in name or not allowed:
         sys.exit('Arquivo inesperado no dist: '+name)
-    if f.suffix == '.js':
+    if f.suffix in ('.js','.mjs'):
         js = f.read_text(encoding='utf-8')
         hosts.update(re.findall(r'https://([a-z0-9-]+\.supabase\.co)\b',js))
         if 'sb_secret_' in js:

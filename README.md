@@ -1,10 +1,34 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 4.0.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 5.0.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Uso em campo
+
+- **Hoje** reúne as ordens publicadas para o dia, filtráveis por equipe. Escolha uma ordem para abrir a prancha, ver a planta, seguir o traçado ou registrar a execução. Use **Execução avulsa** para uma atividade sem trecho. Em Jardins de Évora, toque em **Testar guia AR → Simular percurso**. O teste usa dados e posições fictícios, mesmo quando se abre a câmera.
+- **Obra** reúne **Prancha PDF**, **Planta**, **3D** e **Guia AR**. O seletor de trecho e serviço permite mudar a disciplina sem voltar ao início. Em **Ferramentas**, cadastre os projetos por disciplina, defina os trechos em Quantitativos ou confira interferências.
+- **Planejamento** distingue uma previsão de uma ordem. Informe a data, toque em **Programar** e confirme serviço, meta e equipe. Em **Hoje**, confira a ordem no dia escolhido. A equivalência entre quantidade e percentual usa o total do serviço. Para um cenário VDC, revise o que será aplicado ao planejamento e confirme as ordens separadamente da linha de base.
+- **Diário** recebe medições, avulsas, ocorrências, fotos e ARTs. Abra PDFs no leitor interno. **Gestão** concentra indicadores, orçamento, despesas, recursos e Manny VDC.
+
+### Abrir e levar uma prancha
+
+Em **Prancha PDF → Abrir PDF**, informe a revisão e a disciplina. Selecione um serviço, abra a folha desejada e use **Vincular pág.**. A folha pode receber anotações com posição, autor e data. Use a lupa para buscar texto, os links internos do projeto ou o número da página. A busca exige texto presente no PDF.
+
+Uma prancha salva na conta aceita até 10 MB. Para consultar em campo, toque em **Guardar offline** antes de sair. Com a sessão mantida no tablet, acesse **Empreendimentos → Pranchas offline da conta** para consultar uma cópia sem rede. Confirme a revisão antes de usar. Abra a obra com internet para atualizar a cópia e editar dados da conta. Uma prancha local aceita até 80 MB e fica apenas no aparelho. Limpar os dados do aplicativo remove as cópias locais. O backup de gestão não inclui as pranchas.
+
+A calibração de cada folha usa pontos correspondentes na planta ou coordenadas de controle. Distribua os pontos, confira a sobreposição em outro ponto conhecido e revise a referência antes de usar o GPS. Uma prancha avulsa não gera trajetos automaticamente.
+
+### Seguir a via
+
+1. Em **Obra → Planta**, confira o arquivo e o trecho em metros. Confirme a projeção UTM e a referência da obra em **Configurar GPS**. Uma projeção incorreta pode deslocar toda a indicação.
+2. Abra **Guiar no local** na ordem ou **Guia AR**. Confira o sentido no minimapa e use **Inverter sentido** para partir da outra extremidade. A faixa representa o objeto escolhido. Em polígonos, o guia segue o contorno. Para seguir o eixo da via, escolha seu eixo.
+3. Abra a câmera com GPS. Permita a localização precisa e a câmera. A seta indica o rumo do próximo ponto e o painel exibe a distância restante. O guia suspende a faixa com posição antiga, incerteza acima de 15 m ou rumo insuficiente. Esses limites só controlam a exibição.
+4. Sem GPS configurado, assinale na planta a posição da câmera e o ponto para onde olha. Essa vista é fixa. Para calibrar por marcos, congele a imagem e selecione os pontos topográficos. Repita a posição ou a calibração ao mudar de estação.
+
+A faixa é uma referência visual projetada em plano horizontal. Não avalia relevo, tráfego ou obstáculos. Não use para condução de veículos, locação topográfica, liberação de serviço ou escavação.
 
 ## Manny VDC
 
-Em **Mais → Manny VDC** no tablet ou **Gestão → Manny VDC** na web, selecione a obra e o cenário. Para testar sem alterar dados de campo, selecione **Jardins de Évora · Demo** e compare o plano vigente, a sequência das redes antes da pavimentação e o reforço de equipes. Os dados da demo ficam no dispositivo. Em obras reais, use a mesma conta nas duas versões. Salve a edição e atualize a obra antes de alternar de aparelho.
+Em **Gestão → Manny VDC** no tablet ou na web, selecione a obra e o cenário. Para testar sem alterar dados de campo, selecione **Jardins de Évora · Demo** e compare o plano vigente, a sequência das redes antes da pavimentação e o reforço de equipes. Os dados da demo ficam no dispositivo. Em obras reais, use a mesma conta nas duas versões. Salve a edição e atualize a obra antes de alternar de aparelho.
 
 1. Em **Projetos e arquivos**, confira o desenho e a referência espacial de cada disciplina. Em **Quantitativos**, selecione as geometrias, nomeie e ordene os trechos, vincule serviços e confira as unidades. Defina compromissos, custos e recursos. O VDC usa esses vínculos e mantém a execução avulsa separada.
 2. Em **Modelo 3D**, filtre arquivos e disciplinas, gire, aproxime e toque em um elemento. Confira o perfil e ajuste dimensões e cotas de estudo. Para um terreno, use uma superfície triangulada LandXML no mesmo sistema métrico e confirme a sobreposição. Confira a procedência das cotas. A edição vale para o modelo e preserva as análises de interferências e o desenho original. A simulação 4D usa as datas do cenário ou da linha de base sobre a geometria da revisão atual.
@@ -44,7 +68,7 @@ Use **Salvar e definir trecho**. Em **Quantitativos**, selecione a camada e os o
 
 ## Manny Vision
 
-Abra um empreendimento com planta em metros e acesse **Engenharia → Manny Vision** ou use o botão da **Planta da obra**. Em **Projeto**, escolha os traçados em **Camadas**. **Planejamento** usa os trechos definidos em Quantitativos, seus serviços e as medições aprovadas. **Subterrâneo** exibe as redes identificadas em planta, sem indicar profundidade.
+Abra um empreendimento com planta em metros e acesse **Obra → Guia AR** ou use o botão da **Planta da obra**. Em **Projeto**, escolha os traçados em **Camadas**. **Planejamento** usa os trechos definidos em Quantitativos, seus serviços e as medições aprovadas. **Subterrâneo** exibe as redes identificadas em planta, sem indicar profundidade.
 
 Em **Projeto no Vision**, escolha o arquivo da disciplina. Para isolar um traçado, escolha **Camadas → Camada CAD**. Em uma planta UTM confirmada, **Abrir câmera com GPS** inicia também a localização. Aguarde a posição e confira a quantidade de objetos no quadro.
 
@@ -95,9 +119,9 @@ O avanço aprovado de um serviço multiplica o respectivo orçamento e cada quan
 
 ## Galaxy Tab S6 e versão web
 
-Instale o APK assinado, abra o Manny e entre com a mesma conta da versão web 2.5. Selecione a mesma obra. A conexão com a internet é necessária. O diário e o painel consultam a revisão ao retornar ao primeiro plano e a cada 45 segundos enquanto ativos, sem formulários em edição. O ícone **Atualizar obra** permite conferir imediatamente a versão salva. Se outra pessoa salvar durante o envio, o sistema tenta reaplicar apenas o acréscimo ao diário na revisão mais recente e reconfere metas e saldo. Diante de conflito incompatível, a versão mais recente é preservada.
+Instale o APK assinado, abra o Manny e entre com a mesma conta da versão web 5.0. Selecione a mesma obra. A conexão com a internet é necessária. Hoje, Diário e o painel consultam a revisão ao retornar ao primeiro plano e a cada 45 segundos enquanto ativos, sem formulários em edição. O ícone **Atualizar obra** permite conferir imediatamente a versão salva. Se outra pessoa salvar durante o envio, o sistema tenta reaplicar apenas o acréscimo ao diário na revisão mais recente e reconfere metas e saldo. Diante de conflito incompatível, a versão mais recente é preservada.
 
-O banco mantém as avulsas em `data.standaloneEntries` e as medições em `data.entries` na mesma revisão para preservar a leitura em versões antigas. O cliente 2.5 reúne as duas listas ao abrir. As versões antigas não exibem as avulsas. Os anexos ficam no bucket privado `manny-files`, em pastas da conta e da obra. O aplicativo verifica os bytes pelo SHA-256. O backup JSON traz os nomes dos anexos, sem copiar os arquivos privados. Um envio interrompido antes de salvar a revisão pode deixar um arquivo privado sem vínculo. A tentativa seguinte no mesmo formulário reutiliza o envio confirmado.
+O banco mantém as avulsas em `data.standaloneEntries` e as medições em `data.entries` na mesma revisão para preservar a leitura em versões antigas. O cliente 5.0 reúne as duas listas ao abrir. As versões antigas não exibem as avulsas. Os anexos ficam no bucket privado `manny-files`, em pastas da conta e da obra. O aplicativo verifica os bytes pelo SHA-256. O backup JSON traz os nomes dos anexos, sem copiar os arquivos privados. Um envio interrompido antes de salvar a revisão pode deixar um arquivo privado sem vínculo. A tentativa seguinte no mesmo formulário reutiliza o envio confirmado.
 
 Veja [compilação e assinatura do Android](android/README.md) para gerar atualizações. O APK inclui a interface compilada e recebe os dados de gestão pela nuvem. Alterações de código exigem atualização do APK.
 
@@ -119,9 +143,9 @@ Por exemplo, marque dois polígonos da camada `POLIGONO-RUAS` e salve o conjunto
 
 O trecho salvo em **Quantitativos** aparece na planta, no orçamento e no cronograma mesmo antes de receber um serviço. Use as setas para subir ou descer uma posição. Toque no número entre as setas para ir diretamente a outra posição. O código identifica o trecho. Assim, T02 pode ser o primeiro a executar e continua sendo T02.
 
-Em **Planejamento → Cronograma por trecho**, preencha somente a data prevista de cada linha e use **Salvar datas**. A sequência acompanha a ordem que a equipe escolheu. Ao mover um trecho, sua data continua vinculada a ele. Para retirar uma data, use o X da linha e salve as datas. A exportação CSV inclui a ordem, o código, o nome, a quantidade, a unidade, a camada e a data gravada.
+Em **Planejamento → Programar por trecho**, preencha somente a data prevista de cada linha e use **Salvar datas**. A sequência acompanha a ordem que a equipe escolheu. Ao mover um trecho, sua data continua vinculada a ele. Para retirar uma data, use o X da linha e salve as datas. A exportação CSV inclui a ordem, o código, o nome, a quantidade, a unidade, a camada e a data gravada.
 
-O painel resume as datas previstas. Em **Ordem do dia** aparecem os trechos marcados para a data em consulta. A programação semanal detalhada é opcional. Definir uma data mantém os compromissos e as medições independentes.
+O painel resume as datas previstas. Em **Hoje** aparecem os trechos marcados para a data em consulta. A programação semanal detalhada é opcional. Definir uma data mantém os compromissos e as medições independentes.
 
 ### Estimar o orçamento
 
@@ -172,7 +196,7 @@ Evite editar a obra em versões antigas que desconheçam o cadastro compartilhad
 1. Em **Projetos e arquivos**, importe a base e revise os avisos de cada desenho. No celular ou tablet, **Mais** abre o menu completo.
 2. Em **Quantitativos**, confira os objetos, salve cada trecho e ordene a sequência de execução. Use o CSV de **Quantitativos** para conferência.
 3. Em **Planejamento**, informe as datas previstas no cronograma. Se desejar detalhar os serviços, crie um compromisso semanal com meta, responsável e capacidade por dia. Informe o pré-requisito ou o motivo de um impedimento. O calendário considera dias corridos. Uma reprogramação preserva a meta encerrada e o motivo da transferência do saldo.
-4. Em **Ordem do dia**, escolha a data e a equipe. Confira conflitos de agenda, materiais e equipamentos. Imprima em A4 ou salve em PDF pelo navegador. Confira o saldo reservado de cada serviço do trecho.
+4. Em **Hoje**, escolha a data e a equipe. Confira conflitos de agenda, materiais e equipamentos. Imprima em A4 ou salve em PDF pelo navegador. Confira o saldo reservado de cada serviço do trecho.
 5. Registre a execução e aprove ou rejeite as medições no **Diário de obra**. O PPC é o percentual de compromissos cumpridos entre os que terminaram na semana antes de hoje. O cálculo usa a data de execução e a quantidade aprovada. As pendências consomem saldo sem gerar avanço aprovado.
 6. Use **Recursos** para manter o consumo e o estoque. O planejamento estima a demanda proporcional à meta por executar, considerando primeiro os compromissos anteriores em aberto. Em **Custos e despesas**, acompanhe o incorrido e a previsão final.
 

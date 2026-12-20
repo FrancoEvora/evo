@@ -76,3 +76,33 @@
 .field-source label:first-child{flex:1 1 290px}
 .field-source select{flex:1;min-width:0;text-overflow:ellipsis;min-height:40px;background:#fafcfd;color:#163747;border:1px solid #ccdce2;border-radius:8px;padding-inline:8px}
 .field-source input{accent-color:#00685a;width:19px;height:19px}
+
+/* Keep field actions in reach without covering the drawing. */
+.field-toolbar.field-map.card{padding:7px 10px;margin-bottom:9px}
+.field-toolbar .field-bar{gap:7px}
+.field-toolbar .field-file{flex:1 1 225px;min-width:0}
+.field-file select{width:100%;max-width:100%;min-width:0;min-height:40px;text-overflow:ellipsis;border:1px solid #ccdce2;border-radius:8px;padding:0 26px 0 10px;font-size:13px;font-weight:600;color:#153b49}
+.field-toolbar .field-options[hidden]{display:none}
+.field-toolbar .field-source:empty{display:none}
+.field-toolbar .field-source label{flex:0 1 auto}
+.field-toolbar .btn[aria-expanded=true]{color:#12554c;background:#e1f3ed;border-color:#95c6bd}
+.field-compact.map-layout.work-map{gap:12px;min-height:0}
+.field-compact .map-card:only-child{grid-column:1/-1}
+.field-compact .work-locator{display:flex;justify-content:flex-end;border:0;border-top:1px solid var(--border);padding:5px 8px}
+.field-compact .work-locator button{font-size:12px;min-height:36px;border-color:transparent}
+.field-compact .work-locator button[aria-pressed=true]{border-color:#95c6bd}
+.field-compact .plan-canvas:not(.compact){border-radius:8px 8px 0 0}
+.work-map .field-destinations{margin-block:5px 12px;grid-template-columns:1fr 1fr}
+.work-map .field-destinations .primary{color:white}
+.field-occurrences{margin-top:12px}
+@media(min-width:1001px){
+ .field-compact.work-map>.work-section,.field-compact.work-map>.field-side{max-height:clamp(485px,67dvh,900px);overflow:auto;scrollbar-width:thin}
+ .field-compact.work-map{grid-template-columns:minmax(0,1fr) clamp(272px,24vw,325px)}
+ .field-compact.work-map .plan-canvas:not(.compact){min-height:clamp(438px,calc(67dvh - 47px),853px)}
+}
+@media(max-width:620px){
+ .field-toolbar .field-file{flex-basis:100%}
+ .field-toolbar.field-map.card{padding:6px 7px}
+ .field-toolbar .btn{font-size:11px;gap:4px;padding-inline:5px}
+ .field-compact .work-locator button{font-size:11px;padding-inline:4px}
+}

@@ -1,0 +1,54 @@
+.ms-home{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px;width:100%;min-width:0;color:#17364a;font-size:13px;line-height:1.4}
+.ms-home>*,.ms-form>*{min-width:0}
+.ms-bar,.ms-actions,.ms-line,.ms-state{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ms-state{gap:5px;font-size:12px;font-weight:600;color:#446277}
+.ms-bar .btn,.ms-line .btn,.ms-form .btn{min-height:40px;font-size:13px;gap:6px;padding:8px 12px;line-height:1.25}
+.ms-bar .ms-expand{min-width:42px;margin-left:auto;padding-inline:8px}
+.ms-bar select,.ms-form select,.ms-form input:not([type=checkbox]),.ms-form textarea{min-width:0;width:100%;padding:9px 11px;border:1px solid #c9d7df;border-radius:8px;background:white;font:inherit;color:#14374b;min-height:42px}
+.ms-bar select{width:auto;flex:1 1 195px;font-weight:650;text-overflow:ellipsis}
+.ms-actions{gap:6px}
+.ms-actions button,.ms-error button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;border:1px solid #d2dfe6;border-radius:8px;min-height:40px;background:#fff;cursor:pointer;color:#245065;font:inherit;font-weight:600}
+.ms-actions button svg,.ms-bar svg,.ms-line svg{flex-shrink:0}
+.ms-actions button:enabled:hover,.ms-title:enabled:hover{color:#006453;background:#eff8f5;border-color:#82aa9f}
+.ms-actions button[aria-pressed=true]{color:#005c4c;background:#e3f4ee;border-color:#a7d6c7}
+.ms-home button:disabled,.ms-form button:disabled{opacity:.55;cursor:default}
+.ms-home :is(button,select):focus-visible,.ms-form :is(select,button,input,textarea):focus-visible,.sg-dialog :focus-visible{outline:3px solid #0986bd;outline-offset:2px}
+.ms-empty,.ms-list{border-radius:12px;border:1px solid #d9e4ea;background:#fff}
+.ms-empty{display:grid;justify-items:center;gap:9px;text-align:center;padding:clamp(22px,5vw,64px) 14px}
+.ms-empty svg{color:#00725f}
+.ms-empty b{font-size:17px}
+.ms-empty p,.ms-empty small{max-width:55ch;margin:0}
+.ms-empty p{font-size:14px}
+.ms-empty small,.ms-title small,.ms-actions small,.ms-form small{font-size:12.5px;font-weight:500;color:#476373}
+.ms-list{padding:12px 14px;overflow:auto;max-height:min(44vh,440px);overscroll-behavior:contain}
+.ms-list h3{margin:0 0 8px;font-size:15px}
+.ms-line{min-width:0}
+.ms-list .ms-line{padding:6px 0;border-top:1px solid #e6edf1}
+.ms-title{flex:1 1 160px;min-height:42px;display:grid;gap:2px;min-width:0;padding:6px 7px;color:#163c53;cursor:pointer;font:inherit;font-weight:650;text-align:left;overflow-wrap:anywhere;background:transparent;border:0;border-radius:7px}
+.ms-form{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;padding:20px;line-height:1.5;font-size:14px;color:#19394a;overflow-wrap:anywhere}
+.ms-form label{display:grid;gap:6px;min-width:0;color:#25485c;font-size:13px;font-weight:650}
+.ms-form :is(input,select,textarea){font-weight:500}
+.ms-form .ms-line{justify-content:flex-end}
+.ms-form p,.ms-home>p{margin:0;font-size:13px;overflow-wrap:anywhere}
+.ms-split{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.ms-form label.ms-check{display:flex;gap:10px;align-items:center;min-height:32px;cursor:pointer}
+.ms-check input[type=checkbox]{flex:none;width:19px;height:19px;accent-color:#006854}
+.ms-error,.ms-good,.ms-form [role=alert]{padding:9px 12px;border-radius:8px}
+.ms-error,.ms-form [role=alert]{background:#fff0e7;color:#903e17}
+.ms-error button{margin-left:6px}
+.ms-good{color:#075947;background:#def2ea}
+.ms-viewport{width:100%;min-width:0;height:clamp(480px,68vh,960px);height:clamp(480px,68dvh,960px)}
+/* Only the reading surface grows. A tall settings panel can scroll on short screens. */
+.ms-home.ms-full{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;gap:7px;background:#f4f8fa;height:100vh;height:100dvh;padding:10px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));overscroll-behavior:contain;overflow:auto}
+.ms-full>*{flex:none}
+.ms-full>.ms-viewport{height:auto;min-height:340px;flex:1 0 340px}
+body:has(.ms-full){overflow:hidden}
+@media(max-width:600px){
+ .ms-home,.ms-bar,.ms-actions,.ms-line{gap:6px}
+ .ms-bar select{flex-basis:calc(100% - 132px)}
+ .ms-bar .btn,.ms-actions button,.ms-line .btn{font-size:12px;padding-inline:9px}
+ .ms-actions small{flex-basis:100%}
+ .ms-list{padding:10px}
+ .ms-form{gap:12px;padding:15px}
+}
+@media(max-width:390px){.ms-split{grid-template-columns:minmax(0,1fr)}}

@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {MapPin,LocateFixed,Navigation,Flag,NotebookPen,Crosshair,X,ScanLine,Check} from 'lucide-react';
-import {drawingSources,sourceLabel} from './drawingSources.js';
+import {MapPin,LocateFixed,Settings2,Flag,NotebookPen,Crosshair,X,ScanLine,Check} from 'lucide-react';
+import {areaRows} from './areaSchema.js';
+import {drawingAreas,drawingSources,sourceLabel} from './drawingSources.js';
 import {num,quantityText,sectionMetrics} from './model.js';
 import {resolveCRS} from './geoReference.js';
 import {metricPlan,canLocate,comparePoint,freshFix,geoLabel,mapLocation,pointOnPlan,watchLocation} from './geoRecords.js';
@@ -118,15 +119,24 @@ function AreaResult({data,match,area,choose,begin,useNearest}){
   </div>;
 }
 
-export default function FieldMap({data,context,onSave,onAction,geoFocus,...props}){
+export default function FieldMap({data,context,onSave,onAction,geoFocus,initialFile='',onFileChange,...props}){
   const drawings=useMemo(()=>drawingSources(data),[data]);
-  const [filterFile,pickFile]=useState(''),[withUrban,showUrban]=useState(true);
+  const [filterFile,pickFile]=useState(initialFile||''),[withUrban,showUrban]=useState(true);
+  const [options,showOptions]=useState(false);
+  useEffect(()=>{pickFile(initialFile||'');},[initialFile]);
   const source=drawings.find(s=>s.fileId===filterFile),fileId=source?.fileId||'';
   const [ortho,setOrtho]=useState(null),[fix,setFix]=useState(null),[running,setRunning]=useState(false);
   const [error,warn]=useState(''),[target,setTarget]=useState(null),[picking,pick]=useState(false);
   const [record,showRecord]=useState(null),[center,frame]=useState(null),[focusId,focus]=useState(null);
   const [confirmed,confirm]=useState(null),[showPins,togglePins]=useState(true),[atGPS,setAtGPS]=useState(false);
   const stop=useRef(null),tools=useRef(null);
+  function changeFile(id){
+    const compatible=!id||!props.selected||drawingAreas(areaRows(data),id).some(a=>
+      a.id===props.selected||a.services.some(s=>s.id===props.selected));
+    pickFile(id);confirm(null);
+    if(!compatible)props.onSelect(null);
+    onFileChange?.(id);
+  }
   function showTools(){
     requestAnimationFrame(()=>tools.current?.scrollIntoView({block:'start'}));
   }
@@ -225,32 +235,35 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,...props
   const field={ortho,center,panel,onPick:picking?point=>mark(point):undefined,
     render:scale=><FieldOverlay {...{scale,fix,target,stored,picking}} pins={showPins?pins:[]} open={display} refScale={ref?.scale}/>};
   return <>
-    <section ref={tools} className="card field-map" aria-label="Localização de campo">
+    <section ref={tools} className="card field-map field-toolbar" aria-label="Localização de campo">
       <div className="field-bar">
-        <div className="field-title"><Navigation size={19}/><div><strong>Em campo</strong>
-          <small>{gps?crs.label:metric?'Coordenadas locais':'Planta sem escala métrica'}</small></div>
-        </div>
-        <button type="button" className={'btn '+(running?'secondary':'primary')} aria-pressed={running} disabled={!gps}
-          onClick={start}><LocateFixed size={16}/>{running?'Parar GPS':'Ativar GPS'}</button>
+        {drawings.length>0&&<label className="field-file">
+          <select aria-label="Projeto em foco" value={fileId} onChange={e=>changeFile(e.target.value)}>
+            <option value="">Todos os projetos</option>
+            {drawings.map(d=><option key={d.fileId} value={d.fileId}>{sourceLabel(d)}</option>)}
+          </select>
+        </label>}
+        <button type="button" className={'btn '+(running||!gps?'secondary':'primary')} aria-pressed={gps?running:undefined}
+          title={gps?crs.label:'Consulte a referência da planta nas opções'} onClick={gps?start:()=>showOptions(true)}>
+          <LocateFixed size={16}/>{running?'Parar GPS':gps?'Ativar GPS':metric?'Configurar GPS':'Sobre o GPS'}</button>
         <button type="button" className="btn secondary" disabled={!metric} aria-pressed={picking}
           onClick={()=>{warn('');pick(!picking);if(!picking)showPlan();}}><MapPin size={16}/>{picking?'Cancelar marcação':'Marcar ponto'}</button>
         {(fix||target||stored)&&<button type="button" className="btn secondary" onClick={()=>{centerOn(fix,target,record?.geo);showPlan();}}>
           <Crosshair size={16}/>Centralizar</button>}
-        {pins.length>0&&<button type="button" className="btn secondary" aria-pressed={showPins}
-          onClick={()=>togglePins(!showPins)}>Registros ({pins.length})</button>}
-        <button type="button" className="btn secondary" onClick={()=>onAction({type:'vision',fileId})}><ScanLine size={16}/>Manny Vision</button>
-        <OrthoControls {...{data,context,onSave}} onLayer={setOrtho}/>
+        <button type="button" className="btn secondary" aria-expanded={options} onClick={()=>showOptions(!options)}>
+          <Settings2 size={16}/>Opções</button>
       </div>
-      {drawings.length>0&&<div className="field-source">
-        <label>Projeto em foco<select value={fileId} onChange={e=>{pickFile(e.target.value);confirm(null);props.onSelect(null);}}>
-          <option value="">Todos os projetos</option>
-          {drawings.map(d=><option key={d.fileId} value={d.fileId}>{sourceLabel(d)}</option>)}
-        </select></label>
-        {source&&source.discipline!=='urbanismo'&&drawings.some(d=>d.discipline==='urbanismo')&&<label><input type="checkbox" checked={withUrban} onChange={e=>showUrban(e.target.checked)}/>Sobrepor ao urbanístico</label>}
-        {source&&<button type="button" className="btn secondary" onClick={()=>onAction({type:'takeoffFile',fileId,discipline:source.discipline})}>Definir trecho neste projeto</button>}
-      </div>}
-      {metric&&!ref.crs&&<FieldReference {...{data,onSave}}/>}
-      {!gps&&<p className="field-note">{metric?'GPS indisponível. Confira o datum, o fuso e a origem do arquivo.':'Importe uma planta em metros com referência UTM para usar a localização.'}</p>}
+      <div className="field-options" hidden={!options}>
+        <div className="field-source">
+          {source&&source.discipline!=='urbanismo'&&drawings.some(d=>d.discipline==='urbanismo')&&<label><input type="checkbox" checked={withUrban} onChange={e=>showUrban(e.target.checked)}/>Sobrepor ao urbanístico</label>}
+          {source&&<button type="button" className="btn secondary" onClick={()=>onAction({type:'takeoffFile',fileId,discipline:source.discipline})}>Definir trecho neste projeto</button>}
+          {pins.length>0&&<button type="button" className="btn secondary" aria-pressed={showPins}
+            onClick={()=>togglePins(!showPins)}>Registros ({pins.length})</button>}
+          <OrthoControls {...{data,context,onSave}} onLayer={setOrtho}/>
+        </div>
+        <p className="field-note">{gps?crs.label:metric?'Coordenadas locais. Confira o datum, o fuso e a origem para usar GPS.':'Importe uma planta em metros com referência UTM para usar a localização.'}</p>
+        {metric&&!ref.crs&&<FieldReference {...{data,onSave}}/>}
+      </div>
       {running&&!fix&&<p role="status">Aguardando a localização do dispositivo…</p>}
       {error&&<p role="alert" className="field-warning">{error}</p>}
       {picking&&<p role="status" className="field-hint">Toque em um ponto da planta para registrar uma ocorrência ou comparar com o GPS. Arraste para mover a planta.</p>}
@@ -260,7 +273,7 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,...props
         {record.record&&!record.occurrence&&<button className="text-button" onClick={()=>onAction({type:'diary',sectionId:record.record.sectionId})}>Abrir diário</button>}
       </div>}
     </section>
+    <SectionWorkspace {...props} {...{data,onAction,field,fileId,withUrban}} externalSelector={!!onFileChange}/>
     <div className="field-occurrences"><OccurrenceList key={geoFocus?.key} {...{data,context,onAction,onSave,focusId}}/></div>
-    <SectionWorkspace {...props} {...{data,onAction,field,fileId,withUrban}}/>
   </>;
 }

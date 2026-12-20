@@ -1,0 +1,33 @@
+.shr{display:flex;flex-direction:column;isolation:isolate;height:100%;width:100%;min-height:0;min-width:0;border-radius:11px;overflow:hidden;border:1px solid #d3dfe5;color:#122e40;background:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;container-type:inline-size}
+.shr-bar,.shr-group,.shr-search{display:flex;align-items:center;gap:4px;min-width:0}
+.shr-bar,.shr-search{justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid #d5e3e7;padding:6px 9px;background:white;row-gap:5px}
+.shr-group>span{white-space:nowrap;font-variant-numeric:tabular-nums;margin-inline:3px}
+.shr .shr-group button,.shr .shr-search button{appearance:none;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;gap:6px;font:inherit;font-weight:650;width:auto;min-width:41px;height:41px;padding:0 8px;border-radius:7px;border:none;color:#143647;background:#eef4f6}
+.shr button.shr-fit{font-size:12px;font-variant-numeric:tabular-nums;min-width:73px}
+.shr .shr-group button:enabled:hover,.shr .shr-search button:enabled:hover{background:#d9f0e9;color:#005f50}
+.shr .shr-group button[aria-pressed=true],.shr .shr-search button[type=submit]{background:#006955;color:white}
+.shr button:disabled{opacity:.48;cursor:default}
+.shr input{font:inherit;appearance:none;min-width:0;width:52px;padding:5px;height:41px;border:1px solid #b9cad2;border-radius:7px;text-align:center;background:#fff;color:#143647;font-variant-numeric:tabular-nums}
+.shr .shr-search{background:#f6f9fa;justify-content:start}
+.shr .shr-search input{flex:1 1 112px;padding-inline:10px;text-align:left}
+.shr-search span{margin-inline:4px}
+.shr-search small{flex-basis:100%;font-size:12px;color:#405566}
+.shr-stage{position:relative;background-color:#dfe7ec;min-height:0;flex:1 1 auto;isolation:isolate;overflow:hidden;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.shr-stage:active{cursor:grabbing}
+.shr-stage:focus-visible{outline:2px solid #006955;outline-offset:-3px}
+.shr-stage.shr-picking{cursor:crosshair}
+.shr-page{position:absolute;overflow:hidden;box-shadow:0 2px 10px #0d304522;background:#fff;transform-origin:center}
+.shr-pixels,.shr-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.shr-pixels canvas{position:absolute;display:block;max-width:none;pointer-events:none}
+.shr-stage .shr-page button.shr-link{position:absolute;min-width:0;min-height:0;border:none;padding:0;margin:0;background:none;border-radius:2px;box-shadow:none}
+.shr-stage .shr-page button.shr-link:focus-visible{outline:2px solid #087c67;outline-offset:-2px}
+@media(hover:hover){.shr-stage .shr-page button.shr-link:hover{background:#00b58024;outline:2px solid #17a18877;outline-offset:-2px}}
+.shr-stage .shr-page button.shr-mark{position:absolute;min-height:32px;min-width:32px;max-width:147px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;padding:4px 7px;width:auto;border-radius:16px;background:var(--shr-color);color:white;border:2px solid #fff;font:inherit;font-weight:700;box-shadow:0 2px 5px #11273855}
+.shr-stage.shr-picking .shr-mark{pointer-events:none}
+.shr-hit{position:absolute;pointer-events:none;background:#ffbe0073;outline:2px solid #f39b00;min-width:4px;min-height:4px}
+.shr-warning,.shr-status{display:flex;position:absolute;align-items:center;gap:7px;background:#112d3ff0;padding:9px 15px;bottom:10px;left:50%;transform:translateX(-50%);border-radius:10px;box-shadow:0 1px 4px #0d314d30;color:white;pointer-events:none;width:max-content;max-width:95%;font-size:13px}
+.shr-warning{color:#772c14;background:#ffefdc;bottom:50%;transform:translate(-50%,50%)}
+.shr-status svg{animation:shr-turn 1s linear infinite}
+@keyframes shr-turn{to{transform:rotate(360deg)}}
+@container (max-width:520px){.shr-bar{justify-content:center;padding:5px;column-gap:10px}.shr .shr-group button,.shr .shr-search button{min-width:39px;height:39px}.shr .shr-group{justify-content:center;flex:1 0 auto}.shr .shr-group button.shr-fit{min-width:68px}.shr .shr-search{padding:5px}}
+@container (max-width:275px){.shr .shr-group button,.shr .shr-search button{min-width:34px;padding:0 3px}.shr button.shr-fit svg{display:none}.shr .shr-group button.shr-fit{min-width:46px}.shr .shr-group>span{font-size:11px}.shr input{width:39px}}

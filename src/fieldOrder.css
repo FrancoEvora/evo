@@ -17,14 +17,14 @@
   border-radius:8px;
   margin-bottom:16px;
 }
-.fo-toolbar,.fo-dates,.fo-actions,.fo-resource-bar {
+.fo-toolbar,.fo-dates,.fo-actions,.fo-resource-bar,.fo-caption,.fo-locate,.fo-report {
   display:flex;
   align-items:center;
   flex-wrap:wrap;
   gap:8px;
 }
-.fo-toolbar { padding:14px 16px }
-.fo-dates { margin-right:auto; gap:5px }
+.fo-toolbar { padding:10px 12px; gap:6px }
+.fo-dates { gap:4px; flex-wrap:nowrap; min-width:0 }
 .fo-toolbar :is(input,select) {
   border-color:var(--fo-line);
   font-size:13px;
@@ -34,7 +34,14 @@
   padding-top:7px;
   padding-bottom:7px;
 }
-.fo-toolbar select { max-width:260px; text-overflow:ellipsis }
+.fo-toolbar select { flex:1; max-width:260px; min-width:0; text-overflow:ellipsis; margin-left:auto }
+.fo-toolbar .fo-date { margin:0; position:relative; min-width:0; width:142px; display:block }
+.fo-toolbar .fo-date input { margin:0; width:100%; min-width:0; padding-inline:8px }
+.fo-date>span { position:absolute; inset:0 26px 0 10px; display:flex; align-items:center; font-size:13px; font-weight:650; pointer-events:none }
+.fo-date:focus-within>span { display:none }
+.fo-date:not(:focus-within) input,.fo-date:not(:focus-within) input::-webkit-datetime-edit { color:transparent }
+.fo-toggle-week[aria-expanded=true],.fo-caption button[aria-expanded=true] { background:#ebf7f4; color:var(--fo-teal) }
+.fo-toggle-week[aria-expanded=true] svg,.fo-caption button[aria-expanded=true] svg { transform:rotate(180deg) }
 .fo-btn,.fo-link,.fo-expander,.fo-owner,.fo-state {
   display:inline-flex;
   align-items:center;
@@ -49,7 +56,9 @@
   font-size:13px;
   font-weight:600;
 }
-.fo-dates .fo-btn { padding-inline:9px }
+.fo-toolbar .fo-btn { padding-inline:9px }
+.fo-controls { margin-bottom:6px }
+.fo-btn:disabled { opacity:.5; cursor:default }
 .fo-link,.fo-expander { color:var(--fo-teal); border-color:transparent; padding-inline:5px }
 .fo-expander { color:var(--fo-ink); padding-left:0; flex-wrap:wrap; text-align:left; justify-content:flex-start }
 .fo-expander[aria-expanded=false] svg:last-child { transform:rotate(-90deg) }
@@ -101,14 +110,23 @@
 .fo-position { font-weight:700; color:var(--fo-teal); font-variant-numeric:tabular-nums }
 .fo-areas li small { display:block; margin-top:2px }
 .fo-area-actions { display:flex; gap:8px }
-.fo-caption { color:var(--fo-sub); font-size:12px; margin:17px 0 14px }
-.fo-caption b { display:block; font-size:14px; color:var(--fo-ink); margin-bottom:4px }
+.fo-caption { margin-bottom:6px }
+.fo-caption b { font-size:14px; color:var(--fo-ink); margin-right:auto }
+.fo-consumption,.fo-explain { color:var(--fo-sub); font-size:12px; line-height:1.5 }
+.field-order .fo-consumption { margin:8px 0 2px }
+.fo-code { display:inline-block; font-size:12px; color:var(--fo-teal); background:#e6f3ef; border-radius:5px; padding:3px 6px; margin-right:8px; vertical-align:2px; letter-spacing:0 }
+/* Pin the requested service on screen. Printing keeps the project's execution sequence. */
+@media screen {
+  .fo-stack { display:flex; flex-direction:column }
+  .fo-focused { order:-1 }
+}
+.fo-focused { border-color:#80c5b7; box-shadow:inset 3px 0 0 var(--fo-teal) }
 .fo-head {
   display:grid;
   grid-template-columns: minmax(0,1fr) minmax(0,26%) auto;
   align-items:center;
   gap:14px;
-  padding:17px 20px;
+  padding:13px 16px;
   border-bottom:1px solid var(--fo-line);
 }
 .fo-head h2 { font-size:17px; letter-spacing:-.3px }
@@ -125,24 +143,25 @@
 .fo-complete { color:var(--fo-teal); background:#e1f6ef }
 .fo-review,.fo-replan,.fo-due { color:#915008; background:#fff3d9 }
 .fo-blocked,.fo-late { color:#a23328; background:#fff0ed }
-.fo-body { padding:14px 20px 16px }
+.fo-body { padding:4px 16px 8px }
 .fo-period {
   display:flex;
   flex-wrap:wrap;
-  justify-content:space-between;
-  gap:6px;
+  align-items:center;
+  gap:4px 16px;
   font-size:12px;
   color:var(--fo-sub);
 }
+.fo-period .fo-link { margin-left:auto; font-size:12px }
 .fo-period b { color:var(--fo-ink); margin-left:4px }
 .field-order .fo-measures {
-  margin:9px 0 0;
+  margin:0;
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));
   gap:12px;
   background:#f5f8fa;
   border-radius:6px;
-  padding:12px 15px;
+  padding:10px 12px;
 }
 .fo-measures dt { font-size:12px; color:var(--fo-sub) }
 .fo-measures dd { font-weight:650; font-size:16px; margin-top:3px }
@@ -161,8 +180,13 @@
 .fo-alert svg { flex:none; margin-top:1px }
 .fo-alert p+p { margin-top:4px }
 .fo-danger { color:#9c3529; background:#fff1ed }
-.fo-actions { margin-block:11px; column-gap:10px }
-.fo-actions .fo-btn:first-of-type,.fo-actions .fo-link+.fo-btn { margin-left:auto }
+.fo-actions { margin-block:12px; justify-content:space-between }
+.fo-locate,.fo-report { gap:6px }
+.fo-locate .fo-btn { color:var(--fo-teal) }
+.fo-actions .fo-btn { min-height:44px; padding-inline:11px }
+.fo-guide { background:#ebf7f4; border-color:#b6dcd4 }
+.fo-guide:hover { background:#d9f2ec }
+.fo-alert,.field-order .fo-note { margin-bottom:10px }
 .fo-resource-bar {
   padding-top:6px;
   justify-content:space-between;
@@ -206,8 +230,9 @@
 .fo-no-orders h2 { margin-right:auto; font-size:13px; font-weight:500; color:var(--fo-sub) }
 
 @container (max-width:760px) {
-  .fo-dates { flex:1 0 100% }
-  .fo-dates input,.fo-toolbar select { flex:1; max-width:none }
+  .fo-print-button span { display:none }
+  .fo-toolbar select { max-width:none; padding-inline:8px 24px }
+  .fo-locate .fo-btn,.fo-report .fo-btn { padding-inline:8px; gap:5px }
   .fo-actions { gap:6px }
   .fo-actions .fo-btn { padding-inline:10px; font-size:12px }
   .fo-body { padding-inline:14px }
@@ -218,32 +243,53 @@
   }
   .fo-head>div:first-child { grid-column:1/-1 }
 }
+@container (max-width:680px) {
+  .fo-dates { flex:1 0 100% }
+  .fo-toolbar .fo-date { flex:1 }
+  .fo-locate,.fo-report { width:100% }
+  .fo-locate .fo-btn,.fo-report .fo-btn { flex:auto }
+  .fo-caption { gap:4px 8px }
+}
 @container (max-width:540px) {
   .fo-toolbar { padding:10px }
   .fo-week button>span b { display:block }
   .fo-week small { font-size:10px; line-height:1.3 }
   .fo-areas li { grid-template-columns:auto minmax(0,1fr); padding:10px 12px 2px; gap:2px 10px }
   .fo-area-actions { grid-column:2; justify-content:space-between; flex-wrap:wrap }
-  .fo-period { display:grid; gap:3px }
+  .fo-period { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 6px; padding-block:4px 8px }
+  .fo-period .fo-link { grid-area:1/2/3/3; max-width:130px }
+  .fo-caption b { width:100%; margin-top:4px }
+  .fo-caption .fo-link { font-size:12px; padding-inline:3px }
+  .fo-caption .fo-link:last-child { margin-left:auto }
   .fo-body { padding-inline:10px }
   .fo-measures dd { font-size:15px }
   .field-order .fo-measures { grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px }
-  .fo-actions .fo-btn { flex:1 0 100% }
+  .fo-locate { display:grid; grid-template-columns:1fr .8fr 1fr }
+  .fo-locate .fo-btn { padding:7px 3px; flex-direction:column; gap:4px; line-height:1.3; height:100% }
+  .fo-report .fo-btn { padding-inline:6px; flex:1 1 0 }
   .fo-expander { flex:1; font-size:12px }
   .fo-resources :is(th,td) { padding:7px 3px; font-size:11px }
   .fo-resources :is(th,td):first-child { width:36% }
 }
 @container (max-width:350px) {
   .fo-week small { font-size:9px }
-  .fo-toolbar>button,.fo-toolbar select { width:100%; flex:1 0 100% }
-  .fo-dates input { width:98px; padding-inline:3px }
+  .fo-toolbar .fo-btn { padding-inline:6px; font-size:12px }
+  .fo-dates .fo-date input { padding-inline:2px }
+  .fo-date>span { left:4px; font-size:12px }
+  .fo-toolbar select,.fo-caption .fo-link,.fo-report .fo-btn,.fo-locate .fo-btn { font-size:11px }
+  .fo-caption { gap:1px }
+  .fo-report .fo-btn svg { display:none }
+  .fo-period .fo-link { max-width:112px; font-size:11px }
+  .fo-period .fo-link svg { display:none }
+  .fo-resource-bar { gap:0 }
+  .fo-expander { font-size:11px }
   .fo-head h2 { font-size:15px }
 }
 @media print {
   body:has(.field-order) .app-shell>:not(.main-shell),
   body:has(.field-order) .main-shell>:not(main),
   body:has(.field-order) main>:not(.field-order),
-  .field-order :is(.fo-controls,.fo-actions,.fo-resource-bar .fo-link,svg) { display:none!important }
+  .field-order :is(.fo-controls,.fo-actions,.fo-link,svg) { display:none!important }
   body:has(.field-order),body:has(.field-order) :is(.app-shell,.main-shell,main,.field-order) {
     display:block!important;
     container-type:normal!important;
@@ -266,6 +312,7 @@
   .fo-area-heading { break-after:avoid; padding:8px 12px }
   .fo-areas li { grid-template-columns:auto 1fr; padding:6px 12px; break-inside:avoid }
   .fo-caption { margin-block:10px; break-after:avoid }
+  .fo-focused { box-shadow:none }
   .fo-order { break-inside:avoid; border:1px solid #9da8b0; border-radius:0; margin:12px 0 }
   .fo-body,.fo-head { padding:9px 12px }
   .fo-head,.fo-measures,.fo-alert,.fo-resource-bar { break-after:avoid }
