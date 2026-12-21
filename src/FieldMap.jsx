@@ -1,11 +1,13 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {MapPin,LocateFixed,Settings2,Flag,NotebookPen,Crosshair,X,ScanLine,Check} from 'lucide-react';
+import {MapPin,LocateFixed,Settings2,Flag,NotebookPen,Crosshair,X,ScanLine,Check,ArrowUp,Compass} from 'lucide-react';
 import {areaRows} from './areaSchema.js';
 import {drawingAreas,drawingSources,sourceLabel} from './drawingSources.js';
 import {num,quantityText,sectionMetrics} from './model.js';
 import {resolveCRS} from './geoReference.js';
 import {metricPlan,canLocate,comparePoint,freshFix,geoLabel,mapLocation,pointOnPlan,watchLocation} from './geoRecords.js';
 import {createFieldIndex,matchField,MAX_ACCURACY_M} from './fieldMatch.js';
+import {validDrainPoint} from './drainPoints.js';
+import {GUIDE_AGE_MS,pointGuidance,pointFailure,compassCorrection,screenBearing,pointTurn} from './pointNavigation.js';
 import SectionWorkspace from './SectionWorkspace.jsx';
 import FieldReference from './FieldReference.jsx';
 import OrthoControls from './OrthoLayer.jsx';
@@ -31,7 +33,7 @@ function fieldPins(data){
 }
 
 const transform=([x,y],scale)=>'translate('+x+' '+y+') scale('+1/scale+')';
-function FieldOverlay({fix,target,stored,scale,pins,open,picking,refScale}){
+function FieldOverlay({fix,target,stored,scale,pins,open,picking,refScale,pointTarget,pointGuide}){
   const from=fix&&[fix.x,fix.y],to=target&&[target.x,target.y];
   return <g className="field-markers" pointerEvents="none">
     {pins.map(({point,color,label,occurrence,record,geo},i)=>
@@ -49,6 +51,13 @@ function FieldOverlay({fix,target,stored,scale,pins,open,picking,refScale}){
       fill="#1567d9" fillOpacity=".13" stroke="#1868cf" strokeWidth="1.5" strokeDasharray="5 4"/>}
     {fix&&target&&<line x1={fix.x} y1={fix.y} x2={target.x} y2={target.y} vectorEffect="non-scaling-stroke"
       stroke="#15324e" strokeWidth="2" strokeDasharray="6 4"/>}
+    {pointGuide?.bearing!=null&&<line x1={fix.x} y1={fix.y} x2={pointTarget.plan[0]} y2={pointTarget.plan[1]}
+      vectorEffect="non-scaling-stroke" stroke="#114f49" strokeWidth="2.5" strokeDasharray="7 5"/>}
+    {pointTarget&&<g transform={transform(pointTarget.plan,scale)} aria-label={'Destino · '+pointTarget.label+' · '+pointTarget.title}>
+      <circle r="14" stroke="#fff" strokeWidth="6" fill="none"/>
+      <circle r="14" stroke="#046652" strokeWidth="3" fill="none"/>
+      <circle r="4" stroke="#fff" strokeWidth="1.5" fill="#05604e"/>
+    </g>}
     {from&&<g transform={transform(from,scale)} aria-label="Posição atual do GPS">
       <circle r="8" fill="#1468d7" stroke="white" strokeWidth="3"/>
     </g>}
@@ -119,7 +128,51 @@ function AreaResult({data,match,area,choose,begin,useNearest}){
   </div>;
 }
 
-export default function FieldMap({data,context,onSave,onAction,geoFocus,initialFile='',onFileChange,...props}){
+// Only the guidance strip rerenders at sensor frequency. Keep the plan north-up.
+function PointStrip({data,point,guide,error,fix,running,retry,stop,vision}){
+  const [pose,setPose]=useState(null);
+  const bearing=guide?.bearing,readHeading=running&&bearing!=null;
+  useEffect(()=>{
+    const bridge=window.MannyAndroid;
+    if(!readHeading||!bridge?.visionSensors||!bridge.visionDeclination){setPose(null);return;}
+    let last=-Infinity,timeout;
+    function update(event){
+      const now=performance.now();
+      if(now-last<150)return;
+      last=now;setPose(event.detail);
+      clearTimeout(timeout);timeout=setTimeout(()=>setPose(null),2500);
+    }
+    window.addEventListener('manny-orientation',update);
+    try{bridge.visionSensors(true);}catch{/* Use the grid bearing when there is no compass. */}
+    return ()=>{
+      clearTimeout(timeout);window.removeEventListener('manny-orientation',update);
+      try{bridge.visionSensors(false);}catch{/* The host may be closing. */}
+    };
+  },[readHeading]);
+  const correction=useMemo(()=>readHeading?compassCorrection(data,fix,window.MannyAndroid):null,[data,fix,readHeading]);
+  const relative=pointTurn(bearing,screenBearing(pose,correction));
+  return <div className="point-strip" role="region" aria-label="Navegação até o ponto">
+    <div className="point-bearing" aria-hidden="true">
+      {bearing!=null?<ArrowUp size={30} style={{transform:'rotate('+(relative?.turn??bearing)+'deg)'}}/>:<Compass size={23}/>}
+    </div>
+    <div className="point-readout">
+      <strong>{point.label} · {point.title}</strong>
+      {guide&&<div><b>{guide.distance.toLocaleString('pt-BR',{maximumFractionDigits:1})} m em linha reta</b> · GPS ± {Math.ceil(guide.accuracy)} m</div>}
+      {guide?.imprecise?<small className="point-alert">GPS impreciso. Aguarde uma precisão de 15 m ou melhor.</small>
+        :guide?.uncertain?<small className="point-alert">Dentro do raio de precisão. O GPS não confirma a posição exata.</small>
+        :bearing!=null?<small>{relative?relative.instruction+' em relação ao topo da tela':'Seta orientada pelo norte da planta'} · {guide.direction} · {Math.round(bearing)%360}° UTM</small>
+        :error?<small className="point-alert" role="alert">{error}</small>:<small role="status">Aguardando a localização do dispositivo…</small>}
+    </div>
+    <div className="point-actions">
+      {!running&&<button type="button" className="btn secondary" onClick={retry}>Tentar GPS</button>}
+      <button type="button" className="btn secondary" onClick={vision}><ScanLine size={15}/>Manny Vision</button>
+      <button type="button" className="btn secondary" onClick={stop}><X size={15}/>Encerrar</button>
+    </div>
+    <small className="point-disclaimer">Referência de direção e distância. Confira a passagem no terreno e a locação com a topografia.</small>
+  </div>;
+}
+
+export default function FieldMap({data,context,onSave,onAction,geoFocus,initialFile='',onFileChange,returnPoint,...props}){
   const drawings=useMemo(()=>drawingSources(data),[data]);
   const [filterFile,pickFile]=useState(initialFile||''),[withUrban,showUrban]=useState(true);
   const [options,showOptions]=useState(false);
@@ -130,7 +183,15 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,initialF
   const [record,showRecord]=useState(null),[center,frame]=useState(null),[focusId,focus]=useState(null);
   const [confirmed,confirm]=useState(null),[showPins,togglePins]=useState(true),[atGPS,setAtGPS]=useState(false);
   const stop=useRef(null),tools=useRef(null);
+  const [destination,setDestination]=useState(null);
+  const pointTarget=useMemo(()=>destination&&(!fileId||destination.fileId===fileId)&&
+    validDrainPoint(data,destination)?destination:null,[data,destination,fileId]);
+  const pointGuide=pointGuidance(pointTarget,fix);
+  const pointRunning=!!pointTarget&&running;
+  const pointError=pointTarget?error:'';
+  const targetGeo=pointTarget?{easting:pointTarget.xy[0],northing:pointTarget.xy[1],crs:pointTarget.crsCode}:null;
   function changeFile(id){
+    if(destination)onStopPoint();
     const compatible=!id||!props.selected||drawingAreas(areaRows(data),id).some(a=>
       a.id===props.selected||a.services.some(s=>s.id===props.selected));
     pickFile(id);confirm(null);
@@ -146,7 +207,7 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,initialF
   const ref=data.mapReference,crs=resolveCRS(ref),metric=metricPlan(data),gps=canLocate(data);
   const index=useMemo(()=>createFieldIndex(data,fileId),[data,fileId]);
   const pins=useMemo(()=>fieldPins(data),[data]);
-  const geo=atGPS&&fix?fix:target||fix;
+  const geo=pointTarget?null:atGPS&&fix?fix:target||fix;
   const comparison=comparePoint(fix,target);
   const match=useMemo(()=>geo?matchField(index,[geo.x,geo.y],geo.accuracy||0):null,[index,geo]);
   const area=match?.suggested||match?.matches.find(m=>m.area.id===confirmed)?.area;
@@ -162,17 +223,51 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,initialF
     frame(points.flatMap(([x,y])=>[[x-radius,y-radius],[x+radius,y+radius]]));
   }
   function clear(){setTarget(null);showRecord(null);focus(null);pick(false);confirm(null);warn('');}
-  function stopGPS(){stop.current?.();stop.current=null;setRunning(false);setFix(null);confirm(null);}
+  function stopGPS(keepPoint=false){
+    stop.current?.();stop.current=null;setRunning(false);setFix(null);confirm(null);
+    if(!keepPoint)setDestination(null);
+  }
+  function onStopPoint(){stopGPS();warn('');}
+  function onVisionPoint(point){
+    if(!point||!validDrainPoint(data,point)){warn('O destino mudou. Selecione o ponto novamente.');return;}
+    onAction({type:'vision',fileId:point.fileId,pointTarget:point});
+  }
+  function onNavigatePoint(point){
+    stopGPS();clear();
+    if(!point||!validDrainPoint(data,point)||fileId&&point.fileId!==fileId){
+      warn('O destino mudou. Selecione o ponto novamente.');return;
+    }
+    if(!gps||!crs||crs.code!==point.crsCode||![point.latitude,point.longitude].every(Number.isFinite)){
+      warn('Confira a referência UTM do ponto para usar o GPS.');return;
+    }
+    setDestination(point);startGPS(true);
+  }
+  useEffect(()=>{
+    if(destination&&!pointTarget){stopGPS();warn('O destino mudou. Selecione o ponto novamente.');}
+  },[destination,pointTarget]);
+  // Keep the watch alive for the next fix but do not continue navigating
+  // from an old reading. watchLocation ends the watch on timeout or exit.
+  useEffect(()=>{
+    if(!pointTarget||!fix)return;
+    const timer=setTimeout(()=>{
+      setFix(null);warn('Posição antiga. Aguardando nova leitura do GPS.');
+    },Math.max(0,fix.timestamp+GUIDE_AGE_MS-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[pointTarget,fix]);
   function start(){
-    if(running){stopGPS();return;}
+    if(running){onStopPoint();return;}
+    startGPS(!!pointTarget);
+  }
+  function startGPS(navigating){
     warn('');showRecord(null);confirm(null);setRunning(true);
     let first=true;
     try{
       stop.current=watchLocation(data,next=>{
         setFix(next);
+        if(navigating){warn('');return;}
         if(first){centerOn(next,target);setAtGPS(true);first=false;showTools();}
-      },err=>{stopGPS();warn(err.message);});
-    }catch(err){stopGPS();warn(err.message);}
+      },err=>{stopGPS(navigating);warn(navigating?pointFailure(err):err.message);});
+    }catch(err){stopGPS(navigating);warn(navigating?pointFailure(err):err.message);}
   }
   const origin=JSON.stringify([context?.owner,context?.project,ref,data.sourceExtent]);
   useEffect(()=>{
@@ -232,8 +327,9 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,initialF
           </div>
         </div>
       </div>;
-  const field={ortho,center,panel,onPick:picking?point=>mark(point):undefined,
-    render:scale=><FieldOverlay {...{scale,fix,target,stored,picking}} pins={showPins?pins:[]} open={display} refScale={ref?.scale}/>};
+  const field={ortho,center,panel,returnPoint,onNavigatePoint,onStopPoint,onVisionPoint,pointTarget,pointGuide,pointRunning,pointError,
+    onPick:picking?point=>mark(point):undefined,
+    render:scale=><FieldOverlay {...{scale,fix:pointTarget&&!pointGuide?null:fix,target,stored,picking,pointTarget,pointGuide}} pins={showPins?pins:[]} open={display} refScale={ref?.scale}/>};
   return <>
     <section ref={tools} className="card field-map field-toolbar" aria-label="Localização de campo">
       <div className="field-bar">
@@ -247,8 +343,8 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,initialF
           title={gps?crs.label:'Consulte a referência da planta nas opções'} onClick={gps?start:()=>showOptions(true)}>
           <LocateFixed size={16}/>{running?'Parar GPS':gps?'Ativar GPS':metric?'Configurar GPS':'Sobre o GPS'}</button>
         <button type="button" className="btn secondary" disabled={!metric} aria-pressed={picking}
-          onClick={()=>{warn('');pick(!picking);if(!picking)showPlan();}}><MapPin size={16}/>{picking?'Cancelar marcação':'Marcar ponto'}</button>
-        {(fix||target||stored)&&<button type="button" className="btn secondary" onClick={()=>{centerOn(fix,target,record?.geo);showPlan();}}>
+          onClick={()=>{if(pointTarget)onStopPoint();warn('');pick(!picking);if(!picking)showPlan();}}><MapPin size={16}/>{picking?'Cancelar marcação':'Marcar ponto'}</button>
+        {(fix||target||stored||pointTarget)&&<button type="button" className="btn secondary" onClick={()=>{centerOn(fix,target,record?.geo,targetGeo);showPlan();}}>
           <Crosshair size={16}/>Centralizar</button>}
         <button type="button" className="btn secondary" aria-expanded={options} onClick={()=>showOptions(!options)}>
           <Settings2 size={16}/>Opções</button>
@@ -264,8 +360,11 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,initialF
         <p className="field-note">{gps?crs.label:metric?'Coordenadas locais. Confira o datum, o fuso e a origem para usar GPS.':'Importe uma planta em metros com referência UTM para usar a localização.'}</p>
         {metric&&!ref.crs&&<FieldReference {...{data,onSave}}/>}
       </div>
-      {running&&!fix&&<p role="status">Aguardando a localização do dispositivo…</p>}
-      {error&&<p role="alert" className="field-warning">{error}</p>}
+      {pointTarget&&<PointStrip data={data} point={pointTarget} guide={pointGuide} error={pointError}
+        fix={fix} running={pointRunning} retry={()=>onNavigatePoint(pointTarget)} stop={onStopPoint}
+        vision={()=>onVisionPoint(pointTarget)}/>}
+      {!pointTarget&&running&&!fix&&<p role="status">Aguardando a localização do dispositivo…</p>}
+      {!pointTarget&&error&&<p role="alert" className="field-warning">{error}</p>}
       {picking&&<p role="status" className="field-hint">Toque em um ponto da planta para registrar uma ocorrência ou comparar com o GPS. Arraste para mover a planta.</p>}
       {record&&<div className="field-history">
         <button className="icon-button" aria-label="Fechar registro" onClick={clear}><X size={16}/></button>

@@ -6,6 +6,7 @@ import {planCatalog,visibleBounds,cadInspection,nearbyCad} from './planCad.js';
 import SectionLayer,{colors,sectionPath} from './SectionLayer.jsx';
 import {mapView,mapLabels,sectionShapes,frameShapes,anchorOf,nearestSections,placeCodes,zoomAt} from './sectionMap.js';
 import './planCad.css';
+import {drainPoints,validDrainPoint} from './drainPoints.js';
 import {drainRecords} from './drainage.js';
 import {DrainCard,DrainIndex,DrainLayer,DrainLegend} from './Drainage.jsx';
 const CadGeometry=React.memo(function CadGeometry({entries,technical,dim}) {
@@ -91,6 +92,17 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
  const available=!!records.length&&!compact&&!editing&&!drawing&&!field?.onPick;
  const draining=showDrain&&available;
  const current=inspection&&available?records.find(r=>r.indices.some(i=>visible[i]===inspection)):null;
+ const [chosenKey,setPointKey]=useState('');
+ const pointsOfRecord=useMemo(()=>drainPoints(data,current),[data,current]);
+ const point=pointsOfRecord.find(p=>p.key===chosenKey)||pointsOfRecord.find(p=>p.key===field?.pointTarget?.key)||pointsOfRecord[0];
+ function selectPoint(next){
+   if(point?.key===next.key)return;
+   setPointKey(next.key);
+   if(field?.pointTarget?.recordKey===current?.key){
+     if(field.pointRunning)field.onNavigatePoint(next);
+     else field.onStopPoint();
+   }
+ }
  const backdrop=useMemo(()=>draining?visible.filter(e=>e.item.source?.discipline==='urbanismo'):visible,[visible,draining]);
  const sectionsInScope=useMemo(()=>data.sections.filter(s=>discipline==='Todas'||s.discipline===discipline),[data.sections,discipline]);
  const sections=hasCad&&!editing&&hidden.has('sections')?[]:sectionsInScope;
@@ -169,21 +181,33 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
    return ()=>node.removeEventListener('wheel',handler);
  },[]);
  function inspect(entry){openDrainIndex(false);setLayersOpen(false);setInspection(entry);setChoices([]);}
- function focusDrain(r){
+ const appliedReturn=useRef(null);
+ useEffect(()=>{
+   const t=field?.returnPoint;
+   if(!t||appliedReturn.current===t||!available||!viewport.width)return;
+   const r=records.find(r=>r.key===t.recordKey);
+   if(!r||!validDrainPoint(data,t))return;
+   appliedReturn.current=t;
+   toggleDrain(true);focusDrain(r,t.key);
+ },[field?.returnPoint,records,available,data,viewport]);
+ function focusDrain(r,restoreKey){
+   if(r.key!==current?.key||restoreKey)setPointKey(restoreKey||'');
    mark('');inspect(r.entry);
-   const {width:w,height:h}=viewport,ratio=Math.min(w/1200,h/800)||1;
+   // A destination can return from Vision before ResizeObserver's first update.
+   const w=svg.current?.clientWidth||viewport.width,h=svg.current?.clientHeight||viewport.height;
+   const ratio=Math.min(w/1200,h/800)||1;
    const objects=[r];
    const pad=(isFinite(data.mapReference?.metersPerUnit)?1/data.mapReference.metersPerUnit:1)*18;
    if(r.points.length===1){
     const [[x,y]]=r.points;
     objects.push({points:[[x-pad,y-pad],[x+pad,y+pad]]});
    }
-   const side=w>670, usable=side?{width:w-322,height:h}:{width:w,height:h*.54+42};
+   const side=w>670, usable=side?{width:w-322,height:h}:{width:w,height:h*.42+40};
    const v=frameShapes(objects,usable,true);
    if(!v)return;
    const z=Math.min(64,v.zoom*Math.min(usable.width/1200,usable.height/800)/ratio);
    const x=(600-v.pan.x)/v.zoom,y=(400-v.pan.y)/v.zoom;
-   setZoom(z);setPan({x:600-x*z-(side?148/ratio:0),y:400-y*z-(side?0:(h*.23-26)/ratio)});
+   setZoom(z);setPan({x:600-x*z-(side?148/ratio:0),y:400-y*z-(side?0:(h*.29-23)/ratio)});
  }
  function toggleNetwork(){
    mark('');inspect(null);toggleDrain(!draining);
@@ -299,6 +323,12 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
  <SectionLayer items={items} selected={selected} badges={badges} scale={scale} editing={drawing||editing} select={select}/>
  {draining&&<DrainLayer {...{records,zoom,pan,viewport,scale,current,highlight}}/>}
  {!editing&&!drawing&&field?.render(scale)}
+ {current&&point&&point.key!==field?.pointTarget?.key&&<g pointerEvents="none" transform={'translate('+point.plan.join(' ')+') scale('+1/scale+')'} className="dp-cross">
+   <circle r="9" fill="none" stroke="#fff" strokeWidth="4"/>
+   <circle r="9" fill="none" stroke="#a4510b" strokeWidth="2"/>
+   <path d="M-12 0H-6M6 0H12M0 -12V-6M0 6V12" stroke="#532a09" strokeWidth="1.5"/>
+   <circle r="2.4" fill="#f7b441" stroke="#532a09" strokeWidth="1"/>
+ </g>}
  {editing&&<g className="geometry-handles"><polyline vectorEffect="non-scaling-stroke" points={editPoints.map(p=>p.join(',')).join(' ')} fill="none" stroke="#163d34" strokeWidth="5"/>{editPoints.slice(1).map((p,i)=><circle key={'mid'+i} vectorEffect="non-scaling-stroke" data-midpoint={i} cx={(p[0]+editPoints[i][0])/2} cy={(p[1]+editPoints[i][1])/2} r={6/scale} fill="white" stroke="#173f35" strokeWidth="2" role="button" tabIndex="0" aria-label={`Inserir ponto entre ${i+1} e ${i+2}`} onClick={()=>{const next=[...editPoints];next.splice(i+1,0,[(p[0]+editPoints[i][0])/2,(p[1]+editPoints[i][1])/2]);onEditPoints(next);onEditVertex(i+1);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();const next=[...editPoints];next.splice(i+1,0,[(p[0]+editPoints[i][0])/2,(p[1]+editPoints[i][1])/2]);onEditPoints(next);onEditVertex(i+1);}}}/>)}{editPoints.map((p,i)=><circle key={i} data-vertex={i} cx={p[0]} cy={p[1]} vectorEffect="non-scaling-stroke" r={(editVertex===i?10:7)/scale} fill={editVertex===i?'#bc9855':'#173f35'} stroke="white" strokeWidth="3" role="button" tabIndex="0" aria-label={`Mover ponto ${i+1}`} onKeyDown={e=>{if(e.key==='Enter'){onEditVertex(i);return;}const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(delta){e.preventDefault();onEditVertex(i);onEditPoints(editPoints.map((q,j)=>i===j?[q[0]+delta[0]*(e.shiftKey?10:1),q[1]+delta[1]*(e.shiftKey?10:1)]:q));}}}/> )}</g>}
  {drawing&&<><polyline vectorEffect="non-scaling-stroke" points={points.map(p=>p.join(',')).join(' ')} fill="none" stroke="#244f41" strokeWidth="5"/>{points.map((p,i)=><circle key={i} cx={p[0]} cy={p[1]} r={5/scale} fill="#bc9855" stroke="white" strokeWidth="2"/>)}</>}
  </g>
@@ -316,9 +346,9 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
   <div className="cad-panel-heading"><strong>Qual trecho?</strong><button type="button" className="icon-button" aria-label="Fechar seleção" onClick={()=>setChoices([])}><X size={15}/></button></div>
   {choices.map(id=>{const label=labels.get(id);return label&&<button type="button" key={id} onClick={()=>select(id)}><b>{label.code} · {label.name}</b><small>{label.subtitle}</small></button>})}
  </div>}
- {draining&&drainIndex&&!layersOpen&&<DrainIndex records={records} choose={focusDrain} close={()=>openDrainIndex(false)}/>}
+ {draining&&drainIndex&&!layersOpen&&<DrainIndex data={data} records={records} choose={focusDrain} close={()=>openDrainIndex(false)}/>}
  {draining&&!current&&!layersOpen&&!drainIndex&&<DrainLegend {...{highlight,mark}}/>}
- {current&&<DrainCard key={current.key} record={current} choose={focusDrain} close={()=>inspect(null)}/>}
+ {current&&<DrainCard key={current.key} record={current} points={pointsOfRecord} {...{point,selectPoint,field}} projectName={data.name} choose={focusDrain} close={()=>inspect(null)}/>}
  {inspection&&!current&&!editing&&!drawing&&visible.includes(inspection)&&<CadInfo entry={inspection} alias={data.cadAliases?.[inspection.item.id]?.name} close={()=>inspect(null)}/>}
  <div className="map-controls"><button aria-label="Aproximar planta" onClick={()=>changeZoom(1.25)}><Plus size={18}/></button><button aria-label="Afastar planta" onClick={()=>changeZoom(.8)}><Minus size={18}/></button><button aria-label="Enquadrar planta" onClick={fit}><Maximize2 size={17}/></button>{onDraw&&!field?.onPick&&!editing&&<button className={drawing?'selected':''} aria-label="Desenhar trecho" onClick={()=>{setDrawing(!drawing);inspect(null);setPoints([]);if(drawing)onDrawingEnd?.();}}><PenLine size={18}/></button>}</div>
  {drawing&&<div className="drawing-banner">Clique nos pontos do trecho <button disabled={!points.length} onClick={()=>setPoints(points.slice(0,-1))}>Desfazer ponto</button><button disabled={points.length<2} onClick={()=>{onDraw(points);setDrawing(false);setPoints([]);onDrawingEnd?.();}}><Check size={16}/>Concluir</button><button onClick={()=>{setDrawing(false);setPoints([]);onDrawingEnd?.();}} aria-label="Cancelar desenho"><X size={16}/></button></div>}

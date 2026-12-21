@@ -47,11 +47,18 @@ final class BundledApp extends WebViewClient {
         return (ORIGIN.equals(origin) || (ORIGIN + "/").equals(origin)) && bundledDocument(document);
     }
 
+    // Only the numeric coordinate link generated on the point card may
+    // leave the app. Keep the external document outside the WebView bridge.
+    private static boolean mapPoint(Uri uri) {
+        return uri.toString().matches("https://www\\.google\\.com/maps/search/\\?api=1&query=-?[0-9]{1,2}\\.[0-9]{7}%2C-?[0-9]{1,3}\\.[0-9]{7}");
+    }
+
     @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         Uri uri = request.getUrl();
         if (!request.isForMainFrame()) return true;
         if (isDocument(uri)) return false;
-        if (request.hasGesture() && "https://aps.autodesk.com/myapps/".equals(uri.toString())) {
+        if (request.hasGesture() && bundledDocument(view.getUrl())
+                && ("https://aps.autodesk.com/myapps/".equals(uri.toString()) || mapPoint(uri))) {
             try {
                 activity.startActivity(new Intent(Intent.ACTION_VIEW, uri));
             } catch (ActivityNotFoundException ex) {

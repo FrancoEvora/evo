@@ -194,7 +194,7 @@ export function inspectPoint(frame,tap){
   for(const object of objects){
     const check=(p,q)=>{
       const [px]=closest(tap,p,q);
-      if(px<dist){dist=px;selected=object.item;}
+      if(px<dist||object.item.pointTarget&&px===dist){dist=px;selected=object.item;}
     };
     if(object.point)check(object.point,object.point);
     else for(const line of object.lines)check(...line);
@@ -229,7 +229,7 @@ function tag(ctx,[u,v],name,color,unit,width,height,occupied){
 }
 
 // Canvas coordinates are always raw image pixels. Unit only affects styling.
-export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,focus=null,pairs=[],active=null,hull}={}){
+export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestination=true,focus=null,pairs=[],active=null,hull}={}){
   const {objects,width,height,h}=frame;
   ctx.save();ctx.clearRect(0,0,width,height);
   ctx.lineJoin='round';ctx.lineCap='round';ctx.globalAlpha=opacity;
@@ -243,8 +243,10 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,focus=null,pa
     ctx.fillStyle=item.color;ctx.globalAlpha=.18*opacity;ctx.fill();ctx.globalAlpha=opacity;
     if(labels)tags.push({anchor:cover.anchor,item,weight:0});
   }
+  let destination;
   for(const {item,lines,point,cover} of objects){
     if(cover)continue;
+    if(item.pointTarget&&point){if(showDestination)destination={point,item};continue;}
     const chosen=focus?.item?.id===item.id;
     const sw=(chosen?4:item.kind==='lots'?1.5:2.5)*unit;
     ctx.beginPath();
@@ -265,6 +267,20 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,focus=null,pa
   ctx.globalAlpha=1;
   ctx.font='600 '+(12*unit)+'px system-ui';ctx.textBaseline='middle';
   const occupied=[];
+  // Keep the destination visible over dense drawings, including in captures.
+  // The centre always stays on the projected coordinate; only the label moves.
+  if(destination){
+    const {point:[x,y],item}=destination;
+    const color=item.color;
+    ctx.beginPath();ctx.arc(x,y,13*unit,0,Math.PI*2);
+    ctx.strokeStyle='#152832';ctx.lineWidth=6*unit;ctx.stroke();
+    ctx.strokeStyle=color;ctx.lineWidth=3*unit;ctx.stroke();
+    ctx.beginPath();ctx.arc(x,y,4*unit,0,Math.PI*2);
+    ctx.strokeStyle='#152832';ctx.lineWidth=2*unit;ctx.stroke();
+    ctx.fillStyle=color;ctx.fill();
+    const name=ctx.measureText(item.label).width+16*unit>width?item.pointTarget.label:item.label;
+    tag(ctx,[x,y+(y<47*unit?48:-11)*unit],name,color,unit,width,height,occupied);
+  }
   for(const {anchor,item} of tags.sort((a,b)=>b.weight-a.weight).slice(0,60)){
     tag(ctx,anchor,item.status?item.label+' · '+item.status:item.label,item.color,unit,width,height,occupied);
     if(occupied.length>=7)break;

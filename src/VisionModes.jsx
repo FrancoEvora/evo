@@ -69,7 +69,7 @@ export default function VisionModes({workspace:Workspace,...props}){
     <div className="mv-brand">Manny <b>Vision</b></div><span className="mv-project">{data.name}</span></header>
    {bar}
    <div className="mv-stage"><section className="vmodes-wait"><Compass/>
-    <h2>Localizando a obra</h2><p>Na obra, o guia abre a câmera com o GPS. À distância, você percorre o projeto em simulação.</p>
+    <h2>{initial.current.pointTarget?.label||'Localizando a obra'}</h2>{initial.current.pointTarget&&<b>{initial.current.pointTarget.title}</b>}<p>Na obra, o guia abre a câmera com o GPS. À distância, você percorre o projeto em simulação.</p>
     <button type="button" className="mv-action primary" onClick={()=>change('remote')}>Simular agora</button></section>
    </div>
  </div>;

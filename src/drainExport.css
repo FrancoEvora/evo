@@ -1,0 +1,22 @@
+.dn-card button.dx-export,button.dx-export,.dx-dialog button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border-radius:8px;cursor:pointer;font:inherit;font-weight:650}
+.dn-card button.dx-export,button.dx-export{font-size:13px;background:#f5fafa;border:1px solid #c4dce0;color:#07536c;padding:7px 10px}
+.dn-card button.dx-export:hover,button.dx-export:hover{background:#e0f2f5}
+.dx-dialog{margin:auto;padding:0;width:min(460px,94vw);max-width:94vw;max-height:90vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:15px;color:#17394a;background:white;box-shadow:0 16px 44px #091e3a3d;font:inherit;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.dx-dialog::backdrop{background:#0a243393}
+.dx-dialog form,.dx-dialog label,.dx-dialog .dx-scope{display:grid;gap:5px;min-width:0}
+.dx-dialog form{gap:13px;padding:18px}
+.dx-dialog .dx-head,.dx-dialog .dx-number{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dx-dialog .dx-head h2{font-size:18px;margin:0}
+.dx-dialog button{border:0;background:#ecf5f6;min-width:40px;color:inherit}
+.dx-dialog .dx-scope{font-size:13px;color:#154f61;background:#ecf6f9;padding:11px 13px;border-radius:9px;gap:2px}
+.dx-dialog label{font-size:13px;font-weight:650}
+.dx-dialog input,.dx-dialog select{border:1px solid #c2d5db;border-radius:8px;background:white;color:#193c4b;font:inherit;font-weight:500;width:100%;min-width:0;min-height:42px;padding:8px}
+.dx-dialog input{width:112px;text-align:right;font-variant-numeric:tabular-nums}
+.dx-dialog p,.dx-dialog .dx-preview{margin:0;font-size:13px;color:#47646e}
+.dx-dialog .dx-preview code{display:block;padding:7px 10px;border-radius:6px;background:#f3f6f6;color:#225157;font-size:12px;overflow-wrap:anywhere}
+.dx-dialog .dx-note{background:#ffF5df;border-radius:8px;color:#754605;padding:10px 12px}
+.dx-dialog .dx-error{color:#94211f}
+.dx-dialog .dx-submit{min-height:44px;color:white;background:#006752}
+.dx-dialog button:disabled{opacity:.5;cursor:default}
+.dx-dialog :focus-visible{outline:3px solid #0e83b3;outline-offset:2px}
+@media(max-width:440px){.dx-dialog form{gap:10px;padding:14px}.dx-dialog .dx-head h2{font-size:16px}}

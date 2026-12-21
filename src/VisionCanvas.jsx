@@ -1,6 +1,7 @@
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {gpsMatrix,gridOffset,manualPose,rotateCalibration} from './visionPose.js';
 import {guideText,hasNorth,nearestPath} from './visionGuide.js';
+import {inGPSMargin,pointHint} from './visionPoint.js';
 import {freshFix} from './geoRecords.js';
 import {paintFrame,projectFrame,planView} from './visionFrame.js';
 import {GuideHUD} from './VisionGuide.jsx';
@@ -14,11 +15,12 @@ export function canRotate(frame,live,pose){
 }
 const previewSize={width:1100,height:740};
 
-export default function VisionCanvas({data,device,paths,route,placing,frame,rotating,fit,pairs,active,editing,options,selection,scene,onTap,children,station,gpsReady,emptyText,onVisible}){
+export default function VisionCanvas({data,device,paths,route,mode,placing,frame,rotating,fit,pairs,active,editing,options,selection,scene,onTap,children,station,gpsReady,emptyText,onVisible}){
   const holder=useRef(),overlay=useRef(),still=useRef(),lastTouch=useRef(null);
   const {live,video,sensor,locating}=device;
   const fix=station||device.fix;
-  const nearest=useMemo(()=>nearestPath(paths,fix),[paths,fix]);
+  const point=route?.item.pointTarget;
+  const nearest=useMemo(()=>nearestPath(point?[route.item]:paths,fix),[paths,fix,route,point]);
   const [area,resize]=useState({w:1,h:1});
   const [message,tell]=useState('');
   const snapshot=frame&&!rotating;
@@ -65,7 +67,9 @@ export default function VisionCanvas({data,device,paths,route,placing,frame,rota
               range={hull:fit.hull,margin:options.extend?10:0};
             }
           }else if(!editing)notice='Calibre esta imagem com os marcos do levantamento.';
-        }else if(issue)notice='Projeção pausada. Aguarde os sensores ou use Posicionar na planta.';
+        }else if(gpsOk&&inGPSMargin(route,fix,nearest?.distance)&&!navigationQuality(fix,null,{manual:true}))
+          notice='A incerteza do GPS cobre o destino. Confira pelos marcos topográficos.';
+        else if(issue)notice='Projeção pausada. Aguarde os sensores ou use Posicionar na planta.';
         else if(!gpsOk)notice=locating?'Buscando a posição do tablet…':gpsReady?
           'Sem posição. Ative o GPS ou marque sua posição na planta.':
           'Planta sem referência UTM válida. Marque sua posição na planta ou use marcos.';
@@ -80,7 +84,10 @@ export default function VisionCanvas({data,device,paths,route,placing,frame,rota
         }
         const result=matrix?projectFrame(paths,matrix,width,height,range):{objects:[],width,height};
         if(!editing&&!paths.length)notice=emptyText;
-        else if(!result.objects.length&&matrix&&!editing&&!isPlan){
+        else if(point&&matrix&&!editing&&!isPlan&&!result.objects.some(o=>o.item.id===route.item.id)){
+          notice=frame?'Destino fora do enquadramento ou da área calibrada. Confira os marcos.':
+            pointHint(nearest,pose,options,correction+options.trim);
+        }else if(!result.objects.length&&matrix&&!editing&&!isPlan){
           if(frame)notice='Nenhum traçado no quadro calibrado. Confira os marcos e as camadas.';
           else if(route)notice=nearest?.distance>options.radius?
             'Traçado além do alcance de '+options.radius+' m. Consulte a planta.':
@@ -92,7 +99,7 @@ export default function VisionCanvas({data,device,paths,route,placing,frame,rota
           else notice=guideText(nearest,pose,correction+options.trim,options.radius);
         }
         scene.current={result,canvas:overlay.current,source:snapshot?frame.canvas:video.current};
-        paintFrame(ctx,result,{unit,opacity:options.opacity/100,labels:options.labels&&!editing&&!route,
+        paintFrame(ctx,result,{unit,opacity:options.opacity/100,labels:options.labels&&!editing&&(!route||!!point&&mode!=='guide'),showDestination:!editing,
           focus:selection,pairs:editing?pairs:[],active,hull:editing?fit?.hull:null});
         if(route&&!editing&&!isPlan)paintRibbon(ctx,route,result,options.opacity/100);
       }catch(e){
@@ -108,7 +115,7 @@ export default function VisionCanvas({data,device,paths,route,placing,frame,rota
     }
     draw();if(moving)animation=requestAnimationFrame(loop);
     return ()=>{cancelAnimationFrame(animation);scene.current=null;};
-  },[width,height,live,frame,paths,route,options,selection,editing,active,pairs,rotating,fix,fit,unit,correction,snapshot,sensor,video,scene,station,nearest,gpsReady,emptyText,onVisible,locating]);
+  },[width,height,live,frame,paths,route,mode,point,options,selection,editing,active,pairs,rotating,fix,fit,unit,correction,snapshot,sensor,video,scene,station,nearest,gpsReady,emptyText,onVisible,locating]);
 
   function touch(e){
     const down=lastTouch.current;

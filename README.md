@@ -1,12 +1,23 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 5.2.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 5.3.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
 
 ## Drenagem
 
 Em **Obra → Planta**, selecione a rede de drenagem em **Projeto em foco** ou ative **Drenagem** na vista com todos os projetos. Abra **Buscar** para localizar uma caixa (CP), um poço (PV), uma boca de lobo (BL) ou o diâmetro de uma manilha. Toque em uma ligação na ficha para ir até a próxima estrutura. As etiquetas ficam mais detalhadas ao aproximar.
 
 A consulta exige anotações vinculadas aos objetos do desenho. A numeração BL local pertence à obra. Um detalhe típico de BLD serve para consulta e fica fora dos diâmetros individuais no filtro e na exportação. A extensão de projeto e a distância medida no desenho aparecem separadamente em **Quantitativos**. O vínculo com trechos permanece manual.
+
+### Coordenadas e destino no campo
+
+Na ficha de drenagem, escolha o ponto antes de tocar em **Navegar até aqui**, **Vision**, **Maps** ou **Exportar ponto**. O selo na planta indica o ponto selecionado. A ação **Dados e ligações** leva às cotas, à identificação da rede e às conexões do elemento. As opções dependem da referência e da geometria disponíveis.
+
+- **Boca de lobo** abre na inserção do bloco. O centro gráfico só aparece quando a geometria foi conferida para aquele objeto e arquivo. A diferença entre os pontos é exibida em metros.
+- **Caixa** usa o centro do contorno. **Poço** e **bolsão** usam a inserção. **Manilha** usa as extremidades do eixo gráfico entre as bordas e **ramal** usa as pontas da linha. Para acessar o ponto da caixa ligada à linha, abra a própria caixa.
+- **Navegar até aqui** pede GPS em primeiro plano. A seta indica a direção em linha reta. Verifique a referência da seta na faixa do guia. O aplicativo suspende a direção com leitura antiga, precisão pior que 15 m ou destino dentro da margem do GPS. Encerre o guia ao terminar. **Vision** mantém o destino ao alternar entre Campo e Simular. A projeção depende da câmera, do GPS e da orientação. **Maps** envia a coordenada escolhida ao Google Maps quando acionado.
+- Em **Buscar**, selecione o tipo ou o diâmetro e use **Exportar pontos** para incluir todo o filtro. Escolha inserção, centro ou ambos quando disponíveis. O CSV inclui identificação, referência e coordenadas. O TXT para coletor usa quatro campos sem cabeçalho, separados por vírgula, com ponto decimal. Escolha ponto, Este, Norte, descrição ou ponto, Norte, Este, descrição. Confira a numeração inicial e a ordem de campos no equipamento.
+
+O guia não calcula uma passagem transitável. A referência UTM é a da planta. A época do datum pode ser desconhecida. Nem a precisão numérica do desenho nem a posição do tablet garantem precisão de locação. Valide revisão, marcos e ponto executivo com a topografia antes de locar ou escavar. Os arquivos não incluem altitude.
 
 ## Uso em campo
 

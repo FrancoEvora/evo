@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {ArrowLeft,ArrowLeftRight,Camera,ChevronLeft,ChevronRight,Crosshair,Image,Layers,Map as MapIcon,Pause,Play,Rotate3D,ScanLine,X} from 'lucide-react';
 import {drawingSources,sourceLabel} from './drawingSources.js';
 import {screenRotation} from './visionDevice.js';
+import {pointPath} from './visionPoint.js';
 import {routeLine} from './visionNavigation.js';
 import {remoteProject,remoteSelection,remoteDestination,remoteStation,remoteContext} from './visionRemote.js';
 import {remoteGround} from './remoteGround.js';
@@ -43,7 +44,12 @@ export default function VisionRemote({data,device,top,initial={},onDestination,d
   const [reverse,flip]=useState(false),[progress,seek]=useState(0),[playing,play]=useState(false);
   const [free,setFree]=useState(null),[mapping,map]=useState(false),[layers,toggle]=useState(false);
   const [anchor,track]=useState(null),[turn,pan]=useState(0),[hit,inspect]=useState(null),[notice,warn]=useState('');
-  const {paths,context}=useMemo(()=>remoteProject(data,fileId),[data,fileId]);
+  const project=useMemo(()=>remoteProject(data,fileId),[data,fileId]);
+  const {context}=project;
+  const paths=useMemo(()=>{
+    const marker=pointPath(data,initial,fileId,navTarget);
+    return marker?[marker,...project.paths]:project.paths;
+  },[data,initial,fileId,navTarget,project]);
   const item=useMemo(()=>remoteSelection(paths,{navTarget,sectionId,areaId}),[paths,navTarget,sectionId,areaId]);
   const path=useMemo(()=>routeLine(item,reverse),[item,reverse]);
   const route=useMemo(()=>remoteStation(path,progress,free),[path,progress,free]);
@@ -152,7 +158,7 @@ export default function VisionRemote({data,device,top,initial={},onDestination,d
             flip(!reverse);relocate(progress>0&&!ended?path.length-progress:0);
           }}><ArrowLeftRight/><span>{reverse?'Invertido':'Inverter sentido'}</span></button>
         </>:free?<button className="mv-play" onClick={()=>{setFree(null);relocate(progress);}}>Voltar ao traçado</button>:
-          <strong>Ponto isolado · sem percurso</strong>}
+          <strong>{item.pointTarget?item.label:'Ponto isolado · sem percurso'}</strong>}
       </div>
       <div className="mv-tools">
         <button aria-label="Girar à esquerda" onClick={()=>adjust(turn<=-180?170:turn-10)}><ChevronLeft/></button>
@@ -165,7 +171,7 @@ export default function VisionRemote({data,device,top,initial={},onDestination,d
       <div className="mv-caution">{live?'Imagem da câmera com posição simulada.':'Cenário ilustrativo do traçado selecionado.'} Sem registro na obra.</div>
     </>:<div className="mv-stage"><div className="mv-start">
       <MapIcon/><h2>{paths.length?'Escolha outro traçado':'Nenhum traçado disponível'}</h2>
-      <p>{paths.length?'O trecho solicitado não foi encontrado nesta revisão. Selecione outro trecho ou confira a origem na planta.':
+      <p>{initial.pointTarget&&navTarget===initial.navTarget?'O ponto não corresponde mais a esta revisão. Selecione o item novamente na planta.':paths.length?'O trecho solicitado não foi encontrado nesta revisão. Selecione outro trecho ou confira a origem na planta.':
         'Confira o projeto da disciplina e os trechos em metros. Uma prancha PDF avulsa pode ser consultada na obra.'}</p>
       {paths.length?<button className="mv-action primary" onClick={openMap}>Escolher na planta</button>:null}
       <button className="mv-action glass" onClick={()=>leave(onLeave)}>Voltar à planta</button>

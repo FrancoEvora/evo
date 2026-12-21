@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowUp,ArrowLeftRight} from 'lucide-react';
+import {pointHUD} from './visionPoint.js';
 import {headingOf} from './visionPose.js';
 import {locateRoute,routeTurn,navigationQuality} from './visionNavigation.js';
 
@@ -9,7 +10,7 @@ export function RouteSelect({items,route,flip,onChange}){
   return <div className="mv-route">
     <label>Traçado<select aria-label="Traçado do guia" value={route?.item.id||''} onChange={e=>onChange(e.target.value)}>
       {!route&&<option disabled value="">Escolha um traçado</option>}
-      {items.map((g,i)=><option key={g.id} value={g.id}>{g.areaId?'':(i+1)+' · '+g.kindLabel+' · '}{g.label}{g.closed?' · Contorno':''}{g.dash&&!g.areaId?' · A conferir':''}</option>)}
+      {items.map((g,i)=><option key={g.id} value={g.id}>{g.areaId||g.pointTarget?'':(i+1)+' · '+g.kindLabel+' · '}{g.label}{g.closed?' · Contorno':''}{g.dash&&!g.areaId?' · A conferir':''}</option>)}
     </select></label>
     {!!route?.length&&<button type="button" aria-label="Inverter sentido" aria-pressed={route.reverse} onClick={flip}>
       <ArrowLeftRight/>{route.reverse?'Invertido':'Inverter sentido'}</button>}
@@ -74,6 +75,22 @@ export function GuideHUD({route,fix,pose,manual,heading,correction=0,simulated=f
   const gps=fix.source==='gps';
   const gpsInfo=gps?'GPS ±'+Math.ceil(fix.accuracy)+' m · '+Math.max(0,Math.floor((Date.now()-fix.timestamp)/1000))+' s':'Posição fixa';
   const orientation=manual?'Rumo fixo':pose?.headingAccuracy!=null?'Rumo ±'+Math.ceil(pose.headingAccuracy)+'°':pose?'Rumo do sensor':'Sem orientação';
+  if(route.item.pointTarget){
+    const guide=pointHUD(route,position,fix,pose,{manual,heading,correction,now:Math.max(Date.now(),now)});
+    const caption=simulated?'Posição simulada':gps?gpsInfo:'Posição manual fixa';
+    return <div className="mv-guidance mv-point-guidance">
+      <div className={'mv-directions'+(issue||guide?.margin?' uncertain':'')}>
+        <div className="mv-next">
+          {guide?.turn!=null&&<ArrowUp style={{transform:'rotate('+guide.turn+'deg)'}}/>}
+          <div><strong>{guide?.title||issue}</strong>
+            {guide&&<span>{simulated?'':'≈ '}{meters(distance)}{guide.bearing!=null?' · Azimute '+(Math.round(guide.bearing)%360)+'°':''}</span>}
+          </div>
+        </div>
+        <small>{caption}</small>
+      </div>
+      {guide&&!guide.margin&&<RouteMap {...{route,fix,position}} heading={guide.yaw}/>}
+    </div>;
+  }
   return <div className="mv-guidance">
     <div className={'mv-directions'+(issue?' uncertain':'')}>
       <div className="mv-next">

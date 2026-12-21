@@ -29,6 +29,7 @@ export function remoteSelection(paths,initial={}){
 }
 
 export function remoteDestination(item,fileId=''){
+  if(item?.pointTarget)return {fileId:item.fileId,pointTarget:item.pointTarget,navTarget:item.id};
   return {fileId:fileId||item?.fileId||'',navTarget:item?.cadOnly?undefined:item?.id,areaId:item?.areaId,sectionId:item?.serviceId};
 }
 
@@ -64,7 +65,7 @@ export function remoteContext(context,paths,active){
   const ids=new Set([active?.id]);
   const layers=[];
   for(const p of [...context,...paths]){
-    if(ids.has(p.id))continue;
+    if(ids.has(p.id)||p.pointTarget)continue;
     ids.add(p.id);
     layers.push({...p,color:p.kind==='lots'?'#e2dfb8':p.kind==='trecho'?'#a9b5bd':p.color});
   }
