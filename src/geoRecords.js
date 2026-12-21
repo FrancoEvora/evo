@@ -60,8 +60,8 @@ export function mapLocation(data,point) {
     accuracy:null,timestamp:Date.now()});
 }
 
-export function freshFix(geo) {
-  const age=Date.now()-geo?.timestamp;
+export function freshFix(geo,now=Date.now()) {
+  const age=now-geo?.timestamp;
   return geo?.source==='gps'&&age>=-2000&&age<MAX_AGE_MS;
 }
 
@@ -86,7 +86,16 @@ function limits(data) {
   return result;
 }
 
-export function gpsLocation(data,position) {
+export function planBounds(data) {return [...limits(data)];}
+
+export function distanceFromPlan(data,[easting,northing]) {
+  const [west,south,east,north]=limits(data);
+  return Math.hypot(Math.max(0,west-easting,easting-east),Math.max(0,south-northing,northing-north));
+}
+
+export const PLAN_MARGIN_METERS=250;
+
+export function gpsLocation(data,position,now=Date.now()) {
   const ref=data.mapReference;
   if (!canLocate(data)) throw Error('Confira o sistema de coordenadas e a origem da planta.');
   const {latitude,longitude,accuracy}=position.coords;
@@ -94,10 +103,8 @@ export function gpsLocation(data,position) {
   const [x,y]=metersToPlan(ref,[easting,northing]);
   const geo=validateGeo({source:'gps',x,y,easting,northing,latitude,longitude,accuracy,
     crs:resolveCRS(ref).code,timestamp:Math.round(position.timestamp)});
-  if (!freshFix(geo)) throw Error('Leitura antiga. Aguarde uma nova posição.');
-  const [west,south,east,north]=limits(data);
-  const distance=Math.hypot(Math.max(0,west-easting,easting-east),Math.max(0,south-northing,northing-north));
-  if (distance>250) throw Error('GPS a mais de 250 m dos limites da planta. Confira a obra e a projeção.');
+  if (!freshFix(geo,now)) throw Error('Leitura antiga. Aguarde uma nova posição.');
+  if (distanceFromPlan(data,[easting,northing])>PLAN_MARGIN_METERS) throw Error('GPS a mais de 250 m dos limites da planta. Confira a obra e a projeção.');
   return geo;
 }
 

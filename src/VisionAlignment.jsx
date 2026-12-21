@@ -10,6 +10,12 @@ export default function VisionAlignment({controls,pairs,change,frame,live,freeze
   function patch(pair,delta){
     change(pairs.map(p=>p.id===pair.id?{...p,...delta}:p));
   }
+  if(!controls.length)return <div className="mv-stack">
+    <strong>Calibração por marcos é opcional</strong>
+    <p>Use esta opção apenas no local, com a câmera parada. Associe quatro pontos conhecidos da planta aos mesmos pontos visíveis no terreno.</p>
+    <p>Ainda não há marcos cadastrados. Para percorrer o projeto à distância, use a simulação do guia.</p>
+    <button type="button" className="mv-action" onClick={catalog}><MapPin/>Cadastrar pontos de controle</button>
+  </div>;
   return <>
     <div className="mv-step"><b>1</b><span>Use marcos visíveis e distribuídos no mesmo plano do terreno. Mantenha o tablet na mesma posição.</span></div>
     <button type="button" className="mv-action" onClick={catalog}><MapPin/>Pontos de controle · {controls.length}</button>

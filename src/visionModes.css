@@ -1,0 +1,25 @@
+.vmodes,.vmodes nav,.vmodes button,.vmodes-caption{display:flex;align-items:center;gap:6px}
+.vmodes{justify-content:space-between;flex:none;padding:5px 14px;border-bottom:1px solid #365364;background:#102a39}
+.vmodes nav{gap:2px;background:#061b29;border:1px solid #355565;border-radius:10px;padding:2px}
+.vmodes button{border:0;min-height:34px;padding:4px 12px;font:inherit;font-weight:650;font-size:13px;border-radius:8px;background:transparent;color:#d7ebf3;justify-content:center}
+.vmodes button[aria-pressed=true]{background:var(--mint);color:#00382d}
+.vmodes button:hover:not([aria-pressed=true]){background:#265069}
+.vmodes-caption{font-size:13px;color:#dbecf5;text-align:right;line-height:1.3}
+.vmodes-caption button{padding:3px 8px;color:var(--mint);background:#184257}
+.vmodes-wait{text-align:center;padding:20px 22px;max-width:395px}
+.mv .vmodes-wait>svg{width:42px;height:42px;color:var(--mint)}
+.vmodes-wait h2{margin:12px 0 6px;color:white;font-size:22px}
+.vmodes-wait p{font-size:15px;line-height:1.5;color:#bed6e4;margin:4px 0 18px}
+@media(max-width:680px){
+ .vmodes{flex-direction:column;padding:3px 8px;gap:2px}
+ .vmodes nav{width:100%}.vmodes button{flex:auto;padding:3px 4px;font-size:12px}
+ .vmodes-caption{font-size:12px;text-align:center;min-height:18px}
+ .vmodes-caption button{min-height:27px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .vmodes{flex-direction:row;padding:1px 7px}
+ .vmodes nav{flex:none;width:auto}
+ .vmodes button{min-height:28px;font-size:11px;padding:2px 5px}
+ .vmodes button svg{display:none}.vmodes-caption button svg{display:block}
+ .vmodes-caption{font-size:11px}
+}

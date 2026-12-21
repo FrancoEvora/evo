@@ -37,19 +37,35 @@ export function atDistance(route,d){
   return {point:pointAt(s,distance-s.start),heading:s.heading};
 }
 
-export function locateRoute(route,fix){
+export function locateRoute(route,fix,knownProgress,lastGPSProgress){
   if(!route||!Number.isFinite(fix?.easting)||!Number.isFinite(fix?.northing))return null;
   const {easting:x,northing:y}=fix;
   let nearest=route.points[0],offset=Math.hypot(x-nearest[0],y-nearest[1]),progress=0;
-  for(const s of route.segments){
+  // Simulation knows the station explicitly, even at a crossing or when
+  // start and finish coincide. A real GPS always uses the measured fix.
+  if(fix.source!=='gps'&&Number.isFinite(knownProgress)){
+    progress=clamp(knownProgress,0,route.length);
+    nearest=atDistance(route,progress).point;
+    offset=Math.hypot(x-nearest[0],y-nearest[1]);
+  }else for(const s of route.segments){
     const d=clamp((x-s.a[0])*s.dx+(y-s.a[1])*s.dy,0,s.len);
     const p=pointAt(s,d),dist=Math.hypot(x-p[0],y-p[1]);
     if(dist<offset){
       offset=dist;progress=s.start+d;nearest=p;
     }
   }
-  const remaining=Math.max(0,route.length-progress);
   const uncertainty=Math.max(0,fix.accuracy||0);
+  // A closed route starts and ends at one coordinate. Round-off or GPS
+  // noise at that point must not show "Fim" when opening the guide.
+  if(fix.source==='gps'&&route.item.closed&&route.length>0){
+    const threshold=Math.min(route.length/8,Math.max(1,uncertainty));
+    const origin=route.points[0];
+    if(Math.hypot(x-origin[0],y-origin[1])<=threshold){
+      if(lastGPSProgress>route.length*.75&&progress<=threshold)progress=route.length;
+      else if(!(lastGPSProgress>route.length*.75)&&route.length-progress<=threshold)progress=0;
+    }
+  }
+  const remaining=Math.max(0,route.length-progress);
   const off=offset>Math.max(5,uncertainty);
   const near=offset<=Math.max(2,uncertainty)&&remaining<=Math.max(2,uncertainty);
   const destination=route.points.at(-1);

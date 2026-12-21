@@ -12,6 +12,8 @@ import {inspectPoint,preparePaths,paintFrame} from './visionFrame.js';
 import {readStill,screenRotation,stillFrame,useVisionDevice,visionPhoto} from './visionDevice.js';
 import {drawingSources,sourceLabel} from './drawingSources.js';
 import VisionStation from './VisionStation.jsx';
+import VisionModes from './VisionModes.jsx';
+import {firstGuideObject} from './visionAuto.js';
 import VisionPractice from './VisionPractice.jsx';
 import VisionCanvas,{canRotate} from './VisionCanvas.jsx';
 import VisionAlignment from './VisionAlignment.jsx';
@@ -62,13 +64,14 @@ function Info({selection,data,onAction,log,allowed,camera}){
 export default function Vision(props){
   const [practice,setPractice]=useState(!!props.demoTest);
   const [initial,setInitial]=useState(props.initial||{});
+  if(!props.data.demo)return <VisionModes {...props} initial={initial} workspace={VisionWorkspace}/>;
   if(props.data.demo&&practice)return <VisionPractice data={props.data} initial={initial} dialogOpen={props.dialogOpen}
     onVision={sectionId=>{if(sectionId)setInitial({sectionId});setPractice(false);}}
     onLeave={sectionId=>props.onAction({type:'map',sectionId})}/>;
   return <VisionWorkspace {...props} initial={initial} onPractice={selection=>{setInitial(selection);setPractice(true);}}/>;
 }
 
-function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,initial,onPractice}){
+function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,initial,onPractice,modeBar,onDestination,automatic=false,autoFix,changeModeChoice}){
   const section=data.sections.find(s=>s.id===initial.sectionId);
   const [target,setTarget]=useState(null),[reverse,flip]=useState(false);
   const [fileId,chooseFile]=useState(initial.fileId||section?.takeoff?.fileId||section?.source?.fileId||initialFile||''),[station,setStation]=useState(null),[placing,place]=useState(false);
@@ -80,7 +83,11 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   const [applied,accept]=useState(false),[rotating,track]=useState(false),[selection,select]=useState(null);
   const [pending,pendingSave]=useState(false);
   const file=useRef(),scene=useRef(),drawer=useRef(),mount=useRef(true);
-  const device=useVisionDevice(data,report);
+  const rawDevice=useVisionDevice(data,report);
+  // One GPS watch per session. Manual positioning never reuses an old GPS fix.
+  const device=automatic?{...rawDevice,fix:autoFix||null,locating:!autoFix}:rawDevice;
+  const manual=()=>{if(automatic)changeModeChoice('field');};
+  const [arrival]=useState(()=>autoFix);
   const {live,orientation,sensor}=device;
   const fix=station||device.fix;
   const metric=metricPlan(data),crs=resolveCRS(data.mapReference),gpsReady=canLocate(data);
@@ -90,15 +97,14 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   const chosen=useMemo(()=>{
     if(mode!=='guide')return null;
     if(target)return geometry.find(g=>g.id===target);
-    if(target===null){
-      if(initial.navTarget)return geometry.find(g=>g.id===initial.navTarget);
-      if(initial.sectionId)return geometry.find(g=>g.serviceId===initial.sectionId);
-      if(initial.areaId)return geometry.find(g=>g.areaId===initial.areaId);
-    }
-    return geometry[0];
-  },[geometry,initial,mode,target]);
+    return target===null?firstGuideObject(geometry,initial,arrival):geometry[0];
+  },[geometry,initial,mode,target,arrival]);
   const route=useMemo(()=>routeLine(chosen,reverse),[chosen,reverse]);
   const destination={fileId:fileId||chosen?.fileId,sectionId:chosen?.serviceId,areaId:chosen?.areaId,navTarget:chosen?.id};
+  useEffect(()=>{
+    if(mode==='guide'&&chosen)onDestination?.(destination);
+    else if(mode!=='guide')onDestination?.({fileId});
+  },[mode,fileId,chosen,onDestination]);
   const [cadLayer,setLayer]=useState('');
   const layerNames=useMemo(()=>[...new Set(geometry.map(item=>item.layer).filter(Boolean))]
     .sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true})),[geometry]);
@@ -191,10 +197,24 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     return ()=>window.removeEventListener('keydown',escape);
   });
 
+  const requested=useRef(false);
+  useEffect(()=>{
+    if(!automatic||!autoFix||requested.current||dialogOpen||frame||placing||pending||!paths.length||document.hidden)return;
+    requested.current=true;
+    if(!device.live&&!device.busy){startManual.current=false;device.open(false);}
+  },[automatic,autoFix,dialogOpen,frame,placing,pending,paths.length]);
+  useEffect(()=>{
+    const resume=()=>{if(automatic&&!document.hidden)requested.current=false;};
+    window.addEventListener('manny-foreground',resume);
+    document.addEventListener('visibilitychange',resume);
+    return ()=>{window.removeEventListener('manny-foreground',resume);document.removeEventListener('visibilitychange',resume);};
+  },[automatic]);
   function start(withGPS){
     if(!discard())return;
+    if(!withGPS)manual();
+    if(withGPS&&changeModeChoice&&!automatic){changeModeChoice('auto');return;}
     startManual.current=mode==='guide'&&!withGPS;
-    show(null);device.open(withGPS);
+    show(null);device.open(withGPS&&!automatic);
   }
   function setSight(sight){
     device.stopGps();
@@ -202,6 +222,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     update({manual:true,heading:sight.heading,pitch:sight.pitch,radius:Math.min(180,Math.max(options.radius,Math.ceil(sight.distance+2)))});
   }
   function toggleGPS(){
+    if(changeModeChoice){changeModeChoice(automatic?'field':'auto');return;}
     setStation(null);place(false);update({manual:false});device.gps();
   }
   function pickSource(id){
@@ -209,7 +230,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     if(panel==='detail')show(null);
   }
   function position(){
-    show(null);select(null);report('');place(true);
+    manual();show(null);select(null);report('');place(true);
   }
   function setStill(canvas,anchor=null,session=null,selected=''){
     freeze({canvas,width:canvas.width,height:canvas.height,anchor,session,angle:screenRotation()});
@@ -218,7 +239,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   function pause(pointId=''){
     if(!live||!discard())return;
     try{
-      const image=stillFrame(device.video.current);
+      const image=stillFrame(device.video.current);manual();
       const pose=sensor.current;
       device.stopGps();
       setStill(image,pose&&performance.now()-pose.time<1000?pose:null,live.session,pointId);
@@ -228,7 +249,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     const input=e.target.files[0];e.target.value='';
     if(!input||!discard())return;
     try{
-      device.close();pendingSave(true);
+      manual();device.close();pendingSave(true);
       const canvas=await readStill(input);
       if(mount.current)setStill(canvas);
     }catch{report('Não foi possível ler a foto. Use JPG, PNG ou WebP de até 20 MB e 36 MP.');}
@@ -239,6 +260,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     if(panel==='detail')show(null);
   }
   function align(pointId=''){
+    manual();
     if(!frame&&live){pause(pointId);return;}
     accept(false);track(false);select(null);show('align');
     choose(pointId||active||available[0]?.id||'');
@@ -325,9 +347,11 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
       <div className="mv-source"><i className={live&&(!frame||rotating)?'on':''}/>{sourceName}</div>
       <button className="mv-icon" aria-label="Abrir prancha" title="Abrir prancha" onClick={()=>leave('sheets')}><FileImage/></button>
       {(live||frame||device.busy)&&<button className="mv-icon" aria-label="Encerrar visualização" onClick={()=>{
-        if(discard()){device.close();show(null);}
+        if(discard()){manual();device.close();show(null);}
       }}><CameraOff/></button>}
     </header>
+    {modeBar&&<div className="vmodes-holder" inert={pending||placing||panel==='points'||undefined}
+      onClickCapture={e=>{if(pairs.length&&e.target.closest('button')&&!discard())e.stopPropagation();}}>{modeBar}</div>}
     <div inert={placing||undefined} className="mv-switches">
     <nav className="mv-modes" aria-label="Modo do Vision">{Object.entries(modes).map(([key,label])=>
       <button type="button" key={key} aria-pressed={mode===key} onClick={()=>modeOf(key)}>{label}</button>)}</nav>
@@ -364,12 +388,12 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
         <input hidden type="file" aria-label="Foto do terreno" ref={file} onChange={photo} accept="image/jpeg,image/png,image/webp"/>
         <div className="mv-status" inert={placing||undefined}>
           <span><i/>{camera&&!editing?visible+' de '+paths.length+' no quadro':paths.length+(paths.length===1?' objeto':' objetos')}</span>
-          {editing?<b>{controls.has(active)?'Toque em '+controls.get(active).name:'Confira o ajuste dos marcos'}</b>:
+          {editing?<b>{controls.has(active)?'Toque em '+controls.get(active).name:available.length?'Confira o ajuste dos marcos':'Calibração opcional · Cadastre marcos para usar'}</b>:
             applied?<b>{method} · {fit?.checkMeters!=null?'Verificação '+num(fit.checkMeters)+' m':'Sem verificação independente'}</b>:
               fix?<b>{method} · {options.manual?'Azimute '+num(options.heading)+'°':heading===null?'Sem rumo':'Sensor '+Math.round(heading)+'°'}</b>:
                 <b>{crs?.label||(metric?'Planta em metros':'Sem referência')}</b>}
           {liveGps&&!!paths.length&&<button className="mv-position" onClick={position}><MapIcon/>Posicionar na planta</button>}
-          {liveGps&&gpsReady&&<button onClick={toggleGPS} aria-pressed={!!device.fix||device.locating}><LocateFixed/>{device.fix?'Parar GPS':device.locating?'Cancelar GPS':'Ativar GPS'}</button>}
+          {liveGps&&gpsReady&&<button onClick={toggleGPS} aria-pressed={!!device.fix||device.locating}><LocateFixed/>{device.fix?'Parar GPS':device.locating?'Cancelar GPS':changeModeChoice?'GPS automático':'Ativar GPS'}</button>}
           {applied&&canTrack&&<button onClick={()=>apply(!rotating)}><Video/>{rotating?'Voltar ao quadro':'Ao vivo no mesmo ponto'}</button>}
         </div>
         {mode==='planning'&&<div className="mv-legend">
@@ -423,8 +447,8 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     {notice&&<div className="mv-alert" role="alert"><TriangleAlert/><span>{notice}</span><button className="mv-icon" onClick={()=>report('')} aria-label="Dispensar aviso"><X/></button></div>}
     <div className="mv-tools" inert={placing||undefined}>
       {action('layers','Camadas',Layers)}
-      {action('points','Marcos',MapPin)}
-      {action('align',liveGps?'Congelar e calibrar':'Calibrar',liveGps?Pause:Focus,()=>align(),!metric)}
+      {action('points','Marcos',MapPin,()=>{manual();show(panel==='points'?null:'points');})}
+      {action('align',liveGps?'Calibrar por marcos':'Calibrar',liveGps?Pause:Focus,()=>align(),!metric)}
       {action('settings','Orientação',Compass,undefined,!camera)}
       {action('save','Salvar imagem',Camera,exportView,pending||!visible||(!applied&&!fix))}
     </div>

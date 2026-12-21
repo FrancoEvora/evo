@@ -10,7 +10,8 @@ import {practiceGround} from './practiceGround.js';
 import {GuideHUD,meters} from './VisionGuide.jsx';
 import {routeLine,walkRoute,paintRibbon} from './visionNavigation.js';
 
-function PracticeView({device,route,path,turn,anchor,resetAnchor,hit,inspect}){
+export function PracticeView({device,route,path,turn,anchor,resetAnchor,hit,inspect,groundPainter,context,openMap}){
+  const remote=!!groundPainter;
   const {video,live,sensor}=device;
   const holder=useRef(),ground=useRef(),overlay=useRef(),scene=useRef();
   const [size,setSize]=useState([500,300]),[message,setMessage]=useState('');
@@ -29,8 +30,11 @@ function PracticeView({device,route,path,turn,anchor,resetAnchor,hit,inspect}){
     return ()=>watcher.disconnect();
   },[]);
   useLayoutEffect(()=>{
-    if(!live)practiceGround(ground.current.getContext('2d'),route,{width,height,fov,turn});
-  },[live,route,width,height,fov,turn]);
+    if(live)return;
+    const ctx=ground.current.getContext('2d'),options={width,height,fov,turn};
+    if(groundPainter)groundPainter(ctx,route,path,options);
+    else practiceGround(ctx,route,options);
+  },[live,route,width,height,fov,turn,path,groundPainter]);
   useLayoutEffect(()=>{
     const ctx=overlay.current.getContext('2d');
     let animation,lastPose,lastDraw=0;
@@ -43,11 +47,14 @@ function PracticeView({device,route,path,turn,anchor,resetAnchor,hit,inspect}){
       if(lastPose===pose)return;
       lastPose=pose;
       try{
-        const result=practiceView(route,{width,height,fov,turn,anchor:anchor?.pose,pose});
+        const result=practiceView(route,{width,height,fov,turn,anchor:anchor?.pose,pose,context});
         paintFrame(ctx,result,{unit:1/scale,labels:false,focus:hit});
         paintRibbon(ctx,path,result);
         scene.current=result;
-        setMessage(result.objects.length?'':path.length-route.walk<3?'Fim do trecho. Reinicie o percurso.':'Traçado fora do quadro. Toque em Recentralizar.');
+        const visible=result.objects.some(o=>o.item.id===path.item.id&&(o.lines.length||o.point));
+        setMessage(route.free?(result.objects.length?'':'Sem objetos neste enquadramento. Gire ou escolha outra posição.'):
+          remote&&path.length&&path.length-route.walk<.01?'Fim do traçado. Reinicie ou inverta o sentido.':
+          visible?'':path.length&&path.length-route.walk<3?'Fim do trecho. Reinicie o percurso.':'Traçado fora do quadro. Toque em Recentralizar.');
       }catch{
         scene.current=null;ctx.clearRect(0,0,width,height);
         if(anchor)resetAnchor();
@@ -60,7 +67,7 @@ function PracticeView({device,route,path,turn,anchor,resetAnchor,hit,inspect}){
     }
     render();if(anchor)animation=requestAnimationFrame(loop);
     return ()=>{cancelAnimationFrame(animation);scene.current=null;};
-  },[route,path,width,height,scale,turn,anchor,sensor,fov,live,hit,resetAnchor]);
+  },[route,path,width,height,scale,turn,anchor,sensor,fov,live,hit,resetAnchor,context,remote]);
   function tap(e){
     if(!scene.current)return;
     const box=overlay.current.getBoundingClientRect();
@@ -74,8 +81,11 @@ function PracticeView({device,route,path,turn,anchor,resetAnchor,hit,inspect}){
       <canvas ref={ground} width={width} height={height} hidden={!!live} aria-label="Via simulada"/>
       <canvas className="mv-traces" ref={overlay} width={width} height={height} onPointerUp={tap} aria-label="Projeção do projeto"/>
     </div>
-    {!anchor?<GuideHUD route={path} fix={route.station} manual simulated heading={route.bearing+turn}/>:
-      <div className="mvp-badge">Demonstração · Posição simulada</div>}
+    {!anchor&&!route.free?<GuideHUD route={path} fix={route.station} manual simulated heading={route.bearing+turn}
+      simulatedLabel={remote?(path.item.closed?'Contorno · Posição simulada':'Posição simulada'):undefined} progress={remote?route.walk:undefined}/>:
+      <div className="mvp-badge">{remote?route.free?'Vista livre · Posição simulada':'Giro · Posição simulada':'Demonstração · Posição simulada'}</div>}
+    {route.free&&!turn&&!anchor&&<div className="mv-aim" aria-label="Ponto de mira">＋</div>}
+    {openMap&&!anchor&&!route.free&&<button type="button" className="mvr-minimap" aria-label="Abrir mapa da simulação" onClick={openMap}/>}
     {message&&<div role="status" className="mv-toast">{message}</div>}
   </div>;
 }

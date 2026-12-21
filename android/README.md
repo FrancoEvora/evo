@@ -1,4 +1,4 @@
-# Manny Obras 5.0.0 no Android
+# Manny Obras 5.1.0 no Android
 
 O aplicativo híbrido inclui a interface web compilada no APK. A conta, os empreendimentos e os anexos privados usam o projeto Supabase da compilação. É preciso ter internet para entrar, consultar e salvar na nuvem. Abra a mesma obra e toque em **Atualizar obra** para obter as mudanças salvas no outro aparelho. Enquanto o aplicativo estiver aberto, conclua o lançamento antes de alternar de dispositivo.
 
@@ -19,12 +19,14 @@ Uma prancha salva na conta aceita até 10 MB. Para consultar em campo, toque em 
 
 A calibração de cada folha usa pontos correspondentes na planta ou coordenadas de controle. Distribua os pontos, confira a sobreposição em outro ponto conhecido e revise a referência antes de usar o GPS. Uma prancha avulsa não gera trajetos automaticamente.
 
-### Seguir a via
+### Seguir a via ou simular à distância
 
-1. Em **Obra → Planta**, confira o arquivo e o trecho em metros. Confirme a projeção UTM e a referência da obra em **Configurar GPS**. Uma projeção incorreta pode deslocar toda a indicação.
-2. Abra **Guiar no local** na ordem ou **Guia AR**. Confira o sentido no minimapa e use **Inverter sentido** para partir da outra extremidade. A faixa representa o objeto escolhido. Em polígonos, o guia segue o contorno. Para seguir o eixo da via, escolha seu eixo.
-3. Abra a câmera com GPS. Permita a localização precisa e a câmera. A seta indica o rumo do próximo ponto e o painel exibe a distância restante. O guia suspende a faixa com posição antiga, incerteza acima de 15 m ou rumo insuficiente. Esses limites só controlam a exibição.
-4. Sem GPS configurado, assinale na planta a posição da câmera e o ponto para onde olha. Essa vista é fixa. Para calibrar por marcos, congele a imagem e selecione os pontos topográficos. Repita a posição ou a calibração ao mudar de estação.
+1. Selecione o empreendimento da conta e abra **Hoje → Guia AR** ou **Guiar no local** na ordem. Em cada nova entrada no Vision, **Automático** já está selecionado. Autorize a localização precisa durante o uso. A demonstração Jardins de Évora permanece separada.
+2. **Na obra**, com planta em metros e referência UTM válida, a câmera abre com uma leitura atual do GPS e um traçado disponível. Autorize a câmera. Se nenhum trecho foi escolhido, o Vision procura o traçado mais próximo. Com o rumo disponível, a seta indica a direção do próximo ponto. O minimapa ajuda a conferir o sentido. Use **Inverter sentido** se necessário.
+3. **À distância**, o Vision abre o projeto em simulação, mesmo em outro fuso UTM. Escolha o arquivo e o trecho. Em **Posição na planta**, toque no traçado e em **Simular daqui**. Para posicionar a câmera fora da linha, escolha **Vista livre** e toque na posição e depois no alvo. Use **Simular percurso** para avançar ou arraste a posição. A faixa acompanha as linhas do projeto. Para ver o eixo, escolha um eixo. Em um polígono, a faixa segue o contorno.
+4. **Usar câmera** mostra a simulação sobre o vídeo local. O fundo virtual é ilustrativo. A simulação não grava posições, medições, fotos ou ocorrências na obra. Para ficar nessa visualização até sair do guia, selecione **Simular**.
+5. Sem localização ou referência confiável ao entrar, o Vision oferece a simulação identificada. Em uma navegação ativa, posição antiga, incerteza superior a 15 m ou rumo insuficiente pausam a projeção do guia. O teste de proximidade usa uma margem de até 250 m em torno do desenho e considera a incerteza da leitura. Essa margem não identifica divisas do terreno.
+6. **Campo** permite operar manualmente. Abra a câmera sem GPS e marque na planta a posição do tablet e a direção. **Calibrar por marcos** é opcional e se aplica a uma estação fixa. Para voltar a consultar o GPS, selecione **Automático**. O aplicativo encerra o vídeo e a localização ao sair do Vision ou ir para segundo plano. Ao retornar ao guia automático, ele verifica a posição outra vez.
 
 A faixa é uma referência visual projetada em plano horizontal. Não avalia relevo, tráfego ou obstáculos. Não use para condução de veículos, locação topográfica, liberação de serviço ou escavação.
 
@@ -50,21 +52,23 @@ Escolha **Jardins de Évora · Demo** no seletor de obra. Os traçados, valores 
 
 ## Manny Vision
 
-Abra a obra e entre no Manny Vision. Ao ativar o vídeo, autorize a câmera enquanto o aplicativo estiver em uso. Para mudar essa escolha, abra **Configurações → Aplicativos → Manny Obras Campo → Permissões → Câmera**. A câmera também pode ser solicitada ao tirar uma foto do diário. A galeria e o seletor de documentos funcionam independentemente dessa permissão.
+O modo automático vem ligado. Com uma planta georreferenciada, o Vision consulta a posição ao abrir o guia, mesmo antes de usar a câmera. Autorize a localização precisa durante o uso. Fora da área, a simulação usa os traçados da obra selecionada. Por exemplo, em Uberlândia, abra o Parque das Árvores, em Monte Carmelo, e examine o trajeto sem mudar o fuso da planta. Se decidir usar a câmera, a imagem é local e a posição é simulada. Essa posição não serve para registrar a execução.
 
-Em **Projeto no Vision**, escolha o arquivo da disciplina. Para isolar um traçado, escolha **Camadas → Camada CAD**. Em uma planta UTM confirmada, **Abrir câmera com GPS** inicia também a localização. Aguarde a posição e confira a quantidade de objetos no quadro.
+Ao ativar o vídeo, autorize a câmera enquanto o aplicativo estiver em uso. Para mudar essa escolha, abra **Configurações → Aplicativos → Manny Obras Campo → Permissões → Câmera**. A câmera também pode ser solicitada ao tirar uma foto do diário. A galeria e o seletor de documentos funcionam independentemente dessa permissão.
+
+Escolha o arquivo da disciplina. Para isolar um traçado, escolha **Camadas → Camada CAD**. Em campo, aguarde a posição e confira a quantidade de objetos no quadro.
 
 Se não houver localização ou a bússola não apontar corretamente, use **Posicionar na planta** com a câmera aberta. Marque onde está o tablet e depois um ponto visível do traçado, entre 1 e 180 m. Use o zoom para ajustar. Centralize esse ponto na câmera e toque em **Projetar na câmera**. A orientação fica fixa. Repita se mover ou girar o tablet.
 
 Use a lente traseira. A sobreposição serve para orientação visual. Faça a calibração com pontos de controle da obra, confira um ponto independente e repita o ajuste ao mudar de posição ou enquadramento. Metal, veículos e equipamentos podem desviar a bússola. A estimativa do campo de visão depende dos metadados da lente e pode variar com o recorte do vídeo. Uma referência relativa pode derivar com o tempo. Use os instrumentos topográficos adequados para locação e verificação de cotas.
 
-O vídeo é solicitado sem áudio e limitado ao documento local do aplicativo. Ao passar para outro aplicativo, a ponte interrompe os sensores e sinaliza a parada do vídeo. Para retomar, volte à tela e abra a câmera novamente.
+O vídeo é solicitado sem áudio e limitado ao documento local do aplicativo. Ao passar para outro aplicativo, a ponte interrompe os sensores e sinaliza a parada do vídeo. Ao retornar, confira o modo ativo e aguarde uma leitura nova antes de usar o guia.
 
 ## Localização e ortofotos
 
 Ative a localização do tablet. Ao pedir sua posição no Manny, escolha se deseja permitir o acesso enquanto o aplicativo estiver em uso. O Android pode oferecer localização aproximada ou precisa. Para conferir a posição sobre a planta, prefira **Precisa** e confira a margem de erro exibida. A leitura do tablet serve de orientação em campo. Para locação de obra, use a referência topográfica do projeto.
 
-O aplicativo pode ser usado sem conceder a permissão. Para mudar uma escolha anterior, abra **Configurações → Aplicativos → Manny Obras Campo → Permissões → Localização**. Ao sair para outro aplicativo, inclusive a câmera, o acompanhamento é interrompido. Para continuar, retorne ao Manny e solicite a posição novamente.
+O aplicativo pode ser usado sem conceder a permissão. Para mudar uma escolha anterior, abra **Configurações → Aplicativos → Manny Obras Campo → Permissões → Localização**. Ao sair para outro aplicativo, inclusive a câmera, o acompanhamento é interrompido. Ao retornar ao Manny, confira a leitura atual. Em modo manual, solicite a posição novamente.
 
 Para usar uma ortofoto, confira o sistema de coordenadas e o fuso UTM da planta. Escolha a imagem pelo seletor de arquivos do Android. Se houver um arquivo de posição, como `.jgw`, `.pgw`, `.tfw` ou `.wld`, escolha-o no campo separado. Se o provedor não exibir o arquivo de posição, copie-o para a pasta Downloads do tablet e abra essa pasta no seletor.
 
@@ -74,7 +78,7 @@ A distribuição **Manny Obras Campo** usa o pacote `br.com.evora.mannyobras.cam
 
 ## Compilação
 
-Use Linux com Bash 4+, Python 3, zip, JDK 17, Node.js compatível com o projeto e Android SDK com a plataforma 35 e Build Tools 35.0.0. No diretório raiz, defina `ANDROID_HOME`, `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente de compilação. Use somente a chave pública do mesmo projeto Supabase da versão web. Nunca inclua credenciais de servidor no cliente.
+Use Linux com Bash 4+, Python 3, zip, JDK 17, Node.js compatível com o projeto e Android SDK com a plataforma 35 e Build Tools 35.1.0. No diretório raiz, defina `ANDROID_HOME`, `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente de compilação. Use somente a chave pública do mesmo projeto Supabase da versão web. Nunca inclua credenciais de servidor no cliente.
 
 ```bash
 npm ci
@@ -87,8 +91,8 @@ O script copia a distribuição em uma pasta temporária, valida os tipos de arq
 Assine com a chave de distribuição mantida pela empresa. Informe o caminho em `KEYSTORE` e use a senha solicitada pelo assinador. Guarde a chave e a senha fora do repositório.
 
 ```bash
-tools="$ANDROID_HOME/build-tools/35.0.0"
-apk=/tmp/Manny-Obras-Campo-5.0.0.apk
+tools="$ANDROID_HOME/build-tools/35.1.0"
+apk=/tmp/Manny-Obras-Campo-5.1.0.apk
 "$tools/apksigner" sign --ks "$KEYSTORE" --out "$apk" /tmp/Manny-unsigned.apk
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/zipalign" -c 4 "$apk"
@@ -101,11 +105,11 @@ Para atualizar **Manny Obras Campo**, mantenha `MANNY_ANDROID_VARIANT=campo` e s
 
 A página é servida internamente por HTTPS em `appassets.androidplatform.net`. Apenas arquivos locais podem executar scripts. O cliente acessa o domínio específico da obra no Supabase. A integração Autodesk permanece desativada no tablet. O APK delega fotos do diário ao sistema com acesso temporário a uma foto, usa o seletor do sistema para as importações e exportações e autoriza somente vídeo no visor local. A interface Android fornece `MannyAndroid.saveFile(nome, tipo, base64)` e `MannyAndroid.printDocument()`.
 
-O manifesto declara `INTERNET`, `CAMERA`, `ACCESS_COARSE_LOCATION` e `ACCESS_FINE_LOCATION`. A lista de permissões exclui o microfone. O GPS é opcional. A origem local é conferida antes de conceder acesso a `navigator.geolocation.getCurrentPosition` e `watchPosition`. O WebView não memoriza a decisão de acesso ao site. Em `onStop`, o Android sinaliza `manny-background` para que a interface interrompa a leitura com `clearWatch`, desabilita a localização do WebView e pausa a página. Não há permissão nem serviço para rastreamento em segundo plano.
+O manifesto declara `INTERNET`, `CAMERA`, `ACCESS_COARSE_LOCATION` e `ACCESS_FINE_LOCATION`. A lista de permissões exclui o microfone. O GPS é opcional. A origem local é conferida antes de conceder acesso a `navigator.geolocation.getCurrentPosition` e `watchPosition`. O WebView não memoriza a decisão de acesso ao site. Em `onStop`, o Android sinaliza `manny-background` para que a interface interrompa a leitura com `clearWatch`, desabilita a localização do WebView e pausa a página. Em `onStart`, a página local recebe `manny-foreground` após a reativação da geolocalização do WebView. O Vision pode então solicitar uma leitura atual. A camada nativa não solicita localização por conta própria. Não há permissão nem serviço para rastreamento em segundo plano.
 
 Antes de distribuir uma nova versão, confira no aparelho em retrato e paisagem o login, a abertura de um empreendimento de teste, o registro com foto e ART, a aprovação, o painel de consumo, o download do PDF e a impressão. Atualize a mesma obra na web para conferir o lançamento. Edite na web e atualize no tablet para confirmar o caminho inverso.
 
-Teste também a abertura sem pedido de localização, a recusa, a permissão aproximada, a precisa e o GPS desligado. Com o acompanhamento ativo, abra a câmera, volte e confira que a posição exige nova ativação. Verifique a importação da ortofoto e de seu arquivo de posição.
+Abra o aplicativo e confira que a tela inicial não exige localização. Ao abrir o Vision, teste a recusa, a permissão aproximada, a precisa e o GPS desligado. Confira a navegação em uma obra georreferenciada e a simulação em outro fuso, sem alteração do projeto. Interrompa o teste mudando para outro aplicativo. Ao retornar, confira que nenhuma posição anterior é tratada como nova. Verifique a importação da ortofoto e de seu arquivo de posição.
 
 
 ### Verificação da câmera e dos sensores

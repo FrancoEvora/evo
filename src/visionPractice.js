@@ -31,10 +31,10 @@ export function practiceRoutes(data){
   });
 }
 
-export function practiceView(route,{width,height,fov,turn=0,anchor,pose}){
+export function practiceView(route,{width,height,fov,turn=0,anchor,pose,context=[]}){
   if(!route)throw Error('Escolha um trecho da demonstração.');
   const base=manualPose(route.bearing+turn,route.pitch);
   const matrix=gpsMatrix({width,height,fov,eyeHeight,...route.station,pose:base});
   const projection=anchor&&pose?rotateCalibration({matrix,width,height,fov,anchor,pose}):matrix;
-  return projectFrame([route.item],projection,width,height,{fix:route.station,radius:85});
+  return projectFrame([...context,route.item],projection,width,height,{fix:route.station,radius:route.free?180:85});
 }

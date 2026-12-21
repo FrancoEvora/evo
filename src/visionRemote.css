@@ -1,0 +1,64 @@
+.mv-remote .mvr-badge{margin-left:auto;font-size:12px;font-weight:680;letter-spacing:.01em;line-height:1.25;background:#453a27;color:#ffdf98;border:1px solid #85683a;padding:5px 10px;border-radius:8px;text-align:center;flex-shrink:0}
+.mv-remote .mvr-select{background:#102d3c;padding:7px 12px;display:flex;justify-content:center;gap:8px;align-items:center;flex:none;min-width:0}
+.mv-remote .mvr-select:empty{display:none}
+.mv-remote .mvr-select :is(select,input){height:42px;min-width:0;width:0;flex:1;max-width:580px;text-overflow:ellipsis;padding:0 10px;font-size:13px;color:#f0f7ff;background:#0c2534;border:1px solid #487180;border-radius:9px}
+.mv-remote .mvr-select [aria-label="Projeto da simulação"]{flex:.72;max-width:390px}
+.mv-remote .mvr-select input{flex:.33}
+.mv-remote .mvr-select input::placeholder{color:#a3c2d3}
+.mv-remote .mvr-select .mv-action{background:var(--mint);color:#092b2b;width:auto;min-height:42px;white-space:nowrap}
+.mv-remote .mvr-minimap{position:absolute;top:12px;right:14px;width:125px;height:96px;cursor:pointer;border:0;background:none;border-radius:14px}
+.mv-remote .mvr-minimap:hover{box-shadow:0 0 0 2px #75efd0}
+.mv-remote .mvr-detail{display:flex;align-items:center;justify-content:center;gap:8px 18px;background:#113447;flex:none;min-height:30px;padding-inline:12px}
+.mv-remote .mvr-detail strong{color:#85efd8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mv-remote .mvr-detail span{font-size:12px;flex-shrink:0}
+.mv-remote .mv-walk .mvr-position{border-color:#5e868c}
+.mv-remote .mv-route-progress progress{width:100%}
+.mv-remote .mv-directions{min-width:183px}
+.mv-remote .mv-walk input{height:40px;cursor:pointer;margin:0}
+.mv-remote .mv-walk button{white-space:nowrap}
+.mv-remote .mv-walk button span{display:inline}
+.mv-remote .mv-walk{padding:7px 10px;gap:8px}
+@media(max-width:890px){
+ .mv-remote .mv-walk button[aria-label="Inverter sentido"] span{display:none}
+ .mv-remote .mv-walk .mv-play{font-size:12px}
+ .mv-remote .mv-walk button{padding-inline:9px}
+}
+@media(max-width:760px){
+ .mv-remote .mvr-minimap{top:8px;right:8px;width:93px;height:72px}
+ .mv-remote .mvr-select{padding:5px 7px;gap:6px}
+ .mv-remote .mvr-select :is(select,input){height:39px;font-size:12px;padding-inline:7px}
+ .mv-remote .mvr-select .mv-action{min-height:39px;padding-inline:8px}
+ .mv-remote .mv-walk{gap:6px;padding:5px 7px}
+ .mv-remote .mvr-detail{padding-inline:5px;gap:6px}
+}
+@media(max-width:630px){
+ .mv-remote .mvr-select{flex-wrap:wrap}
+ .mv-remote .mvr-select [aria-label="Projeto da simulação"]{flex:1 1 100%;max-width:none}
+ .mv-remote .mvr-select input{flex:1 1 100%}
+ .mv-remote .mv-walk{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+ .mv-remote .mv-walk input{grid-area:2/1/3/3;width:100%;min-width:0;height:25px}
+ .mv-remote .mv-walk output{text-align:right;min-width:80px}
+ .mv-remote .mv-walk button{justify-content:center;min-width:0;padding-inline:7px;font-size:12px}
+ .mv-remote .mv-walk:not(:has(input)){display:flex}
+ .mv-remote .mvr-detail span{max-width:43%;white-space:normal}
+ .mv-remote .mvr-badge{font-size:11px;padding:4px 6px}
+ .mv-remote .mv-tools{gap:4px}
+}
+@media(max-width:390px){
+ .mv-remote .mv-walk{grid-template-columns:minmax(0,1fr) 70px 65px}
+ .mv-remote .mv-walk .mvr-position{grid-column:1/2}
+ .mv-remote .mv-walk .mv-play{grid-column:2/4}
+ .mv-remote .mv-walk input{grid-area:2/1/3/2}
+ .mv-remote .mv-walk output{grid-area:2/2/3/3;min-width:0}
+ .mv-remote .mv-walk button[aria-label="Inverter sentido"]{grid-area:2/3/3/4;min-height:37px}
+ .mv-remote .mv-walk:not(:has(input)) .mvr-position span{display:none}
+ .mv-remote .mv-walk .mvr-position svg{display:none}
+}
+@media(max-height:600px){
+ .mv-remote .mvr-minimap{top:5px;right:7px}
+ .mv-remote .mvr-select{padding-block:3px}
+ .mv-remote .mvr-select :is(input,select,.mv-action){min-height:34px;height:34px}
+ .mv-remote .mv-walk{padding-block:3px}
+ .mv-remote .mv-tools{padding-block:2px}
+ .mv-remote .mv-walk input{max-height:32px}
+}

@@ -1,6 +1,6 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 5.0.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 5.1.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
 
 ## Uso em campo
 
@@ -17,12 +17,14 @@ Uma prancha salva na conta aceita até 10 MB. Para consultar em campo, toque em 
 
 A calibração de cada folha usa pontos correspondentes na planta ou coordenadas de controle. Distribua os pontos, confira a sobreposição em outro ponto conhecido e revise a referência antes de usar o GPS. Uma prancha avulsa não gera trajetos automaticamente.
 
-### Seguir a via
+### Seguir a via ou simular à distância
 
-1. Em **Obra → Planta**, confira o arquivo e o trecho em metros. Confirme a projeção UTM e a referência da obra em **Configurar GPS**. Uma projeção incorreta pode deslocar toda a indicação.
-2. Abra **Guiar no local** na ordem ou **Guia AR**. Confira o sentido no minimapa e use **Inverter sentido** para partir da outra extremidade. A faixa representa o objeto escolhido. Em polígonos, o guia segue o contorno. Para seguir o eixo da via, escolha seu eixo.
-3. Abra a câmera com GPS. Permita a localização precisa e a câmera. A seta indica o rumo do próximo ponto e o painel exibe a distância restante. O guia suspende a faixa com posição antiga, incerteza acima de 15 m ou rumo insuficiente. Esses limites só controlam a exibição.
-4. Sem GPS configurado, assinale na planta a posição da câmera e o ponto para onde olha. Essa vista é fixa. Para calibrar por marcos, congele a imagem e selecione os pontos topográficos. Repita a posição ou a calibração ao mudar de estação.
+1. Selecione o empreendimento da conta e abra **Hoje → Guia AR** ou **Guiar no local** na ordem. Em cada nova entrada no Vision, **Automático** já está selecionado. Autorize a localização precisa durante o uso. A demonstração Jardins de Évora permanece separada.
+2. **Na obra**, com planta em metros e referência UTM válida, a câmera abre com uma leitura atual do GPS e um traçado disponível. Autorize a câmera. Se nenhum trecho foi escolhido, o Vision procura o traçado mais próximo. Com o rumo disponível, a seta indica a direção do próximo ponto. O minimapa ajuda a conferir o sentido. Use **Inverter sentido** se necessário.
+3. **À distância**, o Vision abre o projeto em simulação, mesmo em outro fuso UTM. Escolha o arquivo e o trecho. Em **Posição na planta**, toque no traçado e em **Simular daqui**. Para posicionar a câmera fora da linha, escolha **Vista livre** e toque na posição e depois no alvo. Use **Simular percurso** para avançar ou arraste a posição. A faixa acompanha as linhas do projeto. Para ver o eixo, escolha um eixo. Em um polígono, a faixa segue o contorno.
+4. **Usar câmera** mostra a simulação sobre o vídeo local. O fundo virtual é ilustrativo. A simulação não grava posições, medições, fotos ou ocorrências na obra. Para ficar nessa visualização até sair do guia, selecione **Simular**.
+5. Sem localização ou referência confiável ao entrar, o Vision oferece a simulação identificada. Em uma navegação ativa, posição antiga, incerteza superior a 15 m ou rumo insuficiente pausam a projeção do guia. O teste de proximidade usa uma margem de até 250 m em torno do desenho e considera a incerteza da leitura. Essa margem não identifica divisas do terreno.
+6. **Campo** permite operar manualmente. Abra a câmera sem GPS e marque na planta a posição do tablet e a direção. **Calibrar por marcos** é opcional e se aplica a uma estação fixa. Para voltar a consultar o GPS, selecione **Automático**. O aplicativo encerra o vídeo e a localização ao sair do Vision ou ir para segundo plano. Ao retornar ao guia automático, ele verifica a posição outra vez.
 
 A faixa é uma referência visual projetada em plano horizontal. Não avalia relevo, tráfego ou obstáculos. Não use para condução de veículos, locação topográfica, liberação de serviço ou escavação.
 
@@ -119,9 +121,9 @@ O avanço aprovado de um serviço multiplica o respectivo orçamento e cada quan
 
 ## Galaxy Tab S6 e versão web
 
-Instale o APK assinado, abra o Manny e entre com a mesma conta da versão web 5.0. Selecione a mesma obra. A conexão com a internet é necessária. Hoje, Diário e o painel consultam a revisão ao retornar ao primeiro plano e a cada 45 segundos enquanto ativos, sem formulários em edição. O ícone **Atualizar obra** permite conferir imediatamente a versão salva. Se outra pessoa salvar durante o envio, o sistema tenta reaplicar apenas o acréscimo ao diário na revisão mais recente e reconfere metas e saldo. Diante de conflito incompatível, a versão mais recente é preservada.
+Instale o APK assinado, abra o Manny e entre com a mesma conta da versão web 5.1. Selecione a mesma obra. A conexão com a internet é necessária. Hoje, Diário e o painel consultam a revisão ao retornar ao primeiro plano e a cada 45 segundos enquanto ativos, sem formulários em edição. O ícone **Atualizar obra** permite conferir imediatamente a versão salva. Se outra pessoa salvar durante o envio, o sistema tenta reaplicar apenas o acréscimo ao diário na revisão mais recente e reconfere metas e saldo. Diante de conflito incompatível, a versão mais recente é preservada.
 
-O banco mantém as avulsas em `data.standaloneEntries` e as medições em `data.entries` na mesma revisão para preservar a leitura em versões antigas. O cliente 5.0 reúne as duas listas ao abrir. As versões antigas não exibem as avulsas. Os anexos ficam no bucket privado `manny-files`, em pastas da conta e da obra. O aplicativo verifica os bytes pelo SHA-256. O backup JSON traz os nomes dos anexos, sem copiar os arquivos privados. Um envio interrompido antes de salvar a revisão pode deixar um arquivo privado sem vínculo. A tentativa seguinte no mesmo formulário reutiliza o envio confirmado.
+O banco mantém as avulsas em `data.standaloneEntries` e as medições em `data.entries` na mesma revisão para preservar a leitura em versões antigas. O cliente 5.1 reúne as duas listas ao abrir. As versões antigas não exibem as avulsas. Os anexos ficam no bucket privado `manny-files`, em pastas da conta e da obra. O aplicativo verifica os bytes pelo SHA-256. O backup JSON traz os nomes dos anexos, sem copiar os arquivos privados. Um envio interrompido antes de salvar a revisão pode deixar um arquivo privado sem vínculo. A tentativa seguinte no mesmo formulário reutiliza o envio confirmado.
 
 Veja [compilação e assinatura do Android](android/README.md) para gerar atualizações. O APK inclui a interface compilada e recebe os dados de gestão pela nuvem. Alterações de código exigem atualização do APK.
 

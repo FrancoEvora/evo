@@ -49,7 +49,7 @@ export function Today({data,onAction,login,day}){
     <button className="btn secondary" onClick={()=>act('standalone')}><Plus/>Execução avulsa</button></div>
   </div>
   <section className="mf-hero">
-   <div><h2><HardHat/>Projeto em campo</h2><p>{demo?'Demonstração · Jardins de Évora':data.name}</p></div>
+   <div><h2><HardHat/>Projeto em campo</h2><p>{demo?'Demonstração · Jardins de Évora':'Guia AR automático · Na obra ou em simulação'}</p></div>
    <div className="mf-launch">
     <button onClick={()=>act('sheets')}><FileText/>Prancha PDF</button>
     <button onClick={()=>act('map')}><Map/>Planta</button>

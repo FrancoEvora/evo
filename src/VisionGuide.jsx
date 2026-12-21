@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowUp,ArrowLeftRight} from 'lucide-react';
 import {headingOf} from './visionPose.js';
 import {locateRoute,routeTurn,navigationQuality} from './visionNavigation.js';
@@ -48,14 +48,20 @@ export function RouteMap({route,fix,position,heading}){
   </svg>;
 }
 
-export function GuideHUD({route,fix,pose,manual,heading,correction=0,simulated=false}){
+export function GuideHUD({route,fix,pose,manual,heading,correction=0,simulated=false,simulatedLabel,progress}){
   const [now,tick]=useState(Date.now);
   useEffect(()=>{
     if(simulated||!fix)return;
     const timer=setInterval(()=>tick(Date.now()),1000);
     return ()=>clearInterval(timer);
   },[simulated,!!fix]);
-  const position=useMemo(()=>locateRoute(route,fix),[route,fix]);
+  const last=useRef(null);
+  const position=useMemo(()=>locateRoute(route,fix,simulated?progress:undefined,
+    last.current?.route===route?last.current.progress:undefined),[route,fix,progress,simulated]);
+  useEffect(()=>{
+    if(position&&fix?.source==='gps'&&!position.off)last.current={route,progress:position.progress};
+    else if(last.current?.route!==route)last.current=null;
+  },[route,position,fix]);
   if(!position)return null;
   const {distance,near,off,bend,remaining,offset}=position;
   const issue=navigationQuality(fix,pose,{manual,now:Math.max(Date.now(),now)});
@@ -81,7 +87,7 @@ export function GuideHUD({route,fix,pose,manual,heading,correction=0,simulated=f
         {!off&&bend&&<span>Curva à {bend.turn>0?'direita':'esquerda'} em {meters(bend.distance)}</span>}
         <progress value={position.progress} max={route.length}/>
       </div>}
-      <small>{simulated?'Demonstração · Posição simulada':gpsInfo+' · '+orientation}</small>
+      <small>{simulated?(simulatedLabel||'Demonstração · Posição simulada'):gpsInfo+' · '+orientation}</small>
     </div>
     {!issue&&<RouteMap {...{route,fix,position}} heading={yaw}/>}
   </div>;

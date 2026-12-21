@@ -214,6 +214,12 @@ public final class MainActivity extends Activity {
         visible = true;
         web.getSettings().setGeolocationEnabled(true);
         web.onResume();
+        // Android can resume an existing WebView without changing document.hidden.
+        // Let the active Vision screen decide whether it needs a fresh position.
+        // The app shell itself never asks to start the GPS or the camera.
+        if (!isFinishing() && BundledApp.bundledDocument(web.getUrl())) {
+            web.evaluateJavascript("window.dispatchEvent(new Event('manny-foreground'))", null);
+        }
     }
 
     @Override protected void onStop() {
