@@ -42,11 +42,11 @@ export function DrainCoordinates({points,point,select,field,projectName}){
    {hasGPS&&<small className="dp-coords">Lat. / long. ≈ {coords}</small>}
    {sep>0&&<small className="dp-note">{drainNumber(sep)} m entre a inserção e o centro da grelha.</small>}
    {['start','end'].includes(point.slot)&&<small className="dp-note">Extremidade do traçado. Toque em uma estrutura para consultar seu próprio ponto.</small>}
-   {hasGPS&&field?.onNavigatePoint&&<div className="dp-buttons dp-guide">
-    <button type="button" className="dp-nav" onClick={()=>active&&field.pointRunning?field.onStopPoint():field.onNavigatePoint(point)}>
+   {field?.onVisionPoint&&<div className="dp-buttons dp-guide">
+    {hasGPS&&field.onNavigatePoint&&<button type="button" className="dp-nav" onClick={()=>active&&field.pointRunning?field.onStopPoint():field.onNavigatePoint(point)}>
      {active&&field.pointRunning?<><Square size={13}/>Encerrar guia</>:<><Navigation size={15}/>{active?'Tentar GPS':'Navegar até aqui'}</>}
-    </button>
-    {field.onVisionPoint&&<button type="button" onClick={()=>field.onVisionPoint(point)} aria-label="Abrir no Manny Vision"><ScanLine size={16}/>Vision</button>}
+    </button>}
+    {field.onVisionPoint&&<button type="button" onClick={()=>field.onVisionPoint(point)} aria-label="Abrir no Manny Vision"><ScanLine size={16}/>Ver na câmera</button>}
    </div>}
    {active&&<div className="dp-progress" role="status">
     {guide?<><b>{drainNumber(guide.distance,1)} m</b> · GPS ±{Math.ceil(guide.accuracy)} m<br/>

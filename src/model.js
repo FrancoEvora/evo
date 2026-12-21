@@ -1,3 +1,4 @@
+import {validateManilhas} from './manilhas.js';
 import {checkExecutionDate,standaloneRecord,validateStandalone} from './diary.js';
 import {resolveCRS} from './geoReference.js';
 import {validateGeo} from './geoRecords.js';
@@ -54,6 +55,7 @@ const projection=d.mapReference?.fieldCrs;
 if(projection!==undefined&&(typeof projection!=='string'||resolveCRS(projection)?.code!==projection))
   throw Error('Projeção de campo inválida.');
 validateVisionControls(d);
+validateManilhas(d.manilhas);
 validateOccurrences(d);
 validateOrthophoto(d.orthophoto);
 const latest=today();

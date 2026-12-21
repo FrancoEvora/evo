@@ -13,6 +13,18 @@ function midline(a,b){
  if(distance(a[0],b[1])<distance(a[0],b[0])) b=[b[1],b[0]];
  return a.map(([x,y],i)=>[(x+b[i][0])/2,(y+b[i][1])/2]);
 }
+// Both the map and the takeoff must use the same design callout. A missing
+// value on one edge is harmless, a disagreement needs a project review.
+export function combineDrainage(a,b){
+ if(!a||!b)return a||b||null;
+ const fields=['kind','pairId','label','diameterMm','from','to','fromObjectId','toObjectId','lengthMeters','slope'];
+ if(a.conflict||b.conflict||fields.some(k=>a[k]!=null&&b[k]!=null&&a[k]!==b[k])){
+  return {kind:'TUBO',conflict:true,review:'As duas bordas apresentam anotações diferentes. Confira a prancha.'};
+ }
+ const d={...a};
+ for(const key of fields)if(d[key]==null&&b[key]!=null)d[key]=b[key];
+ return d;
+}
 export function drainRecords(entries){
  const groups=new Map();
  for(const [index,entry] of entries.entries()){
@@ -21,7 +33,8 @@ export function drainRecords(entries){
   const file=item.source?.fileId;
   const key=JSON.stringify([file,d.kind,d.pairId||item.id]);
   const prev=groups.get(key);
-  if(prev&&d.kind==='TUBO'&&prev.d.diameterMm===d.diameterMm){
+  if(prev&&d.kind==='TUBO'){
+   prev.d=combineDrainage(prev.d,d);
    prev.points=midline(prev.points,item.points);prev.indices.push(index);continue;
   }
   groups.set(key,{key,file,entry,d,index,indices:[index],points:item.points});
@@ -41,6 +54,12 @@ export function drainRecords(entries){
   }
  }
  return records;
+}
+// A drawing revision has its own target. Never turn a CAD edge into a
+// second physical link or silently reuse a destination from an older file.
+export function pipeGuideId(record){
+ const src=record.entry.item.source;
+ return 'pipe:'+JSON.stringify([record.key,src?.revision,src?.sha256]);
 }
 export function drainSearch(records,q,filter=''){
  const size=String(q).trim().match(/^(?:DN|Ø)\s*(\d+)(?:\s*mm)?$|^(\d+)\s*mm$/i);

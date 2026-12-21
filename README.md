@@ -1,6 +1,6 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 5.3.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 5.4.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
 
 ## Drenagem
 
@@ -10,11 +10,11 @@ A consulta exige anotações vinculadas aos objetos do desenho. A numeração BL
 
 ### Coordenadas e destino no campo
 
-Na ficha de drenagem, escolha o ponto antes de tocar em **Navegar até aqui**, **Vision**, **Maps** ou **Exportar ponto**. O selo na planta indica o ponto selecionado. A ação **Dados e ligações** leva às cotas, à identificação da rede e às conexões do elemento. As opções dependem da referência e da geometria disponíveis.
+Na ficha de drenagem, escolha o ponto antes de tocar em **Navegar até aqui**, **Ver na câmera**, **Maps** ou **Exportar ponto**. O selo na planta indica o ponto selecionado. A ação **Dados e ligações** leva às cotas, à identificação da rede e às conexões do elemento. As opções dependem da referência e da geometria disponíveis.
 
 - **Boca de lobo** abre na inserção do bloco. O centro gráfico só aparece quando a geometria foi conferida para aquele objeto e arquivo. A diferença entre os pontos é exibida em metros.
 - **Caixa** usa o centro do contorno. **Poço** e **bolsão** usam a inserção. **Manilha** usa as extremidades do eixo gráfico entre as bordas e **ramal** usa as pontas da linha. Para acessar o ponto da caixa ligada à linha, abra a própria caixa.
-- **Navegar até aqui** pede GPS em primeiro plano. A seta indica a direção em linha reta. Verifique a referência da seta na faixa do guia. O aplicativo suspende a direção com leitura antiga, precisão pior que 15 m ou destino dentro da margem do GPS. Encerre o guia ao terminar. **Vision** mantém o destino ao alternar entre Campo e Simular. A projeção depende da câmera, do GPS e da orientação. **Maps** envia a coordenada escolhida ao Google Maps quando acionado.
+- **Navegar até aqui** pede GPS em primeiro plano. A seta indica a direção em linha reta. Verifique a referência da seta na faixa do guia. O aplicativo suspende a direção com leitura antiga, precisão pior que 15 m ou destino dentro da margem do GPS. Encerre o guia ao terminar. O Vision mantém o destino ao alternar entre a obra e a simulação. A projeção depende da câmera, do GPS e da orientação. **Maps** envia a coordenada escolhida ao Google Maps quando acionado.
 - Em **Buscar**, selecione o tipo ou o diâmetro e use **Exportar pontos** para incluir todo o filtro. Escolha inserção, centro ou ambos quando disponíveis. O CSV inclui identificação, referência e coordenadas. O TXT para coletor usa quatro campos sem cabeçalho, separados por vírgula, com ponto decimal. Escolha ponto, Este, Norte, descrição ou ponto, Norte, Este, descrição. Confira a numeração inicial e a ordem de campos no equipamento.
 
 O guia não calcula uma passagem transitável. A referência UTM é a da planta. A época do datum pode ser desconhecida. Nem a precisão numérica do desenho nem a posição do tablet garantem precisão de locação. Valide revisão, marcos e ponto executivo com a topografia antes de locar ou escavar. Os arquivos não incluem altitude.
@@ -34,14 +34,22 @@ Uma prancha salva na conta aceita até 10 MB. Para consultar em campo, toque em 
 
 A calibração de cada folha usa pontos correspondentes na planta ou coordenadas de controle. Distribua os pontos, confira a sobreposição em outro ponto conhecido e revise a referência antes de usar o GPS. Uma prancha avulsa não gera trajetos automaticamente.
 
+### Manilhas por ligação e por trecho
+
+Em **Planta → Drenagem → Buscar**, selecione uma ligação para conferir a quantidade. Em **Ajustar comprimento útil**, informe a medida de cada peça após o encaixe, ajuste por diâmetro se necessário e toque em **Salvar na obra**. Até essa confirmação, o aplicativo mostra uma simulação com 1,00 m útil por peça. O ajuste preserva os serviços, os orçamentos e as metas de execução.
+
+O cálculo prioriza a extensão de projeto. Quando falta essa extensão e há geometria métrica elegível, aparece a indicação **Planta (XY)**. O Manny divide a extensão pelo comprimento útil e arredonda para cima em cada ligação antes de somar por diâmetro. Duas bordas do mesmo tubo formam uma única ligação. Ramais sem especificação individual e tubulações identificadas como material incompatível ficam fora da estimativa. Confira descontos de caixas, encaixes, recortes e perdas antes da compra.
+
+Em **Quantitativos**, marque as ligações para ver a soma e o detalhamento. A estimativa aparece nos trechos salvos e no CSV de conferência. Em uma ligação representada por duas bordas retas compatíveis, **Ver ligação na câmera** mostra o eixo estimado e a quantidade da ligação. **Ver na câmera** permite escolher um ponto, como uma boca de lobo ou a extremidade do tubo.
+
 ### Seguir a via ou simular à distância
 
-1. Selecione o empreendimento da conta e abra **Hoje → Guia AR** ou **Guiar no local** na ordem. Em cada nova entrada no Vision, **Automático** já está selecionado. Autorize a localização precisa durante o uso. A demonstração Jardins de Évora permanece separada.
-2. **Na obra**, com planta em metros e referência UTM válida, a câmera abre com uma leitura atual do GPS e um traçado disponível. Autorize a câmera. Se nenhum trecho foi escolhido, o Vision procura o traçado mais próximo. Com o rumo disponível, a seta indica a direção do próximo ponto. O minimapa ajuda a conferir o sentido. Use **Inverter sentido** se necessário.
-3. **À distância**, o Vision abre o projeto em simulação, mesmo em outro fuso UTM. Escolha o arquivo e o trecho. Em **Posição na planta**, toque no traçado e em **Simular daqui**. Para posicionar a câmera fora da linha, escolha **Vista livre** e toque na posição e depois no alvo. Use **Simular percurso** para avançar ou arraste a posição. A faixa acompanha as linhas do projeto. Para ver o eixo, escolha um eixo. Em um polígono, a faixa segue o contorno.
-4. **Usar câmera** mostra a simulação sobre o vídeo local. O fundo virtual é ilustrativo. A simulação não grava posições, medições, fotos ou ocorrências na obra. Para ficar nessa visualização até sair do guia, selecione **Simular**.
-5. Sem localização ou referência confiável ao entrar, o Vision oferece a simulação identificada. Em uma navegação ativa, posição antiga, incerteza superior a 15 m ou rumo insuficiente pausam a projeção do guia. O teste de proximidade usa uma margem de até 250 m em torno do desenho e considera a incerteza da leitura. Essa margem não identifica divisas do terreno.
-6. **Campo** permite operar manualmente. Abra a câmera sem GPS e marque na planta a posição do tablet e a direção. **Calibrar por marcos** é opcional e se aplica a uma estação fixa. Para voltar a consultar o GPS, selecione **Automático**. O aplicativo encerra o vídeo e a localização ao sair do Vision ou ir para segundo plano. Ao retornar ao guia automático, ele verifica a posição outra vez.
+1. Na planta, toque em uma BL e depois em **Ver na câmera**. Também é possível abrir **Guia AR** para ver o desenho ao redor ou partir de uma ordem de serviço. Autorize a localização precisa e a câmera traseira durante o uso.
+2. Com GPS válido na área da obra, a câmera abre automaticamente. Para seguir uma via ou um trecho, entre em **O que mostrar → Guia** e selecione o traçado. Use a seta e o minimapa para se orientar. O círculo amarelo destaca o ponto selecionado.
+3. Quando o GPS estiver ausente, toque em **Abrir câmera sem GPS**. Se a bússola falhar ou o desenho estiver deslocado, toque em **Alinhar pela planta**. Marque sua posição e um ponto identificável no chão a uma distância de 1 a 180 m. Em **Abrir a mira**, centralize o ponto real na cruz e toque em **Alinhar aqui**. Se o sensor estiver disponível, gire o tablet sem sair do lugar. Sem sensor, a vista permanece fixa. Se mudar de posição, use **Reposicionar** ou **Usar GPS**.
+4. Fora da obra, o Vision abre uma simulação identificada. Para simular por escolha própria, use **Ferramentas → Simular à distância**. Defina o trajeto em **Posição na planta**, escolha **Simular percurso** ou arraste o marcador. A opção **Usar câmera** mantém a posição simulada e não permite registrar a imagem como ocorrência de campo.
+5. Uma posição com mais de 10 segundos ou incerteza superior a 15 m pausa a projeção automática. A margem de proximidade de até 250 m em torno do desenho serve apenas para distinguir a obra da simulação. Quando a incerteza do GPS cobre o destino, confira o local pela planta. Câmera e sensores param ao sair do Vision ou passar para segundo plano.
+6. Para uma imagem com marcos conhecidos, use **Ferramentas → Ajustes avançados → Calibrar por marcos**. O alinhamento pela planta serve para orientação visual e dispensa cadastrar marcos.
 
 A faixa é uma referência visual projetada em plano horizontal. Não avalia relevo, tráfego ou obstáculos. Não use para condução de veículos, locação topográfica, liberação de serviço ou escavação.
 
@@ -87,18 +95,16 @@ Use **Salvar e definir trecho**. Em **Quantitativos**, selecione a camada e os o
 
 ## Manny Vision
 
-Abra um empreendimento com planta em metros e acesse **Obra → Guia AR** ou use o botão da **Planta da obra**. Em **Projeto**, escolha os traçados em **Camadas**. **Planejamento** usa os trechos definidos em Quantitativos, seus serviços e as medições aprovadas. **Subterrâneo** exibe as redes identificadas em planta, sem indicar profundidade.
+Abra um empreendimento com planta em metros e acesse **Obra → Guia AR** ou use o botão da **Planta da obra**. Em **O que mostrar**, escolha o modo e o projeto. **Planejamento** usa os trechos definidos em Quantitativos, seus serviços e as medições aprovadas. **Subterrâneo** exibe as redes identificadas em planta, sem indicar profundidade.
 
-Em **Projeto no Vision**, escolha o arquivo da disciplina. Para isolar um traçado, escolha **Camadas → Camada CAD**. Em uma planta UTM confirmada, **Abrir câmera com GPS** inicia também a localização. Aguarde a posição e confira a quantidade de objetos no quadro.
-
-Se não houver localização ou a bússola não apontar corretamente, use **Posicionar na planta** com a câmera aberta. Marque onde está o tablet e depois um ponto visível do traçado, entre 1 e 180 m. Use o zoom para ajustar. Centralize esse ponto na câmera e toque em **Projetar na câmera**. A orientação fica fixa. Repita se mover ou girar o tablet.
+Selecione o arquivo da disciplina em **O que mostrar**. No modo **Projeto**, abra **Ferramentas → Camadas e opacidade → Camada CAD** para isolar uma camada. No modo **Guia**, use **Mostrar rede e vias próximas** para incluir ou ocultar o entorno do alvo.
 
 Confira o raio de precisão e a orientação. O desenho usa uma estimativa da posição, da altura da câmera e do campo de visão. A bússola pode sofrer interferência de veículos, máquinas e ferragens.
 
 ### Calibrar a partir de uma posição fixa
 
-1. Em **Marcos**, cadastre pontos do levantamento ou importe o CSV no formato `nome;leste;norte;cota`. Use o mesmo sistema de coordenadas da planta. Os marcos ficam vinculados à obra. A cota é opcional e informativa.
-2. Escolha pelo menos quatro marcos visíveis, bem distribuídos ao redor do trecho e no mesmo plano do terreno. Mantenha o tablet parado e use **Abrir câmera → Congelar e calibrar**. Também é possível usar uma foto do terreno.
+1. Em **Ferramentas → Ajustes avançados → Marcos topográficos**, cadastre pontos do levantamento ou importe o CSV no formato `nome;leste;norte;cota`. Use o mesmo sistema de coordenadas da planta. Os marcos ficam vinculados à obra. A cota é opcional e informativa.
+2. Escolha pelo menos quatro marcos visíveis, bem distribuídos ao redor do trecho e no mesmo plano do terreno. Mantenha o tablet parado e use **Ferramentas → Ajustes avançados → Calibrar por marcos**. Também é possível usar uma foto do terreno.
 3. Selecione o nome de cada marco e toque na imagem sobre o ponto correspondente. Corrija a posição com as setas. Reserve um quinto ponto como **Verificação** para medir o erro fora do ajuste. Com apenas quatro pontos, mesmo um erro de ajuste próximo de zero não comprova precisão.
 4. Confira o erro em metros e compare com outros pontos conhecidos. Use **Aplicar ao quadro** ou, com sensores disponíveis, **Ao vivo no mesmo ponto**. Nesse modo apenas gire o tablet, mantendo a câmera no mesmo lugar. Refaça a calibração ao mudar de estação, trocar a lente ou perceber desvio. A correspondência entre imagem e marcos vale apenas para aquela sessão.
 5. Em **Inspeção**, toque no terreno para conferir a distância horizontal estimada ao traçado visível. **Salvar imagem** exporta uma cópia. Para anexar a imagem com a projeção à obra, use **Ocorrência com imagem**, revise e salve. Esse registro não altera a produção.

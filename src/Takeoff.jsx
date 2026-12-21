@@ -6,7 +6,9 @@ import {drawingSources,serviceDiscipline} from './drawingSources.js';
 import {canLocateSection} from './cadLinks.js';
 import {normalizeLayer} from './cadIntelligence.js';
 import {adoptTakeoff,byProximity,calculateTakeoff,exampleTakeoffProject,reservations,takeoffChanged,takeoffGroups,takeoffInventory,takeoffLock} from './takeoff.js';
-import {drainage,drainageGroup,drainageName,drainageDetail,diameterKey,diameterLabel,diameters,selectInView,drainageColumns,drainageCells} from './takeoffDrainage.js';
+import {drainage,drainageGroup,drainageName,drainageDetail,diameterKey,diameterLabel,diameters,selectInView,drainageColumns,drainageCells,manilhaRows,manilhaCells,manilhaColumns} from './takeoffDrainage.js';
+import {ManilhaLine,ManilhaSummary,ManilhaEditor,SavedManilhas} from './Manilhas.jsx';
+import {manilhaTotals} from './manilhas.js';
 import {areaRows,createWorkArea} from './workAreas.js';
 import {serviceLabel} from './serviceLabel.js';
 import {mapLabels} from './sectionMap.js';
@@ -43,34 +45,40 @@ const destinationName=(s,labels)=>s.areaId?serviceLabel(s):[labels.get(s.id).nam
 
 function exportReview(rows,held,selected,section,data) {
   const includeDrainage=rows.some(drainage);
-  const records=[['Arquivo','Disciplina do projeto','Revisão','Camada','Tipo','Identificador CAD','Objeto','Grandeza XY','Unidade','Distância em metros','Outro trecho próximo','Reservado por','Marcado','Trecho em conferência',...(includeDrainage?drainageColumns:[])]];
+  const pieces=manilhaRows(rows,data.manilhas);
+  const records=[['Arquivo','Disciplina do projeto','Revisão','Camada','Tipo','Identificador CAD','Objeto','Grandeza XY','Unidade','Distância em metros','Outro trecho próximo','Reservado por','Marcado','Trecho em conferência',...(includeDrainage?drainageColumns:[]),...(pieces.size?manilhaColumns:[])]];
   for(const row of rows) records.push([row.file,sourceName(row.cadDiscipline),row.item.source.revision,row.layer,row.kind,objectRef(row),title(row,data),
     decimal(row.quantity),row.unit,row.distanceMeters==null?'':decimal(row.distanceMeters),row.sharedWith,
-    held.get(row.id)?.name,selected.has(row.id)?'Sim':'Não',section?.name,...(includeDrainage?drainageCells(row):[])]);
+    held.get(row.id)?.name,selected.has(row.id)?'Sim':'Não',section?.name,...(includeDrainage?drainageCells(row):[]),...(pieces.size?manilhaCells(pieces.get(row.id)):[])]);
   download('levantamento-em-conferencia.csv','\uFEFF'+records.map(row=>row.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
 }
 
-function DrainageInfo({row,data,full=false}) {
+function DrainageInfo({row,data,full=false,line}) {
   const annotation=drainage(row);
   if(!annotation)return null;
   const detail=drainageDetail(row,title(row,data),full);
   return <>
     {detail&&<small className="qty-hydro-note">{detail}</small>}
+    <ManilhaLine line={line}/>
     {full&&typeof annotation.review==='string'&&annotation.review&&<small className="qty-hydro-check">{annotation.review}</small>}
     {full&&typeof annotation.source==='string'&&annotation.source&&<small>{annotation.source}</small>}
   </>;
 }
 
-function DrainageSelection({rows,data}){
+function DrainageSelection({rows,data,pieces}){
   if(!rows.some(drainage))return null;
   if(rows.length===1)return <div className="qty-hydro-pick">
     <strong>{title(rows[0],data)}</strong>
-    <DrainageInfo row={rows[0]} data={data} full/>
+    <DrainageInfo row={rows[0]} data={data} full line={pieces.get(rows[0].id)}/>
+    {pieces.size>0&&<small>Arredondamento para cima, sem perdas adicionais.</small>}
   </div>;
-  return <details className="qty-trace qty-hydro-pick">
+  return <>
+   <ManilhaSummary lines={[...pieces.values()]}/>
+   <details className="qty-trace qty-hydro-pick">
     <summary>Dados de projeto · {rows.length} objetos</summary>
-    {rows.map(row=><div key={row.id}><strong>{title(row,data)}</strong><DrainageInfo row={row} data={data} full/></div>)}
-  </details>;
+    {rows.map(row=><div key={row.id}><strong>{title(row,data)}</strong><DrainageInfo row={row} data={data} full line={pieces.get(row.id)}/></div>)}
+   </details>
+  </>;
 }
 
 function viewBox(objects,scale) {
@@ -83,7 +91,7 @@ function viewBox(objects,scale) {
   return [x0-pad,y0-pad,x1-x0+2*pad,y1-y0+2*pad].join(' ');
 }
 
-function Drawing({data,group,section,selected,active,onHighlight,onToggle,held,busy,example,visible,baseIds,viewing,zoomBase,setZoomBase}) {
+function Drawing({data,group,section,selected,active,onHighlight,onToggle,held,busy,example,visible,baseIds,viewing,zoomBase,setZoomBase,pieces}) {
   const [framed,frame]=useState(false);
   const context=useMemo(()=>[...(data.lots||[]),...(data.roads||[])].map(o=>path(o.points)).join(''),[data]);
   const current=group.rows.find(r=>r.id===active);
@@ -101,6 +109,11 @@ function Drawing({data,group,section,selected,active,onHighlight,onToggle,held,b
   const linked=new Set((section?.takeoff?.items||[]).map(ref=>ref.id));
   const adopted=group.rows.filter(row=>linked.has(row.id)&&!selected.has(row.id));
   const pipes=group.rows.filter(r=>r.item.source.sourceType==='pipe');
+  function objectTitle(r){
+    const line=pieces.get(r.id);
+    return [title(r,data),'ID '+objectRef(r),decimal(r.quantity)+' '+r.unit,
+      line?.count&&(line.count+(line.count===1?' manilha':' manilhas')+(line.simulated?' (simulação)':' (estimativa)'))].filter(Boolean).join(' · ');
+  }
   return <div className="qty-drawing">
     <svg viewBox={box} role="img" aria-label={'Planta da camada '+group.layer}>
       <g strokeLinecap="round" strokeLinejoin="round" fill="none">
@@ -120,7 +133,7 @@ function Drawing({data,group,section,selected,active,onHighlight,onToggle,held,b
         {current && <path vectorEffect="non-scaling-stroke" d={path(current.points)} stroke="#125edf" strokeWidth={width+1} strokeDasharray={current.pair?'5 4':undefined}/>}
         {!busy && interactive.filter(r=>viewing||!held.has(r.id)||selected.has(r.id)).map(r=><path key={r.id} className="qty-hit"
           vectorEffect="non-scaling-stroke" d={path(r.points)} stroke="transparent" strokeWidth={group.unit==='m²'?2:15}
-          fill={group.unit==='m²'?'transparent':'none'} onClick={()=>viewing?onHighlight(r.id):onToggle(r.id)}><title>{title(r,data)} · ID {objectRef(r)} · {decimal(r.quantity)} {r.unit}</title></path>)}
+          fill={group.unit==='m²'?'transparent':'none'} onClick={()=>viewing?onHighlight(r.id):onToggle(r.id)}><title>{objectTitle(r)}</title></path>)}
       </g>
     </svg>
     {current||zoomed||focused?<button type="button" onClick={()=>{frame(false);setZoomBase(false);onHighlight('');}}><Maximize2 size={14}/> Ver camada</button>:
@@ -166,6 +179,9 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
   const picked=group.rows.filter(row=>selected.has(row.id));
   // A diameter is a display filter within a layer, never a new takeoff group.
   const options=diameters(group.rows);
+  const pieces=manilhaRows(group.rows,data.manilhas);
+  const pickedPieces=manilhaRows(picked,data.manilhas);
+  const totals=manilhaTotals(pickedPieces.values());
   const filter=options.includes(diameter)?diameter:'';
   const shown=filter?group.rows.filter(r=>diameterKey(r)===filter):group.rows;
   const eligible=shown.filter(r=>!held.has(r.id));
@@ -261,10 +277,12 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
           {options.map(value=><option key={value} value={value}>{diameterLabel(value)}</option>)}
         </select>
       </label>}
-      <Drawing {...{data,selected,section,active,held,busy,example,visible,baseIds,viewing,zoomBase,setZoomBase}} group={{...group,rows:shown}} onHighlight={highlightRow} onToggle={toggle}/>
+      {pieces.size>0&&<ManilhaEditor {...{data,onSave,busy,setBusy}} sizes={options}/>}
+      <Drawing {...{data,selected,section,active,held,busy,example,visible,baseIds,viewing,zoomBase,setZoomBase,pieces}} group={{...group,rows:shown}} onHighlight={highlightRow} onToggle={toggle}/>
       {!example && !viewing && selected.size>0 && <div className="qty-forward">
         <div aria-live="polite"><small>{selected.size} {selected.size===1?'objeto marcado':'objetos marcados'}</small>
           <strong>{result?decimal(result.target)+' '+result.unit:'Confira o cálculo'}</strong>
+          {totals.count>0&&<small>{totals.count} {totals.count===1?'manilha':'manilhas'} · {data.manilhas?'estimativa':'simulação'}{totals.pending>0?' parcial':''}</small>}
           {picked.length===1&&drainage(picked[0])&&<small>{title(picked[0],data)}</small>}
         </div>
         <button type="button" className="qty-primary" disabled={busy} onClick={showGoal}>{creating?'Conferir trecho':'Usar como meta de execução'} <ArrowRight size={15}/></button>
@@ -275,7 +293,7 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
       </div>}
       {highlight && <div className="qty-focus">
         <strong>{title(highlight,data)} · {measurement(highlight)}</strong>
-        <DrainageInfo row={highlight} data={data} full/>
+        <DrainageInfo row={highlight} data={data} full line={pieces.get(highlight.id)}/>
         <span>{highlight.file} · R{highlight.item.source.revision||1} · ID {objectRef(highlight)}</span>
         {highlight.sharedWith && <span>Também próximo de {highlight.sharedWith}</span>}
       </div>}
@@ -293,7 +311,7 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
             <label>
               {!viewing&&<input type="checkbox" checked={selected.has(row.id)} disabled={(!!owner&&!selected.has(row.id))||busy} onChange={()=>toggle(row.id)}/>}
               <span>{title(row,data)}
-                <DrainageInfo row={row} data={data}/>
+                <DrainageInfo row={row} data={data} line={pieces.get(row.id)}/>
                 <small>ID {objectRef(row)}{base?' · Neste trecho':owner?' · Já vinculado a '+owner.name:row.distanceMeters!=null?' · '+decimal(row.distanceMeters)+' m do trecho'+(row.sharedWith?' · compartilhado':''):''}</small>
               </span>
             </label>
@@ -310,14 +328,14 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
       </div>}
     </div>
     <div className="qty-panel qty-result" ref={resultPanel}>
-      {viewing?<SavedObjects {...{data,area,group,baseIds,highlightRow}}/>:<>
+      {viewing?<SavedObjects {...{data,area,group,baseIds,highlightRow,pieces}}/>:<>
       <h3>{creating?<><Shapes size={17}/> Dados do trecho</>:<><Calculator size={17}/> Meta de execução</>}</h3>
       {creating && <div className="qty-value" aria-live="polite">
         <span>{selected.size} de {group.rows.length} objetos marcados</span>
         <strong>{picked.length?decimal(picked.reduce((n,r)=>n+r.quantity,0))+' '+group.unit:'—'}</strong>
         <span>{picked.length?'Geometria do trecho':'Marque os objetos na planta ou na lista.'}</span>
       </div>}
-      <DrainageSelection data={data} rows={picked}/>
+      <DrainageSelection data={data} rows={picked} pieces={pickedPieces}/>
       {!!hiddenCount&&<p className="qty-alert">O total inclui {hiddenCount===1?'1 objeto marcado':hiddenCount+' objetos marcados'} fora do filtro de diâmetro.</p>}
       {success && <p className="qty-saved" role="status">{success}</p>}
       {creating && <div className="qty-create">
@@ -351,7 +369,7 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
         {result && (result.width||result.thickness||result.factor) && <span>{decimal(result.base)} {result.baseUnit}{result.width && ' × '+fields.width+' m'}{result.thickness && ' × '+fields.thickness+' m'}{result.factor && ' × '+fields.factor}</span>}
       </div>}
       {group.rows[0].pair && <p className="qty-alert">Eixo estimado de duas linhas paralelas. Confira se são bordas do mesmo tubo. {!group.rows.some(drainage)&&'O diâmetro e a declividade dependem do projeto.'}</p>}
-      {group.unit==='m'&&group.rows.some(r=>Number.isFinite(drainage(r)?.lengthMeters))&&<p>A meta usa o comprimento medido em planta. A extensão indicada no projeto serve para conferência.</p>}
+      {group.unit==='m'&&group.rows.some(r=>Number.isFinite(drainage(r)?.lengthMeters))&&<p>A meta usa o comprimento medido em planta. {pieces.size?'A estimativa de manilhas prioriza a extensão de projeto.':'A extensão indicada no projeto serve para conferência.'}</p>}
       {group.unit==='un' && group.rows[0].item.source.entityType==='INSERT' && <p className="qty-alert">Cada inserção de bloco vale uma ocorrência. Confira a função e o tipo de dispositivo.</p>}
       {group.kind==='Traçado de rede 2D' && <p className="qty-alert">Confirme que cada linha representa o eixo da rede e descarte bordas ou traços de símbolos.</p>}
       {group.kind.endsWith('a conferir')&&<p className="qty-alert">Confira a função dos objetos no desenho. A medida considera apenas a geometria selecionada em planta.</p>}
@@ -382,7 +400,7 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
   </>;
 }
 
-function SavedObjects({data,area,group,baseIds,highlightRow}) {
+function SavedObjects({data,area,group,baseIds,highlightRow,pieces}) {
   const selection=area.selection;
   const rows=group.rows.filter(row=>baseIds.has(row.id));
   return <>
@@ -394,7 +412,7 @@ function SavedObjects({data,area,group,baseIds,highlightRow}) {
     </div>:<p>Este trecho ainda não tem objetos vinculados.</p>}
     {rows.length>0?<div className="qty-refs">
       {rows.map(row=><button key={row.id} type="button" onClick={()=>highlightRow(row.id)}>
-        <span>{title(row,data)}<DrainageInfo row={row} data={data}/><small>ID {objectRef(row)} · {measurement(row)}</small></span>
+        <span>{title(row,data)}<DrainageInfo row={row} data={data} line={pieces.get(row.id)}/><small>ID {objectRef(row)} · {measurement(row)}</small></span>
         <Crosshair size={16}/>
       </button>)}
     </div>:selection&&<p>Use “Realçar contorno” para localizar os objetos na camada de origem.</p>}
@@ -402,7 +420,7 @@ function SavedObjects({data,area,group,baseIds,highlightRow}) {
   </>;
 }
 
-function SavedArea({area,section,data,onAction,onSave,onLocate,canLocate,receipt}) {
+function SavedArea({area,section,data,onAction,onSave,onLocate,canLocate,receipt,inventory}) {
   const t=area.selection;
   const service=section||area.services.length===1&&area.services[0];
   const canReport=service&&!service.needsQuantityReview&&sectionMetrics(data,service).reported+1e-7<service.target;
@@ -416,6 +434,7 @@ function SavedArea({area,section,data,onAction,onSave,onLocate,canLocate,receipt
       <OrderButtons key={area.id} data={data} area={area} onSave={onSave}/>
     </div>
     {receipt&&<p className="qty-saved" role="status">{receipt}</p>}
+    <SavedManilhas data={data} area={area} inventory={inventory.rows}/>
     <div className="qty-actions">
       <button type="button" className="qty-primary" onClick={()=>onAction({type:'schedule',areaId:area.id})}><CalendarDays size={15}/>Planejar</button>
       {canReport&&<button type="button" onClick={()=>onAction({type:'entry',sectionId:service.id})}><Plus size={15}/>Registrar execução</button>}
@@ -547,7 +566,7 @@ function Workspace({data,onSave,onAction,focusId,sourceRequest,example=false,def
       {example?importButton:area?<button type="button" onClick={()=>openTarget('')}><Plus size={16}/>Novo trecho</button>:defining?cancelButton:<button type="button" onClick={()=>onAction({type:'map'})}><MapPin size={16}/>Planta</button>}
     </div>
     {area&&!example?<div inert={busy||undefined}>
-      <SavedArea {...{area,section,data,onAction,onSave,canLocate,receipt}} onLocate={locateArea}/>
+      <SavedArea {...{area,section,data,onAction,onSave,canLocate,receipt,inventory}} onLocate={locateArea}/>
     </div>:!example&&!!inventory.rows.length&&<div className="qty-instructions" inert={busy||undefined}><Shapes size={20}/><span>Marque os objetos do trecho na planta ou na lista.<small>Use uma camada por vez. O lápis permite renomear cada objeto nesta obra.</small></span>{importButton}</div>}
   </>;
   return <div ref={container} className={'qty-work'+(example?'':' qty-defining')} aria-busy={busy}>

@@ -14,6 +14,7 @@ import {estimateAreas} from './areaBudget.js';
 import {areaDrawings,areaOrigin,fromDrawing} from './areaDrawings.js';
 import {drawingKey,serviceDiscipline} from './drawingSources.js';
 import AreaDrawingFilter from './AreaDrawingFilter.jsx';
+import {SavedManilhas} from './Manilhas.jsx';
 
 const fmt=(quantity,unit)=>quantityText(quantity)+' '+unit;
 const targetFormat=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:9});
@@ -34,7 +35,7 @@ function AreaSources({area,data,drawings}){
     return <p className="wa-note">{first?['Traçado cadastrado',first.lengthMeters>0&&fmt(first.lengthMeters,'m'),drawings.describe(first.source)].filter(Boolean).join(' · '):'Trecho sem geometria vinculada.'}</p>;
   }
   const refs=src.items||[];
-  const sourceCount=refs.length||src.count;
+  const sourceCount=src.count||refs.length;
   return <div className="wa-source">
     <div className="wa-source-value">
       <span><Shapes size={15}/>Quantidade da seleção</span><strong>{baseText(src)}</strong>
@@ -114,6 +115,7 @@ function AreaDetails({area,data,onAction,onSave,estimate,drawings}){
       <h2>{area.name}</h2>
       {address&&<p className="wa-address"><MapPin size={14}/>{address}</p>}
       <AreaSources {...{area,data,drawings}}/>
+      <SavedManilhas {...{area,data}}/>
       <div className="wa-planning">
         <div><small>Ordem de execução</small>
           {areaCount(data)===1?<strong>1º</strong>:<OrderButtons data={data} area={area} onSave={onSave}/>}

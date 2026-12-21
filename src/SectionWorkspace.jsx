@@ -8,6 +8,7 @@ import {formatTarget,sectionShapes,mapView,mapLabels} from './sectionMap.js';
 import {areaRows} from './areaSchema.js';
 import {colors} from './SectionLayer.jsx';
 import './sectionWorkspace.css';
+import {SavedManilhas} from './Manilhas.jsx';
 
 const fold=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
 const serviceName=s=>[s.discipline,s.service!==s.discipline&&s.service].filter(Boolean).join(' · ');
@@ -15,7 +16,7 @@ const serviceName=s=>[s.discipline,s.service!==s.discipline&&s.service].filter(B
 function AreaInfo({area,located,onAction,aliases}){
  const {selection,date,position}=area;
  const open=type=>()=>onAction({type,areaId:area.id});
- const items=selection?.items||[],count=items.length||selection?.count;
+ const items=selection?.items||[],count=selection?.count||items.length;
  const amount=Number.isFinite(selection?.base)&&selection.baseUnit?quantityText(Number(selection.base.toFixed(3)))+' '+selection.baseUnit:'A conferir';
  return <div className={selection?'work-selection':'work-selection work-manual'}>
   {selection&&<>
@@ -71,6 +72,7 @@ function SectionPanel({data,section:s,label,locate,onAction,located,services,are
    <button type="button" className="btn primary" aria-label="Abrir guia AR deste trecho" onClick={openView('vision')} disabled={!located} title={located?'Ver traçado no terreno':'Confira a geometria em Quantitativos'}><ScanLine size={16}/>Guia AR</button>
   </div>
   {area&&<AreaInfo {...{area,located,onAction}} aliases={data.cadAliases}/>}
+  {area&&<SavedManilhas {...{area,data}}/>}
   {s.definitionOnly?<div className="work-no-service">
     <p>O trecho já está definido. Adicione um serviço para estabelecer a primeira meta de execução.</p>
     <button type="button" className="btn primary full" onClick={add}><Plus size={16}/>Adicionar serviço</button>

@@ -5,6 +5,9 @@ import {planCatalog} from './planCad.js';
 import {normalizeLayer} from './cadIntelligence.js';
 import {areaRows} from './areaSchema.js';
 import {takeoffInventory,takeoffChanged} from './takeoff.js';
+import {drainRecords,pipeGuideId,drainSize} from './drainage.js';
+import {drainPoints} from './drainPoints.js';
+import {recordManilha} from './manilhas.js';
 import {today} from './model.js';
 
 // High contrast against live video. Keep the same classification keys as the plan.
@@ -196,8 +199,23 @@ export function visionLayers(data,mode='project',options={}){
   if(mode==='project'||mode==='underground')return cadPaths(data,mode,represented);
   if(mode==='guide'){
     const areas=areaPaths(data,mode,represented,options);
+    const pipes=[];
+    const current=inForce(data);
+    const entries=(data.cadDetails||[]).filter(item=>item.drainage&&current(item)).map(item=>({item}));
+    for(const record of drainRecords(entries)){
+      const {d,file,entry,indices}=record;
+      if(d.kind!=='TUBO'||!d.pairId||indices.length!==2||d.conflict||
+         !indices.every(i=>entries[i].item.points.length===2))continue;
+      const endpoints=drainPoints(data,record);
+      if(endpoints.length!==2)continue;
+      for(const i of indices)represented.add(entries[i].item.points);
+      const label=[d.label,drainSize(d),[d.from,d.to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ');
+      pipes.push({id:pipeGuideId(record),fileId:file,kind:'drenagem',kindLabel:'Tubulação',
+        color:'#59ffda',dash:true,label,layer:entry.item.source.layer,pipe:true,
+        quantities:recordManilha(record,data),points:endpoints.map(e=>e.xy)});
+    }
     const axes=cadPaths(data,mode,represented).filter(p=>networkKinds.has(p.kind)||['roads','viario','pavimentacao'].includes(p.kind));
-    return [...areas,...axes];
+    return [...areas,...pipes,...axes];
   }
   if(mode!=='planning'&&mode!=='inspection')return [];
   const areas=areaPaths(data,mode,represented,options);

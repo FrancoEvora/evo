@@ -1,10 +1,12 @@
 import React,{useState,useMemo} from 'react';
-import {X,Search,Droplets,LocateFixed,ChevronRight} from 'lucide-react';
-import {drainLabels,drainName,drainTitle,drainSize,drainFacts,drainSearch,drainNumber,isPipe} from './drainage.js';
+import {X,ScanLine,Search,Droplets,LocateFixed,ChevronRight} from 'lucide-react';
+import {drainLabels,pipeGuideId,drainName,drainTitle,drainSize,drainFacts,drainSearch,drainNumber,isPipe} from './drainage.js';
 import './drainage.css';
 import {DrainCoordinates} from './DrainCoordinates.jsx';
 import {drainPoints} from './drainPoints.js';
 import {DrainExport} from './DrainExport.jsx';
+import {ManilhaLine,ManilhaEditor} from './Manilhas.jsx';
+import {recordManilha} from './manilhas.js';
 
 const tones={CP:'#a64b0e',PV:'#00516d',TUBO:'#0068ab',GRELHA:'#087650',BOLSAO:'#5f4999',RAMAL:'#5c8393'};
 const stroke=r=>tones[r.d.kind];
@@ -37,15 +39,16 @@ export function DrainLegend({highlight,mark}){
  </div>;
 }
 const details=d=>isPipe(d)?[drainSize(d),[d.from,d.to].filter(Boolean).join(' → '),Number.isFinite(d.lengthMeters)?drainNumber(d.lengthMeters)+' m':''].filter(Boolean).join(' · '):drainName(d.kind);
-function Summary({r,choose}){
+function Summary({r,choose,data}){
  const d=r.d;
  return <button className="dn-result" type="button" onClick={()=>choose(r)}>
    <span className={'dn-key dn-'+d.kind} style={{background:stroke(r)}}/>
    <span><b>{d.label||drainName(d.kind)+' · '+r.entry.item.source.objectId}</b>
-    <small>{details(d)}{d.localLabel?' · Código local':d.review?' · Conferir':''}</small></span><ChevronRight size={15}/>
+    <small>{details(d)}{d.localLabel?' · Código local':d.review?' · Conferir':''}</small>
+    <ManilhaLine line={recordManilha(r,data)}/></span><ChevronRight size={15}/>
  </button>;
 }
-export function DrainIndex({data,records,choose,close}){
+export function DrainIndex({data,records,choose,close,onSave}){
  const [query,setQuery]=useState(''),[filter,setFilter]=useState(''),[size,more]=useState(30);
  const matches=useMemo(()=>drainSearch(records,query,filter),[records,query,filter]);
  const exportPoints=useMemo(()=>matches.flatMap(r=>drainPoints(data,r)),[matches,data]);
@@ -63,20 +66,27 @@ export function DrainIndex({data,records,choose,close}){
    </select>
    <small>{matches.length} {matches.length===1?'resultado':'resultados'} · Toque para localizar</small></div>
   <div className="dn-results" key={filter+'|'+query}>
-    {matches.slice(0,size).map(r=><Summary key={r.key} r={r} choose={choose}/>)}
+    {matches.some(r=>r.d.kind==='TUBO')&&<ManilhaEditor {...{data,onSave}} sizes={diameters}/>}
+    {matches.slice(0,size).map(r=><Summary key={r.key} r={r} choose={choose} data={data}/>)}
     {size<matches.length&&<button className="dn-more" type="button" onClick={()=>more(n=>n+30)}>Mostrar mais</button>}
   </div>
   {exportPoints.length>0&&<div className="dp-batch"><DrainExport points={exportPoints} projectName={data.name}/></div>}
  </aside>;
 }
-export function DrainCard({record:r,choose,close,points,point,selectPoint,field,projectName}){
+export function DrainCard({record:r,choose,close,points,point,selectPoint,field,projectName,data,onSave}){
  const d=r.d,pipe=isPipe(d);
+ const line=recordManilha(r,data);
  const sizes=[...new Set(r.links.filter(link=>link.d.kind==='TUBO'&&link.d.diameterMm).map(link=>link.d.diameterMm))].sort((a,b)=>a-b);
  const outlets=r.links.filter(link=>link.d.kind==='RAMAL'&&link.d.fromObjectId===r.entry.item.source.objectId);
  const destinations=outlets.flatMap(link=>link.links.filter(node=>node!==r));
  return <aside className="dn-card dn-info" aria-label="Dados da drenagem">
-  <div className="dn-header"><strong><span className={'dn-key dn-'+d.kind} style={{background:stroke(r)}}/>{drainName(d.kind)} {d.label||''}{d.diameterMm>0?' · Ø '+d.diameterMm+' mm':''}</strong><button type="button" aria-label="Fechar dados da drenagem" onClick={close}><X size={18}/></button></div>
+  <div className="dn-header"><strong><span className={'dn-key dn-'+d.kind} style={{background:stroke(r)}}/><span>
+   {drainName(d.kind)} {d.label||''}{d.diameterMm>0?' · Ø '+d.diameterMm+' mm':''}
+   <ManilhaLine line={line}/>
+  </span></strong><button type="button" aria-label="Fechar dados da drenagem" onClick={close}><X size={18}/></button></div>
   <div className="dn-scroll">
+   {d.kind==='TUBO'&&d.pairId&&!d.conflict&&points.length===2&&r.points.length===2&&field?.onVisionPipe&&
+    <button type="button" className="dn-locate" onClick={()=>field.onVisionPipe(r.file,pipeGuideId(r))}><ScanLine size={16}/>Ver ligação na câmera</button>}
    <DrainCoordinates {...{points,point,field,projectName}} select={selectPoint}/>
    <button type="button" className="dp-jump" onClick={e=>{e.currentTarget.closest('.dn-scroll').scrollTop=0;}}>↑ Coordenadas</button>
    <dl>
@@ -86,11 +96,14 @@ export function DrainCard({record:r,choose,close,points,point,selectPoint,field,
    {destinations.map(dest=><button key={dest.key} className="dn-locate" type="button" onClick={()=>choose(dest)}><ChevronRight size={16}/>Ver {dest.d.label} e suas ligações</button>)}
    {d.typical&&<p className="dn-typical"><b>Detalhe típico de BLD</b> · Ø {d.typical.diameterMm} mm · {drainNumber(d.typical.slope*100,0)}%<br/>Sem confirmação individual para este ramal.</p>}
    {d.review&&<p className="dn-warn">{d.review}</p>}
-   {pipe&&d.lengthMeters>0&&<p>Extensão indicada na prancha. Confira a quantidade de peças no detalhamento.</p>}
+   {line?.count&&<>
+    <p>{line.basis} · {drainNumber(line.lengthMeters,3)} m ÷ {drainNumber(line.usefulMeters,3)} m úteis = <b>{line.count} un.</b> após arredondar para cima. Sem perdas adicionais.</p>
+    <ManilhaEditor {...{data,onSave}} sizes={[line.diameterMm]}/>
+   </>}
    {d.kind==='CP'&&d.size?.length===2&&<p>Medidas do contorno desenhado. Confira as dimensões internas no detalhe construtivo.</p>}
    <button type="button" className="dn-locate" onClick={()=>choose(r)}><LocateFixed size={16}/>Centralizar na planta</button>
    {r.links.length>0&&<><h4>{pipe?'Extremidades':'Ligações'}</h4>
-     {r.links.map(link=><Summary key={link.key} r={link} choose={choose}/>)}</>}
+     {r.links.map(link=><Summary key={link.key} r={link} choose={choose} data={data}/>)}</>}
    <details><summary>Fonte e referências</summary>
     <p>{r.entry.item.source.name}</p>
     <p>{d.source} · ID {(d.objectIds||[r.entry.item.source.objectId]).join(' / ')}</p>

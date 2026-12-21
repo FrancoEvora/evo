@@ -2,6 +2,8 @@ import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {LocateFixed,Minus,Plus,RotateCcw,X} from 'lucide-react';
 import {paintFrame,planView,projectFrame} from './visionFrame.js';
 import {nearestPath,sightLine} from './visionGuide.js';
+import {stationExtent} from './visionAim.js';
+import {freshFix} from './geoRecords.js';
 import {num} from './model.js';
 
 // Both taps are in the original metric frame. Panning or zooming must never
@@ -10,7 +12,9 @@ export default function VisionStation({paths,backdrop,fix,eyeHeight,onApply,onCl
   const canvas=useRef(),gesture=useRef(),[view,move]=useState({zoom:1,x:0,y:0});
   const [size,resize]=useState([1,1]),[station,locate]=useState(null),[target,aim]=useState(null);
   const [width,height]=size;
-  const base=useMemo(()=>planView(paths,width,height),[paths,width,height]);
+  const [origin]=useState(()=>freshFix(fix)?fix:null);
+  const base=useMemo(()=>planView(stationExtent(paths,origin),width,height),[paths,origin,width,height]);
+  const single=paths.length===1&&paths[0].points.length===1?paths[0]:null;
   const sight=sightLine(station,target,eyeHeight);
   const matrix=useMemo(()=>{
     if(!base)return null;
@@ -43,7 +47,7 @@ export default function VisionStation({paths,backdrop,fix,eyeHeight,onApply,onCl
     }
     if(station)mark(station,'1','#75efd0');
     if(target)mark(target,'2','#ffc75a');
-    if(!station&&fix)mark([fix.easting,fix.northing],'G','#72c8ff');
+    if(!station&&freshFix(fix))mark([fix.easting,fix.northing],'G','#72c8ff');
   },[paths,backdrop,matrix,width,height,station,target,fix]);
   function zoom(k){
     move(v=>{
@@ -70,10 +74,10 @@ export default function VisionStation({paths,backdrop,fix,eyeHeight,onApply,onCl
   }
   return <div className="mv-station" role="dialog" aria-label="Posicionar na planta">
     <div className="mv-station-top">
-      <div><strong>{!station?'1 · Toque onde está o tablet':'2 · Toque no ponto para onde vai mirar'}</strong>
+      <div><strong>{!station?'1 · Toque onde está o tablet':target?'Confira a linha de visão':'2 · Marque uma referência visível no terreno'}</strong>
         <small>{target?(!sight?'Escolha uma referência a pelo menos 1 m.':sight.distance>180?'Escolha uma referência até 180 m.':
-          'Mire esse ponto no chão com o centro da câmera. Mantenha o tablet nivelado.'):
-          'Arraste para mover a planta. Use + para ampliar.'}</small></div>
+          'Na próxima tela, aponte a câmera para o ponto 2.'):
+          station?'Escolha um ponto que você reconheça, como uma caixa ou esquina.':'Arraste para mover a planta. Amplie com +.'}</small></div>
       <button className="mv-icon" aria-label="Fechar posicionamento" onClick={onClose}><X/></button>
     </div>
     <div className="mv-station-map">
@@ -90,9 +94,10 @@ export default function VisionStation({paths,backdrop,fix,eyeHeight,onApply,onCl
     </div>
     <div className="mv-station-actions">
       {station?<button className="mv-icon" onClick={()=>{locate(null);aim(null);}}><RotateCcw/>Refazer</button>:
-        fix&&<button className="mv-icon" onClick={()=>locate([fix.easting,fix.northing])}>Usar posição GPS</button>}
+        freshFix(fix)&&<button className="mv-icon" onClick={()=>locate([fix.easting,fix.northing])}>Usar posição GPS</button>}
+      {station&&single&&!target&&<button className="mv-icon mv-use-target" onClick={()=>aim(single.points[0])}>Mirar em {single.pointTarget?.label||single.label}</button>}
       {sight&&<span>{num(sight.distance)} m · {Math.round(sight.heading)}°</span>}
-      <button className="mv-action primary" disabled={!sight||sight.distance>180} onClick={()=>onApply(sight)}>Projetar na câmera</button>
+      <button className="mv-action primary" disabled={!sight||sight.distance>180} onClick={()=>onApply(sight)}>Abrir a mira</button>
     </div>
   </div>;
 }

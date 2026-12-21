@@ -7,11 +7,21 @@ import {locateRoute,routeTurn,navigationQuality} from './visionNavigation.js';
 export const meters=d=>d>0&&d<1?'< 1 m':Math.round(d).toLocaleString('pt-BR')+' m';
 
 export function RouteSelect({items,route,flip,onChange}){
+  const [search,find]=useState('');
+  const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f -]/g,'').toLowerCase();
+  const term=normalize(search.trim());
+  const matches=items.filter(g=>!term||normalize(g.kindLabel+' '+g.label).includes(term));
+  const shown=matches.slice(0,150);
+  if(route&&!shown.some(g=>g.id===route.item.id))shown.unshift(route.item);
   return <div className="mv-route">
-    <label>Traçado<select aria-label="Traçado do guia" value={route?.item.id||''} onChange={e=>onChange(e.target.value)}>
+    {items.length>15&&<input type="search" value={search} onChange={e=>find(e.target.value)}
+      placeholder="Buscar via, trecho, BL ou caixa" aria-label="Buscar no guia"/>}
+    <label>Traçado<select aria-label="Traçado do guia" value={route?.item.id||''} onChange={e=>{onChange(e.target.value);find('');}}>
       {!route&&<option disabled value="">Escolha um traçado</option>}
-      {items.map((g,i)=><option key={g.id} value={g.id}>{g.areaId||g.pointTarget?'':(i+1)+' · '+g.kindLabel+' · '}{g.label}{g.closed?' · Contorno':''}{g.dash&&!g.areaId?' · A conferir':''}</option>)}
+      {shown.map(g=><option key={g.id} value={g.id}>{g.areaId||g.pointTarget?'':g.kindLabel+' · '}{g.label}{g.closed?' · Contorno':''}{g.pipe?' · Eixo estimado':g.dash&&!g.areaId?' · A conferir':''}</option>)}
     </select></label>
+    {!matches.length&&<small>Nenhum resultado. O destino atual foi mantido.</small>}
+    {matches.length>150&&<small>Mostrando 150 de {matches.length}. Refine a busca.</small>}
     {!!route?.length&&<button type="button" aria-label="Inverter sentido" aria-pressed={route.reverse} onClick={flip}>
       <ArrowLeftRight/>{route.reverse?'Invertido':'Inverter sentido'}</button>}
   </div>;
@@ -72,6 +82,7 @@ export function GuideHUD({route,fix,pose,manual,heading,correction=0,simulated=f
   const direction=turn>0?'direita':'esquerda';
   const title=near?(route.length?'Fim próximo':'Ponto próximo'):turn===null?'Sem direção':
     angle<14?'À frente':angle>=165?'Atrás de você':angle+'° à '+direction;
+  const pipe=route.item.pipe&&route.item.quantities;
   const gps=fix.source==='gps';
   const gpsInfo=gps?'GPS ±'+Math.ceil(fix.accuracy)+' m · '+Math.max(0,Math.floor((Date.now()-fix.timestamp)/1000))+' s':'Posição fixa';
   const orientation=manual?'Rumo fixo':pose?.headingAccuracy!=null?'Rumo ±'+Math.ceil(pose.headingAccuracy)+'°':pose?'Rumo do sensor':'Sem orientação';
@@ -99,11 +110,13 @@ export function GuideHUD({route,fix,pose,manual,heading,correction=0,simulated=f
           {!issue&&<span>{!route.length?'Ponto':off?'Traçado':near?'Fim':'Próximo ponto'} a {meters(distance)}</span>}
         </div>
       </div>
-      {!issue&&!!route.length&&<div className="mv-route-progress">
+      {!issue&&!off&&!!route.length&&<div className="mv-route-progress">
         <span>{meters(offset)} do traçado · {meters(remaining)} restantes</span>
         {!off&&bend&&<span>Curva à {bend.turn>0?'direita':'esquerda'} em {meters(bend.distance)}</span>}
         <progress value={position.progress} max={route.length}/>
       </div>}
+      {route.item.pipe&&<small className="mv-pipe-count">Eixo estimado{pipe?.count?' · '+pipe.count+(pipe.count===1?' manilha':' manilhas')+
+        ' de '+pipe.usefulMeters.toLocaleString('pt-BR')+' m'+(pipe.simulated?' (simulação)':' (estimativa)'):''}</small>}
       <small>{simulated?(simulatedLabel||'Demonstração · Posição simulada'):gpsInfo+' · '+orientation}</small>
     </div>
     {!issue&&<RouteMap {...{route,fix,position}} heading={yaw}/>}

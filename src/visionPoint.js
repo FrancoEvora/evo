@@ -45,7 +45,7 @@ export function pointHUD(route,position,fix,pose,{manual,heading,correction=0,no
 export function pointHint(nearest,pose,options,correction){
   if(!nearest)return 'Consulte a posição do destino na planta.';
   if(nearest.distance>options.radius)return 'Destino além do alcance de '+options.radius+' m. Consulte a planta.';
-  if(options.manual)return 'Ponto fora do quadro. Ajuste o azimute e a inclinação em Orientação.';
+  if(options.manual)return 'Ponto fora do quadro. Alinhe a câmera com uma referência visível na planta.';
   const turn=routeTurn({bearing:nearest.heading},headingOf(pose)+correction);
   if(Math.abs(turn)>12)return 'Gire o tablet na direção da seta.';
   const pitch=Math.asin(Math.max(-1,Math.min(1,pose.forward[2])));

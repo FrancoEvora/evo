@@ -1,4 +1,5 @@
-import {isPipe,drainSize} from './drainage.js';
+import {isPipe,drainSize,combineDrainage} from './drainage.js';
+import {estimateManilha,otherPipeMaterial} from './manilhas.js';
 
 // Read the annotation once per takeoff row, even when two CAD edges form one pipe.
 // These fields describe the design and never replace the quantity measured in XY.
@@ -9,11 +10,16 @@ const text=s=>typeof s==='string'?s.trim():'';
 const dimension=d=>Number.isFinite(d?.diameterMm)&&d.diameterMm>0?d.diameterMm:null;
 export function drainage(row) {
   const a=row?.item?.drainage,b=row?.pair?.drainage;
-  if(!a&&!b)return null;
-  if(a&&b&&['kind','pairId','label','diameterMm','from','to','lengthMeters','slope'].some(key=>a[key]!=null&&b[key]!=null&&a[key]!==b[key])){
-    return {kind:'TUBO',review:'As duas bordas apresentam anotações diferentes. Confira a prancha.'};
-  }
-  return a||b;
+  if(a||b)return combineDrainage(a,b);
+  // LandXML stores a pipe's declared length separately from the XY trace.
+  // A layer name alone says nothing about the object or its cross section.
+  const item=row?.item,p=item?.properties;
+  if(item?.source?.sourceType!=='pipe'||item.semantic!=='drenagem'||!p||
+    (p.networkType&&String(p.networkType).toLowerCase()!=='storm')||
+    (p.shape?p.shape!=='CircPipe':!(p.diameterMeters>0))||otherPipeMaterial(null,item))return null;
+  return {kind:'TUBO',label:item.name,from:p.refStart,to:p.refEnd,lengthMeters:p.declaredLengthMeters,
+    diameterMm:Number.isFinite(p.diameterMeters)?Number((p.diameterMeters*1000).toFixed(6)):null,
+    source:'Tubo circular de drenagem'};
 }
 export function drainageGroup(rows) {
   const kinds=new Set();
@@ -27,7 +33,7 @@ export function drainageGroup(rows) {
 export function drainageName(row){
   const d=drainage(row);
   if(!d)return '';
-  if(row.item.drainage&&row.item.drainage!==d)return 'Manilha a conferir';
+  if(d.conflict)return 'Manilha a conferir';
   return text((row.item.drainage?row.item:row.pair)?.name)||text(d.label);
 }
 export function drainageDetail(row,name='',full=false){
@@ -75,4 +81,37 @@ export function drainageCells(row){
   if(!d)return drainageColumns.map(()=>'');
   return [text(d.kind),d.localLabel?'':text(d.label),d.localLabel?text(d.label):'',decimal(dimension(d)),text(d.from),text(d.to),decimal(d.lengthMeters),
     decimal(d.slope),values(d.depths,d.depth),decimal(d.ct),values(d.gis,d.gi),text(d.source),text(d.review)];
+}
+
+// Most inventory rows already group both CAD edges. If an explicit pair
+// survived as separate rows, show its quantity only once, including in CSV.
+export function manilhaRows(rows,settings){
+  const lines=new Map(),pairs=new Map();
+  for(const row of rows){
+    const d=drainage(row);
+    if(d?.kind!=='TUBO'||d.duplicateOf||otherPipeMaterial(row.pair?.drainage,row.pair))continue;
+    const pair=d.pairId||(Array.isArray(d.objectIds)&&d.objectIds.length===2?[...d.objectIds].sort():null);
+    const key=pair&&JSON.stringify([row.fileId||row.item.source?.fileId,row.item.source?.revision,pair]);
+    if(key&&pairs.has(key)){
+      const first=pairs.get(key);
+      const merged=combineDrainage(drainage(first),d);
+      const line=estimateManilha(merged,settings,undefined,first.item);
+      if(!line){lines.delete(first.id);continue;}
+      lines.set(first.id,line);
+      lines.set(row.id,{duplicate:true,warning:'Outra borda da mesma ligação. Contada uma vez.'});
+      continue;
+    }
+    const xy=row.unit==='m'&&(!pair||row.pair)?row.quantity:undefined;
+    const line=estimateManilha(d,settings,xy,row.item);
+    if(!line)continue;
+    if(key)pairs.set(key,row);
+    lines.set(row.id,line);
+  }
+  return lines;
+}
+export const manilhaColumns=['Manilhas estimadas (un)','Comprimento útil por peça (m)','Extensão para manilhas (m)','Origem da extensão','Critério das manilhas'];
+export function manilhaCells(line){
+  if(!line?.count)return ['','','','',line?.warning||''];
+  return [decimal(line.count),decimal(line.usefulMeters),decimal(line.lengthMeters),line.basis,
+    (line.simulated?'Simulação':'Configuração da obra')+' · arredondamento para cima por ligação, sem perdas adicionais'];
 }

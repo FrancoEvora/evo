@@ -1,6 +1,5 @@
 package br.com.evora.mannyobras;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.print.PrintManager;
@@ -18,15 +17,19 @@ import java.io.OutputStream;
 /** No arbitrary file/path access. Every export requires the Android destination picker. */
 public final class DeviceActions {
     static final int EXPORT = 202;
-    private final Activity activity;
+    private final MainActivity activity;
     private final WebView web;
     private final VisionSensors vision;
     private File pending;
 
-    DeviceActions(Activity activity, WebView web, VisionSensors vision) {
+    DeviceActions(MainActivity activity, WebView web, VisionSensors vision) {
         this.activity = activity;
         this.web = web;
         this.vision = vision;
+    }
+
+    @JavascriptInterface public String visionLocationPrecision() {
+        return activity.locationPrecision();
     }
 
     @JavascriptInterface public void visionSensors(boolean enable) {

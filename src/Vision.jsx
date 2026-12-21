@@ -1,10 +1,11 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {ArrowLeft,Camera,CameraOff,Compass,FileImage,Flag,Focus,Layers,LocateFixed,Map as MapIcon,MapPin,Pause,ScanLine,TriangleAlert,Video,X} from 'lucide-react';
+import {ArrowLeft,Check,ChevronDown,SlidersHorizontal,Camera,CameraOff,Compass,FileImage,Flag,Focus,Layers,LocateFixed,Map as MapIcon,MapPin,ScanLine,TriangleAlert,Video,X} from 'lucide-react';
 import {num,quantityText,sectionMetrics,download,uid} from './model.js';
 import {areaRows} from './areaSchema.js';
 import {metersToPlan,resolveCRS} from './geoReference.js';
 import {canLocate,mapLocation,metricPlan} from './geoRecords.js';
 import {visionLayers,visionStatusColors} from './visionLayers.js';
+import {alignSight} from './visionAim.js';
 import {headingOf} from './visionPose.js';
 import {fitCalibration} from './visionCalibration.js';
 import {availableControls} from './visionControls.js';
@@ -20,12 +21,13 @@ import VisionCanvas,{canRotate} from './VisionCanvas.jsx';
 import VisionAlignment from './VisionAlignment.jsx';
 import VisionControls from './VisionControls.jsx';
 import './vision.css';
-import {paintRibbon,routeLine} from './visionNavigation.js';
-import {RouteSelect,RouteMap,meters} from './VisionGuide.jsx';
+import {locateRoute,paintRibbon,routeLine} from './visionNavigation.js';
+import {RouteSelect,RouteMap} from './VisionGuide.jsx';
 import './visionNavigation.css';
+import './visionField.css';
 
 const modes={guide:'Guia',project:'Projeto',inspection:'Inspeção',underground:'Subterrâneo',planning:'Planejamento'};
-const panels={layers:'Camadas',align:'Calibrar',points:'Marcos',settings:'Orientação',detail:'Inspeção'};
+const panels={target:'O que mostrar',more:'Ferramentas',layers:'Camadas',align:'Calibrar',points:'Marcos',settings:'Orientação',detail:'Inspeção'};
 const defaults={opacity:85,labels:true,extend:false,radius:75,eyeHeight:1.6,fov:65,manual:false,heading:0,pitch:-15,trim:0};
 
 function Slider({label,name,value,min,max,step=1,unit='',update}){
@@ -72,13 +74,16 @@ export default function Vision(props){
   return <VisionWorkspace {...props} initial={initial} onPractice={selection=>{setInitial(selection);setPractice(true);}}/>;
 }
 
-function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,initial,onPractice,modeBar,onDestination,automatic=false,autoFix,changeModeChoice}){
+function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,initial,onPractice,onDestination,automatic=false,autoFix,autoReason,openManual,changeModeChoice}){
   const section=data.sections.find(s=>s.id===initial.sectionId);
   const [target,setTarget]=useState(null),[reverse,flip]=useState(false);
   const [fileId,chooseFile]=useState(initial.fileId||section?.takeoff?.fileId||section?.source?.fileId||initialFile||''),[station,setStation]=useState(null),[placing,place]=useState(false);
-  const [visible,setVisible]=useState(0);
+  const [visible,setVisible]=useState(0),[aim,setAim]=useState(null);
+
+  const [contextOn,setContext]=useState(true);
+  const explicit=!!(initial.pointTarget||initial.navTarget||initial.areaId||initial.sectionId);
   const drawings=useMemo(()=>drawingSources(data),[data]);
-  const [notice,report]=useState(''),[mode,changeMode]=useState('guide'),[panel,show]=useState(null);
+  const [notice,report]=useState(''),[mode,changeMode]=useState(explicit||data.demo?'guide':'project'),[panel,show]=useState(null);
   const [discipline,filter]=useState('Todas'),[hidden,hide]=useState([]),[options,configure]=useState(defaults);
   const [frame,freeze]=useState(null),[pairs,setPairs]=useState([]),[active,choose]=useState('');
   const [applied,accept]=useState(false),[rotating,track]=useState(false),[selection,select]=useState(null);
@@ -137,6 +142,12 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     }
     return [...byType.values()];
   },[layerGeometry]);
+  // Context helps the operator see the network while turning to a single
+  // destination. Keep it out of selection, manual station fitting and counts.
+  const surroundings=useMemo(()=>mode==='guide'&&chosen&&contextOn?
+    preparePaths(geometry.filter(p=>p.id!==chosen.id&&!p.pointTarget&&!p.areaId)
+      .map(p=>({...p,color:p.kind==='drenagem'?'#59c6ff':'#94dacd'}))):[],
+    [mode,chosen,contextOn,geometry]);
   const paths=useMemo(()=>{
     const visible=preparePaths(layerGeometry.filter(l=>!hidden.includes(l.kind)));
     // A destination stays independent of CAD-layer visibility.
@@ -165,7 +176,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     select(null);
   }
   function invalidate(){
-    setStation(null);place(false);accept(false);track(false);setPairs([]);choose('');select(null);
+    setStation(null);setAim(null);place(false);accept(false);track(false);setPairs([]);choose('');select(null);
     configure(v=>({...v,extend:false}));
   }
   function discard(){
@@ -186,9 +197,11 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   const startManual=useRef(false);
   useEffect(()=>{
     place(!!live&&startManual.current);startManual.current=false;setStation(null);
+    setAim(null);
     if(!live)return;
-    update({fov:Math.round(live.fov),manual:false,trim:0});
-  },[live]);
+    update({manual:false,trim:0});
+  },[live?.session]);
+  useEffect(()=>{if(live)update({fov:Math.round(live.fov)});},[live?.fov]);
   useEffect(()=>{
     if(rotating&&!canTrack){
       track(false);report('O acompanhamento de giro parou. A imagem de referência foi mantida.');
@@ -199,7 +212,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   },[frame,fix]);
   useEffect(()=>{
     function escape(e){
-      if(e.key==='Escape'&&placing){place(false);return;}
+      if(e.key==='Escape'&&(placing||aim)){place(false);setAim(null);return;}
       if(e.key!=='Escape'||dialogOpen||document.querySelector('[role=dialog],dialog[open]'))return;
       if(panel)show(null);else leave();
     }
@@ -209,10 +222,11 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
 
   const requested=useRef(false);
   useEffect(()=>{
-    if(!automatic||!autoFix||requested.current||dialogOpen||frame||placing||pending||!paths.length||document.hidden)return;
+    if((!automatic||!autoFix)&&!openManual)return;
+    if(requested.current||dialogOpen||frame||placing||pending||!paths.length||document.hidden)return;
     requested.current=true;
-    if(!device.live&&!device.busy){startManual.current=false;device.open(false);}
-  },[automatic,autoFix,dialogOpen,frame,placing,pending,paths.length]);
+    if(!device.live&&!device.busy){startManual.current=!!openManual;device.open(false);}
+  },[automatic,autoFix,openManual,dialogOpen,frame,placing,pending,paths.length]);
   useEffect(()=>{
     const resume=()=>{if(automatic&&!document.hidden)requested.current=false;};
     window.addEventListener('manny-foreground',resume);
@@ -223,24 +237,21 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     if(!discard())return;
     if(!withGPS)manual();
     if(withGPS&&changeModeChoice&&!automatic){changeModeChoice('auto');return;}
-    startManual.current=mode==='guide'&&!withGPS;
+    startManual.current=!withGPS;
     show(null);device.open(withGPS&&!automatic);
   }
   function setSight(sight){
-    device.stopGps();
-    setStation(sight);place(false);report('');show(null);
+    device.stopGps();manual();
+    setStation(alignSight(sight,sensor.current,screenRotation(),live.session,performance.now()));
+    setAim(null);place(false);report('');show(null);
     update({manual:true,heading:sight.heading,pitch:sight.pitch,radius:Math.min(180,Math.max(options.radius,Math.ceil(sight.distance+2)))});
-  }
-  function toggleGPS(){
-    if(changeModeChoice){changeModeChoice(automatic?'field':'auto');return;}
-    setStation(null);place(false);update({manual:false});device.gps();
   }
   function pickSource(id){
     setTarget('');flip(false);chooseFile(id);setLayer('');hide([]);filter('Todas');select(null);report('');
     if(panel==='detail')show(null);
   }
   function position(){
-    manual();show(null);select(null);report('');place(true);
+    show(null);select(null);report('');place(true);
   }
   function setStill(canvas,anchor=null,session=null,selected=''){
     freeze({canvas,width:canvas.width,height:canvas.height,anchor,session,angle:screenRotation()});
@@ -281,7 +292,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     track(follow);accept(true);select(null);show(null);report('');
   }
   function tap([x,y],result){
-    if(!camera||panel==='points'||pending)return;
+    if(!camera||panel==='points'||pending||aim||placing)return;
     report('');
     if(editing){
       const p=controls.get(active);
@@ -315,7 +326,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
       select({...hit,geo,picture,method});show('detail');
     }catch(e){report(e.message);}
   }
-  const method=frame?(rotating?'Marcos · giro fixo':'Marcos · quadro fixo'):station?'Posição e rumo manuais':('GPS ± '+num(fix?.accuracy)+' m'+(options.manual?' · rumo manual':''));
+  const method=frame?(rotating?'Marcos · giro fixo':'Marcos · quadro fixo'):station?(station.anchor?'Posição manual · giro relativo':'Posição e rumo manuais'):('GPS ± '+num(fix?.accuracy)+' m'+(options.manual?' · rumo manual':''));
   async function log(){
     if(!selection||pending)return;
     try{
@@ -346,66 +357,64 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   const action=(key,label,Icon,fn=()=>show(panel===key?null:key),disabled=false)=>
     <button type="button" aria-pressed={panel===key} onClick={fn} disabled={disabled}><Icon/><span>{label}</span></button>;
   const liveGps=!!live&&!frame;
+  const beyond=liveGps&&route&&fix&&locateRoute(route,fix)?.offset>options.radius;
   const emptyProjectView=mode==='project'&&!fileId&&!geometry.length;
   const noData=!metric||!(data.roads?.length||data.lots?.length||data.cadDetails?.length||data.sections.some(s=>s.points?.length));
   const sourceName=frame&&!rotating?'Quadro fixo':live?'Ao vivo':'Em planta';
-  return <div className="mv" inert={dialogOpen||undefined} data-vision="" aria-label="Manny Vision">
+  const aligning=!!(aim||placing);
+  const resetGPS=()=>{if(discard()){show(null);if(changeModeChoice)changeModeChoice('auto');else device.gps();}};
+  const statusText=editing?(controls.has(active)?'Toque em '+controls.get(active).name:available.length?'Confira o ajuste':'Cadastre marcos para calibrar'):
+    applied?method+(fit?.checkMeters!=null?' · Verificação '+num(fit.checkMeters)+' m':' · Sem verificação independente'):
+    !live?(crs?.label||(metric?'Planta em metros':'Sem referência')):!fix?automatic?(autoReason||'Buscando GPS'):'Marque sua posição na planta':
+    station?station.anchor?'Giro no mesmo lugar':'Vista fixa':method;
+  const title=mode==='guide'?chosen?.label||'Escolher traçado':modes[mode]+(fileId?' · '+(drawings.find(d=>d.fileId===fileId)?.name||'Desenho'):' · Todas as disciplinas');
+  return <div className="mv mv-field" inert={dialogOpen||undefined} data-vision="" aria-label="Manny Vision">
     <header className="mv-header">
       <button className="mv-icon" aria-label="Voltar à planta" onClick={()=>leave()}><ArrowLeft/></button>
       <div className="mv-brand"><img src="/icon.svg" alt=""/><span>Manny <b>Vision</b></span></div>
-      <span className="mv-project">{data.name}</span>
+      <button className="mv-focus" disabled={aligning} aria-expanded={panel==='target'} onClick={()=>show(panel==='target'?null:'target')}>
+        <span><small>{data.name}</small><b>{title}</b></span><ChevronDown/></button>
       <div className="mv-source"><i className={live&&(!frame||rotating)?'on':''}/>{sourceName}</div>
-      <button className="mv-icon" aria-label="Abrir prancha" title="Abrir prancha" onClick={()=>leave('sheets')}><FileImage/></button>
       {(live||frame||device.busy)&&<button className="mv-icon" aria-label="Encerrar visualização" onClick={()=>{
         if(discard()){manual();device.close();show(null);}
       }}><CameraOff/></button>}
     </header>
-    {modeBar&&<div className="vmodes-holder" inert={pending||placing||panel==='points'||undefined}
-      onClickCapture={e=>{if(pairs.length&&e.target.closest('button')&&!discard())e.stopPropagation();}}>{modeBar}</div>}
-    <div inert={placing||undefined} className="mv-switches">
-    <nav className="mv-modes" aria-label="Modo do Vision">{Object.entries(modes).map(([key,label])=>
-      <button type="button" key={key} aria-pressed={mode===key} onClick={()=>modeOf(key)}>{label}</button>)}</nav>
-    {drawings.length>0&&<select aria-label="Projeto no Vision" value={fileId} onChange={e=>pickSource(e.target.value)}>
-      <option value="">Todos os projetos</option>
-      {drawings.map(s=><option value={s.fileId} key={s.fileId}>{sourceLabel(s)}</option>)}
-    </select>}
-    </div>
-    {mode==='guide'&&!!geometry.length&&!placing&&<RouteSelect items={geometry} route={route} flip={()=>flip(!reverse)}
-      onChange={id=>{setTarget(id);flip(false);select(null);hide([]);if(panel==='detail')show(null);}}/>}
     <div className={'mv-work'+(panel?' expanded':'')}>
       <div className="mv-body">
-        <VisionCanvas {...{data,device,paths,route,placing,frame,rotating,fit,pairs,active,editing,options,selection,scene,station,gpsReady,emptyText,mode}} onVisible={setVisible} onTap={tap}>
+        <VisionCanvas {...{data,device,paths,route,surroundings,frame,rotating,fit,pairs,active,editing,options,selection,scene,station,gpsReady,emptyText,mode}} placing={aligning} onVisible={setVisible} onTap={tap}>
           {!camera&&<div className="mv-start">
             {route?<RouteMap route={route}/>:<div className="mv-emblem"><ScanLine/></div>}
-            <h2>{pinned?pinned.label:noData?'Prepare a planta da obra':!paths.length?'Sem traçados visíveis' :route?(route.length?(chosen.closed?'Contorno':'Traçado')+' de '+meters(route.length):'Ponto de referência'):'Veja o projeto no terreno'}</h2>
-            <p>{pinned?gpsReady?'Aponte a câmera para o terreno. O círculo amarelo indica a projeção aproximada do destino.':'Sem GPS disponível. Posicione a câmera pela planta ou calibre por marcos.':noData?'Abra um empreendimento com desenho em metros. Use os marcos topográficos para uma área plana e o GPS se a projeção UTM estiver confirmada.':
-              !paths.length?emptyText:route?(gpsReady?'Abra a câmera e aponte para o terreno. A seta mostra a direção do próximo ponto.':
-              'Sem GPS no projeto. Ao abrir a câmera, marque na planta onde está e para onde olha. A vista ficará fixa.'):gpsReady?'A câmera usa a localização e a orientação do tablet para projetar o desenho.':
-                'Planta sem referência UTM válida. Posicione o tablet na planta ou calibre com marcos topográficos.'}</p>
+            <h2>{device.busy?'Abrindo câmera…':noData?'Prepare a planta da obra':!paths.length?'Confira o desenho':pinned?.label||'Ver o projeto na obra'}</h2>
+            <p>{noData?'Abra uma obra com desenho em metros.':!paths.length?emptyText:device.busy?'Autorize a câmera traseira para continuar.':
+              gpsReady?'Aponte para o terreno. O GPS e a bússola orientam o desenho.':'Marque na planta onde está e para onde vai apontar a câmera.'}</p>
             {data.demo&&<button type="button" className="mv-action primary mvp-open" onClick={()=>onPractice(destination)} disabled={device.busy||pending}>
               <ScanLine/>Testar realidade aumentada</button>}
             {noData?<button className="mv-action primary" onClick={()=>onAction({type:data.demo?'directory':'projects'})}>
-              <MapIcon/>{data.demo?'Abrir empreendimento':'Projetos e arquivos'}</button>:<>
-              {!paths.length?<button className="mv-action primary" onClick={()=>{modeOf(emptyProjectView?'inspection':'project');pickSource('');}}>{emptyProjectView?'Ver trechos em Inspeção':'Ver todos os projetos'}</button>:<>
-              <button className="mv-action primary" disabled={device.busy||pending} onClick={()=>start(gpsReady)}><Camera/>{device.busy?'Abrindo…':gpsReady?'Abrir câmera com GPS':'Abrir câmera'}</button>
-              {gpsReady&&<button className="mv-action glass" disabled={device.busy||pending} onClick={()=>start(false)}>Abrir sem GPS</button>}
+              <MapIcon/>{data.demo?'Abrir empreendimento':'Projetos e arquivos'}</button>:
+              !paths.length?<button className="mv-action primary" onClick={()=>{modeOf(emptyProjectView?'inspection':'project');pickSource('');}}>Ver todos os projetos</button>:
+              !device.busy&&<>
+                <button className="mv-action primary" disabled={pending} onClick={()=>start(gpsReady)}><Camera/>{gpsReady?'Abrir câmera com GPS':'Abrir câmera'}</button>
+                {gpsReady&&<button className="mv-action glass" disabled={pending} onClick={()=>start(false)}>Abrir câmera sem GPS</button>}
               </>}
-              <button className="mv-action glass" disabled={pending||device.busy} onClick={()=>file.current.click()}><FileImage/>Usar foto do terreno</button>
-            </>}
           </div>}
-          {placing&&liveGps&&<VisionStation paths={paths} backdrop={backdrop} fix={device.fix} eyeHeight={options.eyeHeight} onApply={setSight} onClose={()=>place(false)}/>}
+          {placing&&liveGps&&<VisionStation paths={paths} backdrop={backdrop} fix={device.fix} eyeHeight={options.eyeHeight}
+            onApply={sight=>{setAim(sight);place(false);}} onClose={()=>place(false)}/>}
+          {aim&&liveGps&&<div className="mv-reticle" role="dialog" aria-label="Alinhar a câmera">
+            <span className="mv-aim">+</span>
+            <div><strong>Centralize o ponto 2 na mira</strong><span>{orientation?'Fique no mesmo lugar. Depois, você pode girar o tablet.':'Sem sensor de giro. Mantenha o tablet parado após alinhar.'}</span>
+              <div><button className="mv-icon" onClick={()=>{setAim(null);place(true);}}>Refazer</button>
+              <button className="mv-action primary" onClick={()=>setSight(aim)}><Check/>Alinhar aqui</button></div>
+            </div>
+          </div>}
         </VisionCanvas>
         <input hidden type="file" aria-label="Foto do terreno" ref={file} onChange={photo} accept="image/jpeg,image/png,image/webp"/>
-        <div className="mv-status" inert={placing||undefined}>
-          <span><i/>{camera&&!editing?visible+' de '+paths.length+' no quadro':paths.length+(paths.length===1?' objeto':' objetos')}</span>
-          {editing?<b>{controls.has(active)?'Toque em '+controls.get(active).name:available.length?'Confira o ajuste dos marcos':'Calibração opcional · Cadastre marcos para usar'}</b>:
-            applied?<b>{method} · {fit?.checkMeters!=null?'Verificação '+num(fit.checkMeters)+' m':'Sem verificação independente'}</b>:
-              fix?<b>{method} · {options.manual?'Azimute '+num(options.heading)+'°':heading===null?'Sem rumo':'Sensor '+Math.round(heading)+'°'}</b>:
-                <b>{crs?.label||(metric?'Planta em metros':'Sem referência')}</b>}
-          {liveGps&&!!paths.length&&<button className="mv-position" onClick={position}><MapIcon/>Posicionar na planta</button>}
-          {liveGps&&gpsReady&&<button onClick={toggleGPS} aria-pressed={!!device.fix||device.locating}><LocateFixed/>{device.fix?'Parar GPS':device.locating?'Cancelar GPS':changeModeChoice?'GPS automático':'Ativar GPS'}</button>}
+        {camera&&!aligning&&<div className="mv-status">
+          <span><i className={visible&&!editing?'on':'wait'}/>{statusText}</span>
+          {beyond&&<button className="mv-position" onClick={()=>leave()}><MapIcon/>Ver na planta</button>}
+          {liveGps&&!!paths.length&&<button className={beyond?'':'mv-position'} onClick={position}><MapIcon/>{station?'Reposicionar':'Alinhar pela planta'}</button>}
+          {liveGps&&gpsReady&&(!device.fix||station)&&<button onClick={resetGPS}><LocateFixed/>{automatic?'Tentar GPS':'Usar GPS'}</button>}
           {applied&&canTrack&&<button onClick={()=>apply(!rotating)}><Video/>{rotating?'Voltar ao quadro':'Ao vivo no mesmo ponto'}</button>}
-        </div>
+        </div>}
         {mode==='planning'&&<div className="mv-legend">
           {['Concluído','Pendente','Em atraso'].map((s,i)=><span key={s}><i style={{background:visionStatusColors[s]}}/>{['Concluído','Pendente ou sem serviço','Atraso ou bloqueio'][i]}</span>)}
         </div>}
@@ -414,6 +423,35 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
         {panel==='points'?<VisionControls data={data} onSave={onSave} onClose={()=>show(frame?'align':null)} onUse={p=>align(p.id)}/>:
           <section className="mv-stack">
             <div className="mv-title"><h2>{panels[panel]}</h2><button className="mv-icon" aria-label="Fechar painel" onClick={()=>show(null)}><X/></button></div>
+            {panel==='target'&&<>
+              <div className="mv-switches">
+              <nav className="mv-modes" aria-label="Modo do Vision">{Object.entries(modes).map(([key,label])=>
+                <button type="button" key={key} aria-pressed={mode===key} onClick={()=>modeOf(key)}>{label}</button>)}</nav>
+              <small>{({guide:'Siga um trecho ou procure uma ligação da rede.',project:'Veja o desenho ao redor da sua posição.',inspection:'Compare o desenho com os trechos da obra.',underground:'Veja as redes em planta, sem indicação de profundidade.',planning:'Confira o andamento dos trechos de Quantitativos.'})[mode]}</small>
+              {drawings.length>0&&<select aria-label="Projeto no Vision" value={fileId} onChange={e=>pickSource(e.target.value)}>
+                <option value="">Todos os projetos</option>
+                {drawings.map(s=><option value={s.fileId} key={s.fileId}>{sourceLabel(s)}</option>)}
+              </select>}
+              </div>
+              {mode==='guide'&&!!geometry.length&&!placing&&<RouteSelect key={fileId} items={geometry} route={route} flip={()=>flip(!reverse)}
+                onChange={id=>{setTarget(id);flip(false);select(null);hide([]);if(panel==='detail')show(null);}}/>}
+              {mode==='guide'&&chosen&&<label className="mv-check"><input type="checkbox" checked={contextOn} onChange={e=>setContext(e.target.checked)}/>Mostrar rede e vias próximas</label>}
+              <button className="mv-action primary" onClick={()=>show(null)}><Check/>Concluir</button>
+            </>}
+            {panel==='more'&&<>
+              {changeModeChoice&&<button className="mv-action" onClick={()=>{if(discard()){device.close();changeModeChoice('remote');}}}><MapIcon/>Simular à distância</button>}
+              <button className="mv-action" onClick={()=>show('layers')}><Layers/>Camadas e opacidade</button>
+              {gpsReady&&<button className="mv-action" onClick={resetGPS}><LocateFixed/>Religar GPS automático</button>}
+              <button className="mv-action" onClick={()=>leave('sheets')}><FileImage/>Abrir prancha</button>
+              <details className="mv-expert">
+                <summary>Ajustes avançados</summary>
+                <p>Os marcos servem para ajustar uma imagem com pontos topográficos conhecidos. Para ver o projeto no dia a dia, use o GPS ou alinhe pela planta.</p>
+                <button className="mv-action" onClick={()=>{manual();show('points');}}><MapPin/>Marcos topográficos</button>
+                <button className="mv-action" onClick={()=>align()} disabled={!metric}><Focus/>Calibrar por marcos</button>
+                <button className="mv-action" disabled={pending||device.busy} onClick={()=>file.current.click()}><FileImage/>Calibrar uma foto</button>
+                <button className="mv-action" onClick={()=>show('settings')} disabled={!camera}><Compass/>Orientação e lente</button>
+              </details>
+            </>}
             {panel==='align'&&<VisionAlignment controls={available} {...{pairs,frame,live,fit,error,active,choose,apply,canTrack}}
               change={setPairs} freeze={()=>pause()} catalog={()=>show('points')}/>}
             {panel==='detail'&&(selection?<Info {...{selection,data,onAction,log,allowed,camera}}/>:<p>Toque no terreno para consultar o projeto.</p>)}
@@ -444,7 +482,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
                 {slider('eyeHeight','Altura da lente ao solo',.4,3,.05,' m')}
                 {slider('radius','Alcance do GPS na imagem',10,180,5,' m')}
                 {!station&&<label className="mv-check"><input type="checkbox" checked={options.manual} onChange={()=>update({manual:!options.manual})}/>Orientação manual fixa</label>}
-                {options.manual?<>{slider('heading','Azimute da quadrícula',0,359,1,'°')}{slider('pitch','Inclinação',-90,45,1,'°')}
+                {station?.anchor?<small>O giro acompanha a mira alinhada na planta. Para mudar de posição, toque em Reposicionar.</small>:options.manual?<>{slider('heading','Azimute da quadrícula',0,359,1,'°')}{slider('pitch','Inclinação',-90,45,1,'°')}
                   <small>Mantenha o tablet nivelado e parado. O ângulo manual não acompanha giros.</small></>:
                   <>{slider('trim','Correção do rumo',-180,180,1,'°')}<small>Confira o norte em uma direção conhecida. Evite interferências magnéticas.</small></>}
                 {!gpsReady&&<p>O GPS exige referência UTM válida. Confira a projeção na planta da obra.</p>}
@@ -455,18 +493,19 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
       </div>}
     </div>
     {notice&&<div className="mv-alert" role="alert"><TriangleAlert/><span>{notice}</span><button className="mv-icon" onClick={()=>report('')} aria-label="Dispensar aviso"><X/></button></div>}
-    <div className="mv-tools" inert={placing||undefined}>
-      {action('layers','Camadas',Layers)}
-      {action('points','Marcos',MapPin,()=>{manual();show(panel==='points'?null:'points');})}
-      {action('align',liveGps?'Calibrar por marcos':'Calibrar',liveGps?Pause:Focus,()=>align(),!metric)}
-      {action('settings','Orientação',Compass,undefined,!camera)}
-      {action('save','Salvar imagem',Camera,exportView,pending||!visible||(!applied&&!fix))}
-    </div>
+    {!aligning&&<div className="mv-tools">
+      {action('target','O que mostrar',Layers)}
+      {editing&&action('align','Calibrar',Focus)}
+      {camera&&!editing&&action('save','Salvar imagem',Camera,exportView,pending||!visible||(!applied&&!fix))}
+      {action('more','Ferramentas',SlidersHorizontal,undefined,pending)}
+    </div>}
     <div className="mv-caution">{mode==='underground'?'Redes em planta. Profundidade e existência não verificadas. Não use para escavar.':
       rotating?'Gire sem mudar de lugar. Se deslocar a câmera, recalibre.':
         options.extend&&frame?'Projeção extrapolada até 10 m. Confira no terreno.':
           fix&&fix.accuracy>10?'GPS com baixa precisão. Use marcos para conferir a posição.':
+          station?.anchor?'Gire sem sair do lugar. Se mudar de posição, toque em Reposicionar.':
           options.manual&&fix?'Orientação fixa. Não acompanha giros. Mantenha o tablet na posição ajustada.':
+          chosen?.pipe?'Eixo estimado entre as bordas do desenho. Sem indicação de profundidade. Não use para escavar.':
           pinned?'Ponto aproximado em plano horizontal. Não use para locação ou escavação.':
           route?'Referência visual em plano horizontal. Não indica passagem segura ou local para escavar.':
           'Plano local estimado · Não use para locação topográfica.'}</div>

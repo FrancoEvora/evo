@@ -172,7 +172,7 @@ function PointStrip({data,point,guide,error,fix,running,retry,stop,vision}){
   </div>;
 }
 
-export default function FieldMap({data,context,onSave,onAction,geoFocus,initialFile='',onFileChange,returnPoint,...props}){
+export default function FieldMap({data,context,onSave,onAction,geoFocus,initialFile='',onFileChange,returnPoint,returnPipe,...props}){
   const drawings=useMemo(()=>drawingSources(data),[data]);
   const [filterFile,pickFile]=useState(initialFile||''),[withUrban,showUrban]=useState(true);
   const [options,showOptions]=useState(false);
@@ -327,7 +327,9 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,initialF
           </div>
         </div>
       </div>;
-  const field={ortho,center,panel,returnPoint,onNavigatePoint,onStopPoint,onVisionPoint,pointTarget,pointGuide,pointRunning,pointError,
+  const field={ortho,center,panel,returnPoint,returnPipe,
+    onVisionPipe:(fileId,navTarget)=>onAction({type:'vision',fileId,navTarget}),
+    saveManilhas:(next,action)=>onSave({...data,manilhas:next.manilhas},action),onNavigatePoint,onStopPoint,onVisionPoint,pointTarget,pointGuide,pointRunning,pointError,
     onPick:picking?point=>mark(point):undefined,
     render:scale=><FieldOverlay {...{scale,fix:pointTarget&&!pointGuide?null:fix,target,stored,picking,pointTarget,pointGuide}} pins={showPins?pins:[]} open={display} refScale={ref?.scale}/>};
   return <>

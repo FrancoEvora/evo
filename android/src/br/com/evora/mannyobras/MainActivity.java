@@ -128,9 +128,19 @@ public final class MainActivity extends Activity {
         return visible && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
     }
 
+    // Permission precision and the accuracy of a particular GPS fix are
+    // independent. Reading the setting never starts a location request.
+    String locationPrecision() {
+        if (!visible) return "";
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+            return "precise";
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+            return "approximate";
+        return "";
+    }
+
     private boolean hasLocation() {
-        return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        return !locationPrecision().isEmpty();
     }
 
     private void requestLocation(String origin, GeolocationPermissions.Callback callback) {

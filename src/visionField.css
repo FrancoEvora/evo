@@ -1,0 +1,67 @@
+.mv-field .mv-focus{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;max-width:580px;flex:1;border-radius:10px;border:1px solid #3a5667;background:#122f40;color:white;padding:6px 12px;text-align:left}
+.mv-focus>span{display:grid;min-width:0;line-height:1.35}
+.mv-focus :is(small,b){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv-focus small{color:#b2cedb;font-size:11px}
+.mv-focus b{font-size:14px}
+.mv-field .mv-header{gap:12px}
+.mv-field .mv-tools{gap:12px;padding:4px 8px}
+.mv-field .mv-tools button{flex:1;max-width:205px;flex-direction:row;padding:6px;font-size:13px}
+.mv-field .mv-status{justify-content:center;gap:6px 14px;padding:5px 10px;min-height:0}
+.mv-field .mv-status>span{font-weight:650;font-size:13px}
+.mv-field .mv-status .wait{background:#ffc779;box-shadow:none}
+.mv-field .mv-position,.mv-reticle .mv-action{background:var(--mint);color:#10362e}
+.mv-field .mv-status button{font-size:13px;min-height:42px}
+.mv-field .mv-toast{max-width:min(92%,520px);font-size:14px;padding:10px 14px;background:#071f30f2;border:1px solid #4e6877;bottom:14px;border-radius:12px}
+.mv-field .mv-stack :is(.mv-switches,.mv-route){display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:0;background:white;width:100%}
+.mv-field .mv-stack .mv-modes{display:grid;grid-template-columns:1fr 1fr;background:none;padding:0}
+.mv-field .mv-stack :is(.mv-modes,.mv-route) button,.mv-field .mv-expert button{color:#15534f;border:1px solid #cddde1;background:#f3f9f8;padding:8px;min-height:43px;justify-content:center}
+.mv-field .mv-stack :is(.mv-modes,.mv-route) button[aria-pressed=true]{background:#006b5a;color:white;border-color:#006b5a}
+.mv-field .mv-stack .mv-route label{font-size:13px}
+.mv-field .mv-stack .mv-switches select{max-width:none}
+.mv-expert summary{padding:13px 0;cursor:pointer;font-size:14px;color:#17465c;font-weight:650}
+.mv-expert button{margin-top:8px}
+.mv-field .mv-reticle{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-end}
+.mv-reticle .mv-aim{width:53px;height:53px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--mint);box-shadow:0 0 0 1px #0005;background:#0a15293b;font-size:30px}
+.mv-reticle>div{display:grid;gap:3px;padding:10px 15px;background:#0b2234f5;margin:8px;border:1px solid #3c6172;border-radius:12px;text-align:center;max-width:95%}
+.mv-reticle strong{font-size:16px}
+.mv-reticle div>span{font-size:12px;color:#bbd8e7}
+.mv-reticle div>div{display:flex;gap:15px;align-items:center;justify-content:center;margin-top:6px}
+.mv-reticle .mv-action{width:auto}
+.mv-field .mv-use-target{color:var(--mint);background:#204253;padding:6px 12px;max-width:55%;overflow-wrap:anywhere}
+.mv-field .mv-station-actions{flex-wrap:wrap}
+.mv-field .mv-station-actions .mv-icon{flex-shrink:1}
+.mv-remote .vmodes{justify-content:flex-end}
+.mv-remote .vmodes>span{margin-right:auto;color:#ffdfaa}
+.mv-remote .vmodes button{background:#214459}
+@media(max-width:760px){
+ .mv-field .mv-header{gap:6px;padding:5px}
+ .mv-field .mv-focus{padding:5px 9px}
+ .mv-field .mv-brand span{display:none}
+ .mv-field .mv-tools{gap:3px}
+ .mv-field .mv-tools button{flex-direction:column;font-size:12px;gap:2px}
+ .mv-field .mv-status>span{font-size:12px}
+ .mv-field .mv-status button{min-height:39px;font-size:12px}
+ .mv-field .mv-status{gap:4px 10px}
+ .mv-remote .vmodes{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3px}
+ .mv-remote .vmodes>span{width:100%;text-align:center;font-size:12px}
+}
+@media(max-width:540px){
+ .mv-field .mv-source{display:none}
+ .mv-field .mv-status>span{width:100%;justify-content:center}
+ .mv-field .mv-station-actions{justify-content:center}
+ .mv-field .mv-station-actions .mv-action{margin:0}
+ .mv-field .mv-stack .mv-switches select{max-width:100%}
+}
+@media(max-height:550px){
+ .mv-field .mv-header{padding:2px 6px}
+ .mv-field .mv-focus small,.mv-field .mv-brand,.mv-field .mv-reticle div>span{display:none}
+ .mv-field .mv-reticle>div{padding:4px 10px;display:flex;gap:8px;align-items:center;margin:4px}
+ .mv-field .mv-reticle div>div{margin:0}
+ .mv-field .mv-tools button,.mv-field .mv-status button{min-height:32px;flex-direction:row}
+ .mv-field .mv-tools,.mv-field .mv-status{padding:2px}
+ .mv-field .mv-toast{font-size:12px;bottom:4px;padding:4px}
+}
+
+.mv-field .mv-stack .mv-route input[type=search]{font:inherit;color:#17354a;min-height:43px;border:1px solid #b6c8d1;border-radius:8px;padding:8px 10px;min-width:0}
+.mv-field .mv-focus:disabled{opacity:1}
+.mv-directions .mv-pipe-count{color:#ffdc8b;font-size:12px}

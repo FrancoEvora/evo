@@ -168,6 +168,8 @@ export function routeRibbon(route,frame){
   return shapes;
 }
 export function paintRibbon(ctx,route,frame,opacity=1){
+  // The road guidance ribbon does not represent pipe width.
+  if(route?.item.pipe)return;
   const shapes=routeRibbon(route,frame);
   if(!shapes.length)return;
   ctx.save();ctx.lineJoin='round';
