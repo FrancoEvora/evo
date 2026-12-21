@@ -1,6 +1,12 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 5.1.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 5.2.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Drenagem
+
+Em **Obra → Planta**, selecione a rede de drenagem em **Projeto em foco** ou ative **Drenagem** na vista com todos os projetos. Abra **Buscar** para localizar uma caixa (CP), um poço (PV), uma boca de lobo (BL) ou o diâmetro de uma manilha. Toque em uma ligação na ficha para ir até a próxima estrutura. As etiquetas ficam mais detalhadas ao aproximar.
+
+A consulta exige anotações vinculadas aos objetos do desenho. A numeração BL local pertence à obra. Um detalhe típico de BLD serve para consulta e fica fora dos diâmetros individuais no filtro e na exportação. A extensão de projeto e a distância medida no desenho aparecem separadamente em **Quantitativos**. O vínculo com trechos permanece manual.
 
 ## Uso em campo
 

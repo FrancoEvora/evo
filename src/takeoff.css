@@ -183,3 +183,11 @@
  .qty-actions {display:grid;grid-template-columns:1fr 1fr;gap:6px}
  .qty-actions button {font-size:12px;padding:6px}
 }
+
+.qty-work .qty-diameter {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px 10px;color:var(--qty-ink)}
+.qty-diameter select {flex:1;max-width:220px}
+.qty-work .qty-hydro-note {font-weight:500;color:#176257;margin:2px 0}
+.qty-work .qty-hydro-check {font-weight:600;color:#78470e}
+.qty-hydro-hidden {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;background:#fff5e4;color:#78470e;font-size:12px}
+.qty-hydro-pick {padding:10px 12px;background:#f1f6fa;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+.qty-hydro-pick>div+div {border-top:1px solid var(--qty-line);margin-top:8px;padding-top:8px}

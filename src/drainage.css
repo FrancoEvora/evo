@@ -1,0 +1,52 @@
+.plan-canvas.dn-enabled{container-type:inline-size}
+.plan-canvas .cad-tools .dn-switch{min-height:38px;color:#005e82;background:#fff;border-color:#b2cdd9}
+.plan-canvas .cad-tools .dn-switch[aria-pressed=true]{background:#00516d;color:white;border-color:#00516d}
+.plan-canvas .dn-lines [data-cad]{cursor:pointer}
+.plan-canvas .dn-dim{opacity:.34;pointer-events:none}
+.plan-canvas .dn-card{z-index:3;position:absolute;top:66px;right:14px;width:min(310px,calc(100% - 36px));display:flex;flex-direction:column;max-height:calc(100% - 88px);background:white;color:#143545;box-shadow:0 8px 24px #1c344338;border-radius:12px;border:1px solid #b6ced6;font-size:13px;overflow:hidden;overflow-wrap:anywhere;line-height:1.4}
+.dn-card button,.dn-card summary{cursor:pointer;color:inherit;background:none;border:0;font:inherit}
+.dn-card .dn-header,.dn-card .dn-header strong,.dn-card .dn-header button,.dn-locate,.dn-inputs label{display:flex;align-items:center;gap:8px}
+.dn-card .dn-header{flex:none;justify-content:space-between;padding:3px 6px 3px 15px;background:#edf6f8;border-bottom:1px solid #d8e5ea}
+.dn-card .dn-header strong{font-size:14px}
+.dn-card .dn-header button{padding:10px}
+.dn-card .dn-inputs{padding:10px 12px 7px;display:grid;gap:7px}
+.dn-card .dn-inputs label,.dn-card select{background:white;border-radius:7px;border:1px solid #c2d6df;padding:0 10px;color:#143545;min-height:38px}
+.dn-card input,.dn-card select{font-size:13px;min-width:0;width:100%}
+.dn-card label input{border:0;background:white;box-shadow:none;padding:0;min-height:35px}
+.dn-card .dn-results,.dn-card .dn-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.dn-card .dn-result{display:grid;width:100%;align-items:center;grid-template-columns:13px 1fr 15px;gap:9px;padding:9px 12px;text-align:left;border-top:1px solid #e6eef1}
+.dn-card .dn-result:hover,.dn-card .dn-more:hover{background:#f0f8fa}
+.dn-card small{display:block;color:#486472;line-height:1.5;font-size:12px}
+.dn-card .dn-key{width:11px;height:11px;border-radius:2px;display:inline-block}
+.dn-card .dn-PV{border-radius:50%}
+.dn-card .dn-TUBO,.dn-card .dn-RAMAL{height:4px}
+.dn-card h4,.dn-card p,.dn-card dl{margin:10px 14px}
+.dn-card h4{font-size:12px}
+.dn-card dl div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #e3ebee}
+.dn-card dt{font-size:12px;color:#486472}
+.dn-card dd{margin:0;font-weight:680;text-align:right}
+.dn-card dl div:first-child dd{font-size:16px;color:#00516d}
+.dn-card p{font-size:12px;color:#445966}
+.dn-card p.dn-warn{background:#fff3df;color:#7c4108;padding:9px;border-radius:6px}
+.dn-card .dn-locate,.dn-card .dn-more{margin:8px 12px;padding:9px 10px;background:#e0f2f5;color:#00516d;border-radius:6px;font-weight:650}
+.dn-card summary{border-top:1px solid #dfe9ef;padding:12px;font-weight:650;font-size:12px}
+.dn-card details{margin-bottom:3px}
+.dn-legend{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:2px;font-size:11px;background:#ffffffef;color:#244156;border-radius:8px;box-shadow:0 1px 4px #14344b24;padding:3px;white-space:nowrap;pointer-events:auto}
+.dn-legend button{font:inherit;color:inherit;cursor:pointer;background:none;border:none;border-radius:5px;min-height:36px;padding:4px 7px;display:flex;gap:5px;align-items:center}
+.dn-legend i{width:10px;height:10px;background:#a64b0e;border-radius:1px}
+.dn-legend button:nth-child(2) i{background:#00516d;border-radius:50%}
+.dn-legend button:nth-child(3) i{background:#0068ab;height:3px}
+@container(max-width:670px){
+ .plan-canvas .map-label,.plan-canvas .north{display:none}
+ .plan-canvas .cad-tools{gap:6px;width:100%;justify-content:flex-end}
+ .plan-canvas .cad-tools button.cad-toggle{padding:8px;font-size:12px;gap:4px}
+ .plan-canvas .dn-info{bottom:6px;right:6px;left:6px;top:auto;width:auto;max-height:48%}
+ .plan-canvas .dn-index{right:6px;top:57px;max-height:calc(100% - 67px);width:min(340px,calc(100% - 12px))}
+ .dn-legend{gap:0;font-size:10px}
+}
+
+.dn-legend button:nth-child(4) i,.dn-card .dn-GRELHA{background:#087650;border-left:4px double white;outline:1px solid #087650}
+.dn-card p.dn-typical{background:#e4f4ef;color:#155947;padding:9px;border-radius:6px}
+.dn-legend button[aria-pressed=true]{background:#d4ebf4;color:#004566;font-weight:700}
+.dn-legend button:hover{background:#e9f6f9}
+@container(max-width:400px){.dn-legend button{padding:3px 5px}}

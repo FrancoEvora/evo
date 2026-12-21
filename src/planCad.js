@@ -43,7 +43,7 @@ export function planCatalog(roads=[], lots=[], details=[]) {
   }
   for(const item of roads)add(item,'roads');
   for(const item of lots)add(item,'lots');
-  for(const item of details)add(item);
+  for(const item of details)if(!item.drainage?.duplicateOf)add(item);
   const kinds=Object.keys(styles);
   const order=({item,kind})=>item.points.length===1?kinds.length:kinds.indexOf(kind);
   entries.sort((a,b)=>order(a)-order(b));

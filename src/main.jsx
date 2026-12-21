@@ -563,7 +563,7 @@ function App(){
    restore={()=>backupRef.current.click()} guide={()=>setDialog({type:'cad-guide'})}
    read={doc=>useOriginal(doc,true)} download={doc=>useOriginal(doc)} aps={file=>setDialog({type:'aps',file})}
    define={()=>go('define')} openMap={()=>go('map')} measure={()=>go('takeoff')}/>}
- <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 5.1.0</span></footer>
+ <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 5.2.0</span></footer>
  </main></div>
  {view!=='vision'&&<FieldNav view={view} go={navigate} menu={()=>setMenu(true)}/>}
  <input type="file" ref={cadRef} className="hidden" multiple accept=".dwg,.xml,.landxml,.dxf" onChange={e=>importFile(e,'cad')}/>

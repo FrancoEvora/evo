@@ -6,6 +6,7 @@ import {drawingSources,serviceDiscipline} from './drawingSources.js';
 import {canLocateSection} from './cadLinks.js';
 import {normalizeLayer} from './cadIntelligence.js';
 import {adoptTakeoff,byProximity,calculateTakeoff,exampleTakeoffProject,reservations,takeoffChanged,takeoffGroups,takeoffInventory,takeoffLock} from './takeoff.js';
+import {drainage,drainageGroup,drainageName,drainageDetail,diameterKey,diameterLabel,diameters,selectInView,drainageColumns,drainageCells} from './takeoffDrainage.js';
 import {areaRows,createWorkArea} from './workAreas.js';
 import {serviceLabel} from './serviceLabel.js';
 import {mapLabels} from './sectionMap.js';
@@ -14,12 +15,13 @@ import './takeoff.css';
 
 const decimal=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:3});
 const objectRef=row=>[row.item,row.pair].filter(Boolean).map(item=>item.source.objectId||item.id).join(' + ');
-const originalTitle=row=>row.pair?'Par '+objectRef(row):row.item.label||row.item.name||objectRef(row);
+const originalTitle=row=>drainageName(row)||(row.pair?'Par '+objectRef(row):row.item.label||row.item.name||objectRef(row));
 const alias=(row,data)=>{
   const name=data.cadAliases?.[row.id]?.name;
   return typeof name==='string'?name.trim():'';
 };
 const title=(row,data)=>alias(row,data)||originalTitle(row);
+const measurement=row=>decimal(row.quantity)+' '+row.unit+(Number.isFinite(drainage(row)?.lengthMeters)?' em planta':'');
 const path=points=>'M'+points.map(([x,y])=>x.toFixed(4)+','+y.toFixed(4)).join('L')+(points.length===1?'h0':'');
 const pageSize=15;
 const isStreetArea=g=>g.unit==='m²' && /\b(?:RUAS?|VIAS?|SISTEMA VIARIO|LOGRADOUROS?)\b/.test(normalizeLayer(g.layer));
@@ -40,11 +42,35 @@ const destinationName=(s,labels)=>s.areaId?serviceLabel(s):[labels.get(s.id).nam
 
 
 function exportReview(rows,held,selected,section,data) {
-  const records=[['Arquivo','Disciplina do projeto','Revisão','Camada','Tipo','Identificador CAD','Objeto','Grandeza XY','Unidade','Distância em metros','Outro trecho próximo','Reservado por','Marcado','Trecho em conferência']];
+  const includeDrainage=rows.some(drainage);
+  const records=[['Arquivo','Disciplina do projeto','Revisão','Camada','Tipo','Identificador CAD','Objeto','Grandeza XY','Unidade','Distância em metros','Outro trecho próximo','Reservado por','Marcado','Trecho em conferência',...(includeDrainage?drainageColumns:[])]];
   for(const row of rows) records.push([row.file,sourceName(row.cadDiscipline),row.item.source.revision,row.layer,row.kind,objectRef(row),title(row,data),
     decimal(row.quantity),row.unit,row.distanceMeters==null?'':decimal(row.distanceMeters),row.sharedWith,
-    held.get(row.id)?.name,selected.has(row.id)?'Sim':'Não',section?.name]);
+    held.get(row.id)?.name,selected.has(row.id)?'Sim':'Não',section?.name,...(includeDrainage?drainageCells(row):[])]);
   download('levantamento-em-conferencia.csv','\uFEFF'+records.map(row=>row.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
+}
+
+function DrainageInfo({row,data,full=false}) {
+  const annotation=drainage(row);
+  if(!annotation)return null;
+  const detail=drainageDetail(row,title(row,data),full);
+  return <>
+    {detail&&<small className="qty-hydro-note">{detail}</small>}
+    {full&&typeof annotation.review==='string'&&annotation.review&&<small className="qty-hydro-check">{annotation.review}</small>}
+    {full&&typeof annotation.source==='string'&&annotation.source&&<small>{annotation.source}</small>}
+  </>;
+}
+
+function DrainageSelection({rows,data}){
+  if(!rows.some(drainage))return null;
+  if(rows.length===1)return <div className="qty-hydro-pick">
+    <strong>{title(rows[0],data)}</strong>
+    <DrainageInfo row={rows[0]} data={data} full/>
+  </div>;
+  return <details className="qty-trace qty-hydro-pick">
+    <summary>Dados de projeto · {rows.length} objetos</summary>
+    {rows.map(row=><div key={row.id}><strong>{title(row,data)}</strong><DrainageInfo row={row} data={data} full/></div>)}
+  </details>;
 }
 
 function viewBox(objects,scale) {
@@ -125,19 +151,29 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
   const definesOutline=!example&&!!section&&!area?.selection&&!!(section.areaId||(!data.demo&&section.discipline));
   const areaOnly=creating&&!draft.withService;
   const [selected,setSelected]=useState(new Set()),[active,setActive]=useState(''),[page,setPage]=useState(0);
+  const [diameter,setDiameter]=useState('');
   const [fields,setFields]=useState({width:'',thickness:'',factor:''});
   const linked=new Set((section?.takeoff?.items||[]).map(ref=>ref.id));
   const initialRows=group.rows.filter(row=>linked.has(row.id));
   const canRestore=initialRows.length>0&&initialRows.length===section?.takeoff?.count&&!example;
   function loadGoal(){
     const params=section.takeoff;
+    filterDiameter('');
     setFields(Object.fromEntries(['width','thickness','factor'].map(k=>[k,params[k]==null?'':String(params[k]).replace('.',',')])));
     changeSelection(initialRows.map(r=>r.id));
   }
   const [confirmed,setConfirmed]=useState(false),[error,setError]=useState(''),[success,setSuccess]=useState('');
   const picked=group.rows.filter(row=>selected.has(row.id));
-  const eligible=group.rows.filter(r=>!held.has(r.id));
-  const visible=group.rows.slice(page*pageSize,(page+1)*pageSize);
+  // A diameter is a display filter within a layer, never a new takeoff group.
+  const options=diameters(group.rows);
+  const filter=options.includes(diameter)?diameter:'';
+  const shown=filter?group.rows.filter(r=>diameterKey(r)===filter):group.rows;
+  const eligible=shown.filter(r=>!held.has(r.id));
+  const visible=shown.slice(page*pageSize,(page+1)*pageSize);
+  const hiddenCount=filter?picked.filter(r=>diameterKey(r)!==filter).length:0;
+  const clearVisible=shown.some(r=>held.has(r.id)&&selected.has(r.id))||
+    (eligible.length>0&&eligible.every(r=>selected.has(r.id)));
+  const heading=group.descriptor;
   const suggested=picked.length===1?alias(picked[0],data):'';
   const name=draft.name;
   const occupied=picked.find(row=>held.has(row.id));
@@ -168,6 +204,9 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
     const ids=new Set(selected);
     if(ids.has(id)) ids.delete(id); else ids.add(id);
     changeSelection(ids);
+  }
+  function filterDiameter(value){
+    setDiameter(value);setPage(0);setActive('');setZoomBase(false);
   }
   function updateDraft(key,value){
     resetConfirmation();
@@ -201,8 +240,9 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
     } catch(e){setError(e.message);}
     finally {setBusy(false);}
   }
-  useEffect(()=>{if(zoomBase)setActive('');},[zoomBase]);
+  useEffect(()=>{if(zoomBase){setActive('');setDiameter('');setPage(0);}},[zoomBase]);
   function highlightRow(id){
+    if(id&&filter&&!shown.some(r=>r.id===id))filterDiameter('');
     setZoomBase(false);
     setActive(id);
   }
@@ -210,27 +250,39 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
   return <>
     <div className="qty-panel qty-inspect">
       <div className="qty-heading">
-        <div><h3>{group.layer}</h3><small>{group.kind} · {decimal(group.total)} {group.unit} no filtro</small>
+        <div><h3>{heading||group.layer}</h3><small>{heading&&group.layer+' · '}{group.kind} · {decimal(filter?shown.reduce((n,r)=>n+r.quantity,0):group.total)} {group.unit} no filtro</small>
           {!example&&<small className="qty-origin">{sourceName(group.cadDiscipline)} · {group.file} · R{group.rows[0].item.source.revision||1}</small>}
         </div>
-        <button type="button" onClick={()=>exportReview(group.rows,held,selected,section||area,data)} title="Exportar conferência desta camada"><Download size={16}/> CSV</button>
+        <button type="button" onClick={()=>exportReview(shown,held,selected,section||area,data)} title="Exportar objetos do filtro atual"><Download size={16}/> CSV</button>
       </div>
-      <Drawing {...{data,group,selected,section,active,held,busy,example,visible,baseIds,viewing,zoomBase,setZoomBase}} onHighlight={highlightRow} onToggle={toggle}/>
+      {options.length>1&&<label className="qty-diameter">Diâmetro
+        <select value={filter} disabled={busy} onChange={e=>filterDiameter(e.target.value)}>
+          <option value="">Todos</option>
+          {options.map(value=><option key={value} value={value}>{diameterLabel(value)}</option>)}
+        </select>
+      </label>}
+      <Drawing {...{data,selected,section,active,held,busy,example,visible,baseIds,viewing,zoomBase,setZoomBase}} group={{...group,rows:shown}} onHighlight={highlightRow} onToggle={toggle}/>
       {!example && !viewing && selected.size>0 && <div className="qty-forward">
         <div aria-live="polite"><small>{selected.size} {selected.size===1?'objeto marcado':'objetos marcados'}</small>
           <strong>{result?decimal(result.target)+' '+result.unit:'Confira o cálculo'}</strong>
+          {picked.length===1&&drainage(picked[0])&&<small>{title(picked[0],data)}</small>}
         </div>
         <button type="button" className="qty-primary" disabled={busy} onClick={showGoal}>{creating?'Conferir trecho':'Usar como meta de execução'} <ArrowRight size={15}/></button>
       </div>}
+      {!!hiddenCount&&<div className="qty-hydro-hidden" role="status">
+        {hiddenCount===1?'1 objeto marcado fora do filtro.':hiddenCount+' objetos marcados fora do filtro.'}
+        <button type="button" onClick={()=>filterDiameter('')}>Mostrar todos</button>
+      </div>}
       {highlight && <div className="qty-focus">
-        <strong>{title(highlight,data)} · {decimal(highlight.quantity)} {group.unit}</strong>
+        <strong>{title(highlight,data)} · {measurement(highlight)}</strong>
+        <DrainageInfo row={highlight} data={data} full/>
         <span>{highlight.file} · R{highlight.item.source.revision||1} · ID {objectRef(highlight)}</span>
         {highlight.sharedWith && <span>Também próximo de {highlight.sharedWith}</span>}
       </div>}
       <div className="qty-heading">
-        <strong>{num(group.rows.length)} objetos</strong>
-        {viewing?<span className="qty-base-badge">Consulta do trecho</span>:<button type="button" disabled={(!eligible.length&&!selected.size)||busy} onClick={()=>changeSelection(occupied||selected.size===eligible.length?[]:eligible.map(r=>r.id))}>
-          {occupied||selected.size===eligible.length && eligible.length?'Limpar seleção':'Marcar disponíveis'}
+        <strong>{num(shown.length)} {shown.length===1?'objeto':'objetos'}</strong>
+        {viewing?<span className="qty-base-badge">Consulta do trecho</span>:<button type="button" disabled={(!eligible.length&&!clearVisible)||busy} onClick={()=>changeSelection(selectInView(selected,clearVisible?shown:eligible,clearVisible))}>
+          {clearVisible?(filter?'Desmarcar filtrados':'Limpar seleção'):(filter?'Marcar filtrados':'Marcar disponíveis')}
         </button>}
       </div>
       <div className="qty-items">
@@ -241,19 +293,20 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
             <label>
               {!viewing&&<input type="checkbox" checked={selected.has(row.id)} disabled={(!!owner&&!selected.has(row.id))||busy} onChange={()=>toggle(row.id)}/>}
               <span>{title(row,data)}
+                <DrainageInfo row={row} data={data}/>
                 <small>ID {objectRef(row)}{base?' · Neste trecho':owner?' · Já vinculado a '+owner.name:row.distanceMeters!=null?' · '+decimal(row.distanceMeters)+' m do trecho'+(row.sharedWith?' · compartilhado':''):''}</small>
               </span>
             </label>
-            <strong>{decimal(row.quantity)} {row.unit}</strong>
+            <strong>{measurement(row)}</strong>
             {!example && <button type="button" disabled={busy} title="Renomear objeto" aria-label={'Renomear objeto '+title(row,data)} onClick={()=>onAction({type:'renameCad',id:row.id,objectName:originalTitle(row)})}><Pencil size={15}/></button>}
             <button type="button" title="Destacar na planta" aria-label={'Destacar '+title(row,data)} aria-pressed={active===row.id} onClick={()=>highlightRow(active===row.id?'':row.id)}><Crosshair size={17}/></button>
           </div>;
         })}
       </div>
-      {group.rows.length>pageSize && <div className="qty-heading">
+      {shown.length>pageSize && <div className="qty-heading">
         <button type="button" aria-label="Página anterior" disabled={!page} onClick={()=>{setPage(page-1);setActive('');}}><ChevronLeft size={16}/></button>
-        <small>{page+1} de {Math.ceil(group.rows.length/pageSize)}</small>
-        <button type="button" aria-label="Próxima página" disabled={(page+1)*pageSize>=group.rows.length} onClick={()=>{setPage(page+1);setActive('');}}><ChevronRight size={16}/></button>
+        <small>{page+1} de {Math.ceil(shown.length/pageSize)}</small>
+        <button type="button" aria-label="Próxima página" disabled={(page+1)*pageSize>=shown.length} onClick={()=>{setPage(page+1);setActive('');}}><ChevronRight size={16}/></button>
       </div>}
     </div>
     <div className="qty-panel qty-result" ref={resultPanel}>
@@ -264,6 +317,8 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
         <strong>{picked.length?decimal(picked.reduce((n,r)=>n+r.quantity,0))+' '+group.unit:'—'}</strong>
         <span>{picked.length?'Geometria do trecho':'Marque os objetos na planta ou na lista.'}</span>
       </div>}
+      <DrainageSelection data={data} rows={picked}/>
+      {!!hiddenCount&&<p className="qty-alert">O total inclui {hiddenCount===1?'1 objeto marcado':hiddenCount+' objetos marcados'} fora do filtro de diâmetro.</p>}
       {success && <p className="qty-saved" role="status">{success}</p>}
       {creating && <div className="qty-create">
         <label>Nome do trecho<input name="sectionName" required maxLength={200} disabled={busy} placeholder="Ex. Acesso norte" value={name} onChange={e=>updateDraft('name',e.target.value)}/></label>
@@ -295,7 +350,8 @@ function Review({data,group,area,section,destinationsLabel,held,onAction,onSave,
         <strong>{result?decimal(result.target)+' '+result.unit:'—'}</strong>
         {result && (result.width||result.thickness||result.factor) && <span>{decimal(result.base)} {result.baseUnit}{result.width && ' × '+fields.width+' m'}{result.thickness && ' × '+fields.thickness+' m'}{result.factor && ' × '+fields.factor}</span>}
       </div>}
-      {group.rows[0].pair && <p className="qty-alert">Eixo estimado de duas linhas paralelas. Confira se são bordas do mesmo tubo. O diâmetro e a declividade dependem do projeto.</p>}
+      {group.rows[0].pair && <p className="qty-alert">Eixo estimado de duas linhas paralelas. Confira se são bordas do mesmo tubo. {!group.rows.some(drainage)&&'O diâmetro e a declividade dependem do projeto.'}</p>}
+      {group.unit==='m'&&group.rows.some(r=>Number.isFinite(drainage(r)?.lengthMeters))&&<p>A meta usa o comprimento medido em planta. A extensão indicada no projeto serve para conferência.</p>}
       {group.unit==='un' && group.rows[0].item.source.entityType==='INSERT' && <p className="qty-alert">Cada inserção de bloco vale uma ocorrência. Confira a função e o tipo de dispositivo.</p>}
       {group.kind==='Traçado de rede 2D' && <p className="qty-alert">Confirme que cada linha representa o eixo da rede e descarte bordas ou traços de símbolos.</p>}
       {group.kind.endsWith('a conferir')&&<p className="qty-alert">Confira a função dos objetos no desenho. A medida considera apenas a geometria selecionada em planta.</p>}
@@ -338,7 +394,7 @@ function SavedObjects({data,area,group,baseIds,highlightRow}) {
     </div>:<p>Este trecho ainda não tem objetos vinculados.</p>}
     {rows.length>0?<div className="qty-refs">
       {rows.map(row=><button key={row.id} type="button" onClick={()=>highlightRow(row.id)}>
-        <span>{title(row,data)}<small>ID {objectRef(row)} · {decimal(row.quantity)} {row.unit}</small></span>
+        <span>{title(row,data)}<DrainageInfo row={row} data={data}/><small>ID {objectRef(row)} · {measurement(row)}</small></span>
         <Crosshair size={16}/>
       </button>)}
     </div>:selection&&<p>Use “Realçar contorno” para localizar os objetos na camada de origem.</p>}
@@ -415,7 +471,8 @@ function Workspace({data,onSave,onAction,focusId,sourceRequest,example=false,def
     !category||(row.cadDiscipline||'outros')===category),[inventory,file,category]);
   const nearby=useMemo(()=>byProximity(data,section,sourceRows,located && radius?Number(radius):null),[data,section,sourceRows,located,radius]);
   const held=useMemo(()=>reservations(data,section?.id||area?.id,inventory.rows),[data,section,area,inventory]);
-  const groups=takeoffGroups(nearby).filter(g=>normalizeLayer(g.layer+' '+g.kind).includes(normalizeLayer(query)));
+  const groups=takeoffGroups(nearby).map(g=>({...g,descriptor:drainageGroup(g.rows)}))
+    .filter(g=>normalizeLayer(g.layer+' '+g.kind+' '+g.descriptor).includes(normalizeLayer(query)));
   if(!example)groups.sort((a,b)=>groupPriority(b)-groupPriority(a));
   const t=area?.selection;
   const canLocate=!!t&&!takeoffChanged({unit:t.unit,target:t.target,takeoff:t},inventory.rows);
@@ -509,8 +566,8 @@ function Workspace({data,onSave,onAction,focusId,sourceRequest,example=false,def
         <div className="qty-groups">
           {groups.map(g=><button type="button" key={g.key} aria-pressed={group.key===g.key} onClick={()=>{setZoomBase(false);setKey(g.key);}}>
             <small>{g.cadDiscipline&&sourceName(g.cadDiscipline)+' · '}{g.file} · R{g.rows[0].item.source.revision||1}</small>
-            <strong>{g.layer}</strong>
-            <span>{g.kind} · {g.rows.length}</span>
+            <strong>{g.descriptor||g.layer}</strong>
+            <span>{g.descriptor?g.layer:g.kind} · {g.rows.length}</span>
             <b>{decimal(g.total)} {g.unit}</b>
           </button>)}
         </div>

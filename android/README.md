@@ -1,4 +1,4 @@
-# Manny Obras 5.1.0 no Android
+# Manny Obras 5.2.0 no Android
 
 O aplicativo híbrido inclui a interface web compilada no APK. A conta, os empreendimentos e os anexos privados usam o projeto Supabase da compilação. É preciso ter internet para entrar, consultar e salvar na nuvem. Abra a mesma obra e toque em **Atualizar obra** para obter as mudanças salvas no outro aparelho. Enquanto o aplicativo estiver aberto, conclua o lançamento antes de alternar de dispositivo.
 
@@ -78,7 +78,7 @@ A distribuição **Manny Obras Campo** usa o pacote `br.com.evora.mannyobras.cam
 
 ## Compilação
 
-Use Linux com Bash 4+, Python 3, zip, JDK 17, Node.js compatível com o projeto e Android SDK com a plataforma 35 e Build Tools 35.1.0. No diretório raiz, defina `ANDROID_HOME`, `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente de compilação. Use somente a chave pública do mesmo projeto Supabase da versão web. Nunca inclua credenciais de servidor no cliente.
+Use Linux com Bash 4+, Python 3, zip, JDK 17, Node.js compatível com o projeto e Android SDK com a plataforma 35 e Build Tools 35.0.0. No diretório raiz, defina `ANDROID_HOME`, `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente de compilação. Use somente a chave pública do mesmo projeto Supabase da versão web. Nunca inclua credenciais de servidor no cliente.
 
 ```bash
 npm ci
@@ -91,8 +91,8 @@ O script copia a distribuição em uma pasta temporária, valida os tipos de arq
 Assine com a chave de distribuição mantida pela empresa. Informe o caminho em `KEYSTORE` e use a senha solicitada pelo assinador. Guarde a chave e a senha fora do repositório.
 
 ```bash
-tools="$ANDROID_HOME/build-tools/35.1.0"
-apk=/tmp/Manny-Obras-Campo-5.1.0.apk
+tools="$ANDROID_HOME/build-tools/35.0.0"
+apk=/tmp/Manny-Obras-Campo-5.2.0.apk
 "$tools/apksigner" sign --ks "$KEYSTORE" --out "$apk" /tmp/Manny-unsigned.apk
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/zipalign" -c 4 "$apk"
