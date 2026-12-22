@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {ArrowRight,Building2,Clock3,FolderOpen,LogIn,Plus,RefreshCw,RotateCcw,Search,Trash2} from 'lucide-react';
+import {ArrowRight,Camera,Building2,Clock3,FolderOpen,LogIn,Plus,RefreshCw,RotateCcw,Search,Trash2} from 'lucide-react';
 import './projects.css';
 
 const stamp=new Intl.DateTimeFormat('pt-BR',{
@@ -16,7 +16,8 @@ const count=(value,singular,plural)=>value==null||value===''?null:value+' '+(Num
 function ProjectRow({row,active,busy,onOpen,onTrash,onRestore}){
   const label=row.name+' · '+code(row);
   const details=[
-    row.location,count(row.file_count,'arquivo','arquivos'),count(row.section_count,'trecho','trechos')
+    row.location,...(Number(row.trial_version)===1?['Rede fictícia']:
+      [count(row.file_count,'arquivo','arquivos'),count(row.section_count,'trecho','trechos')])
   ].filter(Boolean).join(' · ');
   return <li className={'pj-item'+(active?' pj-current':'')}>
     <div className="pj-title">
@@ -33,6 +34,8 @@ function ProjectRow({row,active,busy,onOpen,onTrash,onRestore}){
     <div className="pj-actions">
       {row.deleted_at?<button type="button" className="btn secondary" disabled={busy} aria-label={'Restaurar '+label}
         onClick={()=>onRestore(row)}><RotateCcw size={15}/>Restaurar</button>:<>
+        {Number(row.trial_version)===1&&<button type="button" className="btn primary" disabled={busy}
+          onClick={()=>onOpen(row.id,'vision')}><Camera size={17}/>Testar na rua</button>}
         <button type="button" className="btn secondary" disabled={busy} aria-label={'Abrir '+label}
           onClick={()=>onOpen(row.id)}>Abrir<ArrowRight size={15}/></button>
         <button type="button" className="pj-remove" disabled={busy} aria-label={'Excluir '+label}

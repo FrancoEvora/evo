@@ -5,7 +5,7 @@ import {originalParts,uploadOriginal} from './cadFiles.js';
 
 const table='manny_projects';
 const fields='id,owner_id,name,revision,created_at,updated_at';
-const projection=fields+',location:data->>location,deleted_at:data->>deletedAt,file_count:data->summary->>files,section_count:data->summary->>sections';
+const projection=fields+',location:data->>location,deleted_at:data->>deletedAt,file_count:data->summary->>files,section_count:data->summary->>sections,trial_version:data->visionTrial->>version';
 const gone='A obra não foi encontrada nesta conta. Atualize a lista de empreendimentos.';
 const conflict='Existe uma revisão mais recente. Abra o empreendimento novamente antes de salvar. Seus dados não foram sobrescritos.';
 export class ProjectConflict extends Error{}
@@ -32,7 +32,7 @@ export function lastProject(rows,owner,storage){
 }
 export function summary(row){
  const {data,...rest}=row;
- return {...rest,location:data.location||'',deleted_at:data.deletedAt||null,file_count:data.files.length,section_count:areaCount(data)};
+ return {...rest,location:data.location||'',deleted_at:data.deletedAt||null,file_count:data.files.length,section_count:areaCount(data),trial_version:data.visionTrial?.version??null};
 }
 export function mergeProject(rows,row){
  return [summary(row),...rows.filter(p=>p.id!==row.id)].sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));

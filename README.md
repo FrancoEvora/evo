@@ -1,6 +1,16 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 5.4.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 5.5.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Teste de realidade aumentada na rua
+
+Em **Hoje** ou **Empreendimentos**, toque em **Testar na rua** no projeto fictício. A planta apresenta o traçado de referência e os dispositivos simulados. No tablet, autorize localização precisa e câmera. Fique parado na calçada e aponte ao longo da via. A cena é aproximada, em plano horizontal. O teste não serve para locação, escavação ou orientação de tráfego.
+
+O teste abre a câmera com uma posição recente (até 10 segundos), precisão reportada de até 15 m e distância de até 35 m do eixo. Sem rumo confiável, mire o centro da pista à distância sugerida e toque em **Alinhar aqui**. Use **Inverter sentido** se a direção estiver trocada. O alinhamento vale para uma posição fixa. Sem sensor de giro, mantenha a câmera parada. Use **Usar GPS** para retomar a atualização.
+
+**Simular sem GPS** exige escolha explícita e usa uma posição virtual no meio do eixo. Ao perder o GPS, a projeção de campo é interrompida. A câmera de teste não grava a posição, imagens nem medições. **Ver planta** encerra a sessão.
+
+O gerador em `scripts/streetTrialProject.js` recebe coordenadas geográficas (longitude, latitude), fonte, referência UTM e nomes do projeto privado. A versão do teste fica em `visionTrial.version`. Os elementos fictícios ficam separados dos serviços de execução. A seleção de trechos continua manual em Quantitativos. O endereço e as coordenadas de cada teste permanecem nos dados do projeto.
 
 ## Drenagem
 

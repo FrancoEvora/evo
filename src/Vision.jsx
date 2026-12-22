@@ -12,6 +12,8 @@ import {availableControls} from './visionControls.js';
 import {inspectPoint,preparePaths,paintFrame} from './visionFrame.js';
 import {readStill,screenRotation,stillFrame,useVisionDevice,visionPhoto} from './visionDevice.js';
 import {drawingSources,sourceLabel} from './drawingSources.js';
+import VisionStreet from './VisionStreet.jsx';
+import {trialScene} from './streetTrial.js';
 import VisionStation from './VisionStation.jsx';
 import VisionModes from './VisionModes.jsx';
 import {pointRequest,pointPath} from './visionPoint.js';
@@ -58,8 +60,8 @@ function Info({selection,data,onAction,log,allowed,camera}){
         <small>{quantityText(m.pending)} {s.unit} em conferência</small>
       </div>;
     })}
-    <button className="mv-action primary" onClick={log}><Flag/>{camera&&allowed?'Ocorrência com imagem':'Registrar ocorrência'}</button>
-    {camera&&allowed&&<small>Revise a imagem com a projeção antes de salvar no diário.</small>}
+    {!data.visionTrial&&<button className="mv-action primary" onClick={log}><Flag/>{camera&&allowed?'Ocorrência com imagem':'Registrar ocorrência'}</button>}
+    {!data.visionTrial&&camera&&allowed&&<small>Revise a imagem com a projeção antes de salvar no diário.</small>}
     {area&&<button className="mv-action" onClick={()=>onAction({type:'areaMap',areaId:area.id})}><MapIcon/>Ver trecho na planta</button>}
   </>;
 }
@@ -67,6 +69,9 @@ function Info({selection,data,onAction,log,allowed,camera}){
 export default function Vision(props){
   const [practice,setPractice]=useState(!!props.demoTest);
   const [initial,setInitial]=useState(()=>pointRequest(props.initial||{},props.pointTarget));
+  const model=useMemo(()=>trialScene(props.data),[props.data]);
+  if(model&&!initial.pointTarget&&!initial.navTarget&&!initial.areaId&&!initial.sectionId)
+    return <VisionStreet {...props} model={model}/>;
   if(!props.data.demo)return <VisionModes {...props} initial={initial} workspace={VisionWorkspace}/>;
   if(props.data.demo&&practice)return <VisionPractice data={props.data} initial={initial} dialogOpen={props.dialogOpen}
     onVision={sectionId=>{if(sectionId)setInitial({sectionId});setPractice(false);}}
@@ -370,6 +375,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   const title=mode==='guide'?chosen?.label||'Escolher traçado':modes[mode]+(fileId?' · '+(drawings.find(d=>d.fileId===fileId)?.name||'Desenho'):' · Todas as disciplinas');
   return <div className="mv mv-field" inert={dialogOpen||undefined} data-vision="" aria-label="Manny Vision">
     <header className="mv-header">
+      {data.visionTrial&&<b className="street-warning">Rede fictícia</b>}
       <button className="mv-icon" aria-label="Voltar à planta" onClick={()=>leave()}><ArrowLeft/></button>
       <div className="mv-brand"><img src="/icon.svg" alt=""/><span>Manny <b>Vision</b></span></div>
       <button className="mv-focus" disabled={aligning} aria-expanded={panel==='target'} onClick={()=>show(panel==='target'?null:'target')}>

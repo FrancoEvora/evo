@@ -194,7 +194,7 @@ export function inspectPoint(frame,tap){
   for(const object of objects){
     const check=(p,q)=>{
       const [px]=closest(tap,p,q);
-      if(px<dist||object.item.pointTarget&&px===dist){dist=px;selected=object.item;}
+      if(px<dist||(object.item.pointTarget||object.item.marker)&&px===dist){dist=px;selected=object.item;}
     };
     if(object.point)check(object.point,object.point);
     else for(const line of object.lines)check(...line);
@@ -248,9 +248,9 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestinati
     if(cover)continue;
     if(item.pointTarget&&point){if(showDestination)destination={point,item};continue;}
     const chosen=focus?.item?.id===item.id;
-    const sw=(chosen?4:item.kind==='lots'?1.5:2.5)*unit;
+    const sw=(chosen||item.trialKind==='pipe'?4:item.kind==='lots'?1.5:2.5)*unit;
     ctx.beginPath();
-    if(point)ctx.arc(...point,5*unit,0,2*Math.PI);
+    if(point)ctx.arc(...point,(item.marker?7:5)*unit,0,2*Math.PI);
     let length=0,anchor=point;
     for(const [[a,b],[c,d]] of lines){
       ctx.moveTo(a,b);ctx.lineTo(c,d);
@@ -262,7 +262,7 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestinati
     ctx.lineWidth=sw;ctx.strokeStyle=chosen?'#ffffff':item.color;
     if(item.dash)ctx.setLineDash([7*unit,5*unit]);
     ctx.stroke();ctx.setLineDash([]);
-    if(labels&&anchor&&(chosen||length>62*unit||point))tags.push({anchor,item,weight:chosen?Infinity:length});
+    if(labels&&anchor&&(chosen||point||!item.trialKind&&length>62*unit))tags.push({anchor,item,weight:chosen?Infinity:length});
   }
   ctx.globalAlpha=1;
   ctx.font='600 '+(12*unit)+'px system-ui';ctx.textBaseline='middle';

@@ -1,8 +1,12 @@
-# Manny Obras 5.4.0 no Android
+# Manny Obras 5.5.0 no Android
 
 O aplicativo híbrido inclui a interface web compilada no APK. A conta, os empreendimentos e os anexos privados usam o projeto Supabase da compilação. É preciso ter internet para entrar, consultar e salvar na nuvem. Abra a mesma obra e toque em **Atualizar obra** para obter as mudanças salvas no outro aparelho. Enquanto o aplicativo estiver aberto, conclua o lançamento antes de alternar de dispositivo.
 
 No Galaxy Tab S6, mantenha o Android System WebView atualizado. Abra o APK assinado para instalar. O Android pode solicitar permissão de instalação para o aplicativo que abriu o arquivo. Use a mesma conta da versão web. No diário, **Tirar foto** aciona a câmera do tablet e **Documento ou ART** abre o seletor do Android. A câmera precisa gerar um JPEG de até 10 MB. O seletor também aceita arquivos de provedores de armazenamento instalados. Os downloads pedem uma pasta de destino e as ordens de serviço usam o diálogo de impressão do sistema.
+
+## Teste de rua
+
+Em **Hoje** ou **Empreendimentos**, localize a obra fictícia e toque em **Testar na rua**. Autorize localização precisa e câmera. Na calçada, mantenha o tablet na horizontal e aponte ao longo da via. Se necessário, use **Ajustar à rua**, mire o centro da pista à distância sugerida e toque em **Alinhar aqui**. Pare no mesmo lugar durante o alinhamento. **Simular sem GPS** usa uma posição fixa fictícia. **Ver planta** fecha a câmera e encerra a leitura de sensores.
 
 ## Uso em campo
 
@@ -98,7 +102,7 @@ Assine com a chave de distribuição mantida pela empresa. Informe o caminho em 
 
 ```bash
 tools="$ANDROID_HOME/build-tools/35.0.0"
-apk=/tmp/Manny-Obras-Campo-5.4.0.apk
+apk=/tmp/Manny-Obras-Campo-5.5.0.apk
 "$tools/apksigner" sign --ks "$KEYSTORE" --out "$apk" /tmp/Manny-unsigned.apk
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/zipalign" -c 4 "$apk"

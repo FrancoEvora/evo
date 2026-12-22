@@ -16,7 +16,7 @@ export function canRotate(frame,live,pose){
 }
 const previewSize={width:1100,height:740};
 
-export default function VisionCanvas({data,device,paths,route,surroundings,mode,placing,frame,rotating,fit,pairs,active,editing,options,selection,scene,onTap,children,station,gpsReady,emptyText,onVisible}){
+export default function VisionCanvas({data,device,paths,route,surroundings,mode,placing,frame,rotating,fit,pairs,active,editing,options,selection,scene,onTap,children,station,gpsReady,emptyText,onVisible,trial=false}){
   const holder=useRef(),overlay=useRef(),still=useRef(),lastTouch=useRef(null);
   const {live,video,sensor,locating}=device;
   const fix=station||device.fix;
@@ -156,7 +156,7 @@ export default function VisionCanvas({data,device,paths,route,surroundings,mode,
     {route&&live&&!frame&&!placing&&(!relative||adjusted)&&<GuideHUD {...{route,fix}} pose={adjusted} manual={options.manual&&!relative}
       heading={options.heading} correction={station?0:correction+options.trim}/>}
     {station&&!placing&&<span className="mv-aim" aria-hidden="true">+</span>}
-    {message&&<div className="mv-toast" role="status">{message}</div>}
+    {message&&!trial&&<div className="mv-toast" role="status">{message}</div>}
     {children}
   </div>;
 }

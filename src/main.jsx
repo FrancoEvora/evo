@@ -22,6 +22,7 @@ const Diary=React.lazy(()=>import('./Diary.jsx'));
 const DiaryDialog=React.lazy(()=>import('./Diary.jsx').then(m=>({default:m.DiaryDialog})));
 const CadBatch=React.lazy(()=>import('./CadBatch'));
 import {mapLabels} from './sectionMap.js';
+import StreetTrialCard from './StreetTrialCard.jsx';
 import FieldMap from './FieldMap.jsx';
 import {OccurrenceList,OccurrenceDialog} from './Occurrences.jsx';
 import SectionAction from './SectionAction.jsx';
@@ -103,6 +104,8 @@ function App(){
  const currentUser=useRef(null),request=useRef(0),intent=useRef(null);
  const [loading,setLoading]=useState(false),[listError,setListError]=useState(''),[saveError,setSaveError]=useState('');
  const activeProjects=projects.filter(p=>!p.deleted_at);
+ const isTrial=!data.demo&&data.visionTrial?.version===1;
+ const trial=activeProjects.find(p=>Number(p.trial_version)===1);
  const checkUser=()=>{if(!user?.id||currentUser.current!==user.id)throw Error('A sessão mudou. Entre novamente e confira a última revisão.');};
  useEffect(()=>{
    currentUser.current=user?.id||null;
@@ -522,7 +525,7 @@ function App(){
     <OfflineCopies key={user.id} owner={user.id} auto={!!listError}/>
   </React.Suspense>}
   {view==='directory'&&<Projects projects={projects} activeId={row?.id} user={user} busy={loading||saving}
-    onOpen={id=>openProject(id,'projects')} onCreate={openCreateProject} onLogin={auth}
+    onOpen={(id,destination='projects')=>openProject(id,destination)} onCreate={openCreateProject} onLogin={auth}
     onTrash={project=>setDialog({type:'trash',project})} onRestore={project=>setDialog({type:'trash',project,restore:true})}
     onReload={()=>loadProjects()} error={listError}/>}
   {view==='overview'&&<Operations key={row?.id||'demo'} data={active} {...{onAction,background}}/>}
@@ -535,7 +538,10 @@ function App(){
   {view==='budget'&&<React.Suspense fallback={<div className="project-info" role="status">Calculando estimativas…</div>}>
     <AreaBudget onPricesPending={setPendingPrices} key={row?.id||'demo'} {...viewProps}/>
   </React.Suspense>}
-  {view==='order'&&<>
+  {isTrial&&['order','projects','map'].includes(view)&&<StreetTrialCard {...{data,onAction}} compact={view==='map'} preview={view==='order'}/>}
+  {view==='order'&&!isTrial&&<>
+    {trial&&<div className="street-quick"><span><ScanLine size={20}/>{trial.name}</span>
+      <button className="btn primary" onClick={()=>openProject(trial.id,'vision')} disabled={loading||saving}>Testar na rua</button></div>}
     <Today data={active} day={workDay} onAction={onAction} login={!user&&cloud?auth:null}/>
     <FieldOrder key={row?.id||'demo'} data={active} date={workDay} sectionId={sourceRequest?.sectionId} areaId={sourceRequest?.areaId} onDateChange={v=>{setSourceRequest(null);setWorkDay(v);}} onAction={onAction}/>
   </>}
@@ -563,7 +569,7 @@ function App(){
    restore={()=>backupRef.current.click()} guide={()=>setDialog({type:'cad-guide'})}
    read={doc=>useOriginal(doc,true)} download={doc=>useOriginal(doc)} aps={file=>setDialog({type:'aps',file})}
    define={()=>go('define')} openMap={()=>go('map')} measure={()=>go('takeoff')}/>}
- <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 5.4.0</span></footer>
+ <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 5.5.0</span></footer>
  </main></div>
  {view!=='vision'&&<FieldNav view={view} go={navigate} menu={()=>setMenu(true)}/>}
  <input type="file" ref={cadRef} className="hidden" multiple accept=".dwg,.xml,.landxml,.dxf" onChange={e=>importFile(e,'cad')}/>
