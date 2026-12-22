@@ -1,3 +1,4 @@
+import {NetworkProvider} from './NetworkPicker.jsx';
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Boxes,PlayCircle,ScanSearch,ScanLine,HardHat,Package,Wallet,FolderOpen,Plus,Upload,Check,AlertTriangle,LogIn,X,PenLine,CheckCircle2,TrendingUp,Layers,Shapes,ShieldCheck,Loader2,Receipt,SlidersHorizontal} from 'lucide-react';
@@ -317,7 +318,7 @@ function App(){
    else{intent.current=draft;setDialog({type:'auth'});}
  }
  function go(v,refresh=true){setSourceRequest(null);setGeoFocus(null);if(refresh&&v==='directory'&&user&&!lock.current)loadProjects();focus(null);filterPlan('Todos');openDay(undefined);setDrawRequest(0);setView(v);setMenu(false);setScope('Todos');setDiscipline('Todas');setDiarySection(null);setDiaryFilter('Todos');if(v==='order'&&!['map','sheets','model','vision'].includes(view))setWorkDay(today());window.scrollTo(0,0);}
- function onAction({type,id,pointTarget,navTarget,resetField,fileId,otherFileId,tab,recordTab,sectionId,areaId,predecessorId,commitmentId,demoTest,filter,team,day,discipline:category,objectName,geo,comparison,vision}){
+ function onAction({type,id,pointTarget,navTarget,networkPreview,resetField,fileId,otherFileId,tab,recordTab,sectionId,areaId,predecessorId,commitmentId,demoTest,filter,team,day,discipline:category,objectName,geo,comparison,vision}){
    if(keepDrafts())return;
    if(type==='vdc'){
      go('vdc');setSourceRequest({tab,recordTab,sectionId,areaId,fileId,day});return;
@@ -337,7 +338,7 @@ function App(){
      const dest=fieldSelection(areas,target,source);
      const service=dest.sectionId||dest.areaId||null;
      go(type==='areaMap'?'map':type);setSelected(service);setFieldFile(source);focus(service);
-     setSourceRequest({fileId:dest.fileId,sectionId:dest.sectionId,areaId:dest.areaId,navTarget,pointTarget,demoTest:!!data.demo&&demoTest});return;
+     setSourceRequest({fileId:dest.fileId,sectionId:dest.sectionId,areaId:dest.areaId,navTarget,pointTarget,networkPreview,demoTest:!!data.demo&&demoTest});return;
    }
    if(type==='clashes'||type==='timeline'){go(type);setSourceRequest({fileId,otherFileId,areaId,sectionId,day,discipline:category});return;}
    if(type==='takeoffFile'){go('define');setSourceRequest({fileId,discipline:category});return;}
@@ -481,7 +482,7 @@ function App(){
    <optgroup label="Ruas / setores">{[...new Set(services.map(s=>s.street).filter(Boolean))].map(st=><option key={st} value={'street:'+st}>{st}</option>)}</optgroup>
  </select>;
 
- return <div className="app-shell">
+ return <NetworkProvider data={data} key={row?.id||'demo'} project={row?.id||'demo'}><div className="app-shell">
   {view!=='vision'&&<Sidebar {...{data,view,menu,setMenu,user,auth}} go={navigate}/>}
  <div className="main-shell">
    {view!=='vision'&&<Topbar pending={hasDrafts} {...{row,view,openProject,user,saving,auth}} create={openCreateProject} projectList={activeProjects} loading={loading} error={saveError} onSave={manualSave} toggle={()=>setMenu(!menu)}/>}
@@ -569,7 +570,7 @@ function App(){
    restore={()=>backupRef.current.click()} guide={()=>setDialog({type:'cad-guide'})}
    read={doc=>useOriginal(doc,true)} download={doc=>useOriginal(doc)} aps={file=>setDialog({type:'aps',file})}
    define={()=>go('define')} openMap={()=>go('map')} measure={()=>go('takeoff')}/>}
- <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 5.5.0</span></footer>
+ <footer className="app-footer"><span><img alt="" src="/icon.svg" width="21" height="21"/>Manny Obras <i/> Évora Urbanismo</span><span>{data.demo?'Dados ilustrativos · Salvos neste navegador':'Gestão de obras'} · 5.6.0</span></footer>
  </main></div>
  {view!=='vision'&&<FieldNav view={view} go={navigate} menu={()=>setMenu(true)}/>}
  <input type="file" ref={cadRef} className="hidden" multiple accept=".dwg,.xml,.landxml,.dxf" onChange={e=>importFile(e,'cad')}/>
@@ -603,6 +604,6 @@ function App(){
 
  {dialog?.type==='trace'&&data.sections.find(x=>x.id===dialog.id)&&<GeometryEditor data={data} section={data.sections.find(x=>x.id===dialog.id)} background={background} onSave={async(next,action)=>{await save(next,action);notify('Traçado salvo. Medições, recursos e custos preservados.');}} onClose={()=>setDialog(null)}/>}
  {toast&&<div role="status" className={`toast ${toast.error?'error':''}`}>{toast.error?<AlertTriangle size={19}/>:<CheckCircle2 size={19}/>}<span>{toast.message}</span><button aria-label="Fechar aviso" onClick={()=>setToast(null)}><X size={16}/></button></div>}
- </div>;
+ </div></NetworkProvider>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

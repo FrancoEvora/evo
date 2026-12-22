@@ -1,3 +1,5 @@
+import {networkKinds} from './networks.js';
+
 // Ground-space clipping before perspective division. This lets a pipe that
 // crosses the camera plane be drawn without connecting it across the sky.
 export function preparePaths(layers){
@@ -217,23 +219,49 @@ export function inspectPoint(frame,tap){
   return {ground,item:selected,offset,nearest,px:dist};
 }
 
-function tag(ctx,[u,v],name,color,unit,width,height,occupied){
+function tag(ctx,[u,v],name,color,unit,width,height,occupied,marker=false){
   const text=name.length>35?name.slice(0,33)+'…':name;
   const w=ctx.measureText(text).width+15*unit,h=23*unit;
-  const x=Math.min(width-w-3,Math.max(3,u-w/2)),y=Math.min(height-h-2,Math.max(2,v-h-7*unit));
-  if(w>width||occupied.some(([l,t,r,b])=>x<=r&&x+w>=l&&y<=b&&y+h>=t))return;
+  if(w>width)return;
+  const x=Math.min(width-w-3,Math.max(3,u-w/2));
+  const positions=marker?[v-h-12*unit,v+12*unit]:[Math.min(height-h-2,Math.max(2,v-h-7*unit))];
+  const y=positions.find(y=>y>=2&&y+h<=height-2&&!occupied.some(([l,t,r,b])=>x<=r&&x+w>=l&&y<=b&&y+h>=t));
+  if(y==null)return;
   occupied.push([x-4,y-3,x+w+4,y+h+3]);
   ctx.fillStyle='rgba(6,21,32,.88)';ctx.fillRect(x,y,w,h);
   ctx.fillStyle=color;ctx.fillRect(x,y,3*unit,h);
   ctx.fillStyle='white';ctx.fillText(text,x+8*unit,y+h/2);
 }
 
+// A screen-space highlight across the projected stroke. No elevation, depth,
+// pipe diameter or order at a crossing can be inferred from its appearance.
+function tubeLight(ctx,lines,sw,remaining){
+  for(const [[x,y],[u,v]] of lines){
+    if(!remaining)break;
+    const dx=u-x,dy=v-y,length=Math.hypot(dx,dy);
+    if(length<sw)continue;
+    // Illuminate from the top left regardless of the CAD digitizing direction.
+    const k=(dx>dy||dx===dy&&dx>0?1:-1)*sw/(2*length),a=-dy*k,b=dx*k;
+    const shine=ctx.createLinearGradient(x-a,y-b,x+a,y+b);
+    shine.addColorStop(0,'rgba(0,15,30,.39)');
+    shine.addColorStop(.16,'rgba(255,255,255,0)');
+    shine.addColorStop(.29,'rgba(255,255,255,.72)');
+    shine.addColorStop(.44,'rgba(255,255,255,0)');
+    shine.addColorStop(.62,'rgba(0,15,30,0)');
+    shine.addColorStop(1,'rgba(0,15,30,.62)');
+    ctx.strokeStyle=shine;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
+    remaining--;
+  }
+  return remaining;
+}
+
 // Canvas coordinates are always raw image pixels. Unit only affects styling.
-export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestination=true,focus=null,pairs=[],active=null,hull}={}){
+export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestination=true,focus=null,pairs=[],active=null,hull,tubes=false}={}){
   const {objects,width,height,h}=frame;
   ctx.save();ctx.clearRect(0,0,width,height);
   ctx.lineJoin='round';ctx.lineCap='round';ctx.globalAlpha=opacity;
-  const tags=[];
+  const tags=[],markers=[];
   const covered=objects.find(obj=>obj.cover);
   if(covered){
     const {cover,item}=covered;
@@ -243,14 +271,20 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestinati
     ctx.fillStyle=item.color;ctx.globalAlpha=.18*opacity;ctx.fill();ctx.globalAlpha=opacity;
     if(labels)tags.push({anchor:cover.anchor,item,weight:0});
   }
-  let destination;
+  const strokeUnit=unit*Math.min(1,Math.max(.68,width/(unit*650)));
+  // Cap the additional work per camera frame on dense drawings. All strokes
+  // are still painted and selectable even when the highlight budget runs out.
+  let destination,lights=192;
   for(const {item,lines,point,cover} of objects){
     if(cover)continue;
     if(item.pointTarget&&point){if(showDestination)destination={point,item};continue;}
     const chosen=focus?.item?.id===item.id;
-    const sw=(chosen||item.trialKind==='pipe'?4:item.kind==='lots'?1.5:2.5)*unit;
+    const tube=tubes&&!point&&!item.closed&&networkKinds.has(item.kind);
+    const node=tubes&&point&&item.trialKind==='node';
+    const sw=tube?(item.trialKind==='pipe'?12:item.trialKind==='utility'?9:item.pipe?8:6)*strokeUnit:
+      (chosen||item.trialKind==='pipe'?4:item.kind==='lots'?1.5:2.5)*unit;
     ctx.beginPath();
-    if(point)ctx.arc(...point,(item.marker?7:5)*unit,0,2*Math.PI);
+    if(point)ctx.arc(...point,node?6*strokeUnit:(item.marker?7:5)*unit,0,2*Math.PI);
     let length=0,anchor=point;
     for(const [[a,b],[c,d]] of lines){
       ctx.moveTo(a,b);ctx.lineTo(c,d);
@@ -258,11 +292,28 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestinati
       if(len>length){anchor=[(a+c)/2,(b+d)/2];length=len;}
     }
     if(point){ctx.fillStyle=item.color;ctx.fill();}
-    ctx.lineWidth=sw+2*unit;ctx.strokeStyle='rgba(3,15,25,.7)';ctx.stroke();
-    ctx.lineWidth=sw;ctx.strokeStyle=chosen?'#ffffff':item.color;
-    if(item.dash)ctx.setLineDash([7*unit,5*unit]);
-    ctx.stroke();ctx.setLineDash([]);
-    if(labels&&anchor&&(chosen||point||!item.trialKind&&length>62*unit))tags.push({anchor,item,weight:chosen?Infinity:length});
+    if(tube&&chosen){
+      ctx.lineWidth=sw+6*unit;ctx.strokeStyle='white';ctx.stroke();
+    }
+    ctx.lineWidth=sw+(tube?2.8:2)*unit;ctx.strokeStyle=tube?'rgba(3,15,25,.87)':'rgba(3,15,25,.7)';ctx.stroke();
+    ctx.lineWidth=sw;ctx.strokeStyle=chosen&&!tube?'#ffffff':item.color;
+    if(item.dash)ctx.setLineDash(tube?[8*unit,sw+3*unit]:[7*unit,5*unit]);
+    ctx.stroke();
+    if(tube&&lights&&ctx.createLinearGradient)lights=tubeLight(ctx,lines,sw,lights);
+    ctx.setLineDash([]);
+    if(node){
+      ctx.beginPath();ctx.arc(...point,2.8*strokeUnit,0,2*Math.PI);
+      ctx.fillStyle='#0a2333';ctx.fill();
+    }
+    if(labels&&anchor&&(chosen||point||!item.trialKind&&length>62*unit)){
+      if(point&&item.marker){
+        // Several utilities may converge near the horizon. Reserve the
+        // actual device symbols before placing any of the optional labels.
+        const [x,y]=point,r=9*unit;
+        markers.push([x-r,y-r,x+r,y+r]);
+      }
+      tags.push({anchor,item,weight:chosen?Infinity:length});
+    }
   }
   ctx.globalAlpha=1;
   ctx.font='600 '+(12*unit)+'px system-ui';ctx.textBaseline='middle';
@@ -281,9 +332,12 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestinati
     const name=ctx.measureText(item.label).width+16*unit>width?item.pointTarget.label:item.label;
     tag(ctx,[x,y+(y<47*unit?48:-11)*unit],name,color,unit,width,height,occupied);
   }
+  occupied.push(...markers);
   for(const {anchor,item} of tags.sort((a,b)=>b.weight-a.weight).slice(0,60)){
-    tag(ctx,anchor,item.status?item.label+' · '+item.status:item.label,item.color,unit,width,height,occupied);
-    if(occupied.length>=7)break;
+    const name=item.trialKind==='node'?item.label.split(' · ')[0].split(' ').at(-1):
+      item.trialKind==='utility'?item.label.split(' · ')[0]:item.label;
+    tag(ctx,anchor,item.status?name+' · '+item.status:name,item.color,unit,width,height,occupied,item.marker);
+    if(occupied.length>=7+markers.length)break;
   }
   if(hull&&h){
     ctx.beginPath();

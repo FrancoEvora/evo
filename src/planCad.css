@@ -29,3 +29,32 @@
   .cad-tools .cad-toggle{font-size:11px;padding:8px;gap:5px}
 }
 @media print{.plan-canvas .cad-tools,.plan-canvas .cad-popover{display:none}}
+.plan-canvas.net-plan{container-type:inline-size}
+.plan-canvas.net-plan .cad-tools{gap:7px}
+.net-plan .cad-tools button.cad-toggle{min-height:41px;border-radius:9px}
+.plan-canvas.net-plan .cad-popover{top:65px;max-height:calc(100% - 75px)}
+.plan-canvas.street-plan{background:#e9f0e8}
+.street-plan>svg>rect:first-of-type{fill:#e9f0e8}
+.street-plan .map-footnote{font-size:10px;font-weight:600;color:#435951;bottom:6px;background:#e9f0e8d9;padding:1px 4px}
+.plan-canvas .cad-network-key{width:max-content;max-width:calc(100% - 16px);justify-content:center;flex-wrap:wrap;gap:6px 14px;pointer-events:none;font-size:12px;font-weight:650;padding:9px 14px;border-radius:9px}
+.plan-canvas.net-plan .cad-network-key i{width:15px;height:5px;border-radius:6px}
+.plan-canvas.street-plan .cad-network-key{height:max-content;inset:70px 18px auto auto;transform:none;flex-direction:column;gap:8px;padding:12px 14px}
+@container(max-width:670px){
+ .net-plan .cad-tools button.net-trigger{padding:7px 8px;gap:4px;font-size:12px}
+ .net-plan .cad-tools button.net-trigger b{padding:2px 4px}
+ .plan-canvas .cad-network-key{gap:5px 9px;font-size:11px;padding:8px 10px}
+ .plan-canvas.net-plan .cad-network-key i{width:10px;height:4px}
+}
+@container(max-width:455px){
+ .net-plan .map-top{top:10px;left:8px;right:8px}
+ .net-plan .cad-tools .cad-more span{display:none}
+ .net-plan .cad-tools button.cad-toggle{min-width:40px;justify-content:center}
+ .plan-canvas.net-plan .cad-tools{gap:5px}
+ .plan-canvas .cad-network-key{font-size:10px;gap:4px 8px;padding:8px}
+ .plan-canvas.street-plan .cad-network-key{inset:60px 8px auto auto;gap:6px;font-size:11px}
+}
+@container(max-width:365px){
+ .net-plan .cad-tools button.dn-switch svg,.net-plan .cad-tools button.net-trigger svg{display:none}
+ .net-plan .cad-tools button.cad-toggle{padding:8px 6px;font-size:11px}
+ .plan-canvas .cad-network-key{max-width:270px}
+}

@@ -1,3 +1,4 @@
+import {networkKind,networkKinds,networkStyles,inForce} from './networks.js';
 import {drawingAreas,drawingGeometry} from './drawingSources.js';
 import {planToMeters} from './geoReference.js';
 import {metricPlan} from './geoRecords.js';
@@ -15,35 +16,20 @@ export const visionKindLabels={
   roads:'Eixos viários',viario:'Eixos a conferir',pavimentacao:'Pavimentação',
   lots:'Lotes',quadra:'Quadras',urbanismo:'Urbanismo',institucional:'Áreas institucionais',
   verde:'Áreas verdes',sinalizacao:'Sinalização',terraplanagem:'Terraplenagem',
-  agua:'Água',esgoto:'Esgoto',drenagem:'Drenagem',energia:'Energia',rede:'Redes',
+  ...Object.fromEntries(Object.entries(networkStyles).map(([k,v])=>[k,v.label])),
   outros:'Outras referências',trecho:'Trechos'
 };
 const colors={
   roads:'#42eaff',viario:'#8be7ff',pavimentacao:'#ffdc53',lots:'#fff6c7',quadra:'#ffad66',
   urbanismo:'#96ffdd',institucional:'#ffb89b',verde:'#82ff9c',sinalizacao:'#ffab37',
-  terraplanagem:'#ef9f74',agua:'#5eeaff',esgoto:'#ff91db',drenagem:'#60aaff',
-  energia:'#ffe046',rede:'#c3abff',outros:'#dce9f6',trecho:'#56f4c8'
+  terraplanagem:'#ef9f74',...Object.fromEntries(Object.entries(networkStyles).map(([k,v])=>[k,v.bright])),
+  outros:'#dce9f6',trecho:'#56f4c8'
 };
 export const visionStatusColors={
   'Concluído':'#47ee97','Pendente':'#ffda4a','Sem serviço':'#ffda4a',
   'Bloqueado':'#ff5959','Em atraso':'#ff5959'
 };
-const networkKinds=new Set(['agua','esgoto','drenagem','energia','rede']);
-const networks=new Map([['storm','drenagem'],['sanitary','esgoto'],['water','agua']]);
 const eps=1e-7;
-
-function inForce(data) {
-  const sources=new Map((data.cadSources||[]).filter(s=>s.fileId).map(s=>[s.fileId,s]));
-  const retired=new Set((data.files||[]).filter(f=>f.cadImport?.supersededBy).map(f=>f.id));
-  return ({source})=>{
-    if(!source)return true;
-    const origin=sources.get(source.fileId);
-    return !(source.supersededBy||origin?.supersededBy||retired.has(source.fileId)||
-      source.classification?.role==='ignore'||
-      (source.revision!=null&&origin?.revision!=null&&origin.revision!==source.revision)||
-      (source.sha256&&origin?.sha256&&origin.sha256!==source.sha256));
-  };
-}
 
 function cadPaths(data,mode,represented) {
   const isCurrent=inForce(data),seen=new Set();
@@ -52,13 +38,8 @@ function cadPaths(data,mode,represented) {
   const {entries}=planCatalog(networksOnly?[]:visible(data.roads),networksOnly?[]:visible(data.lots),visible(data.cadDetails));
   const paths=[];
   for(const {item,kind:category,layer} of entries){
-    const {source,semantic,properties}=item;
-    const native=['pipe','structure'].includes(source?.sourceType);
-    let kind=category;
-    // A support outline in a utility drawing is not a utility. Require the
-    // individual object's classification or a native network entity.
-    if(native&&!networkKinds.has(semantic))kind=networks.get(properties?.networkType)||'rede';
-    else if(networkKinds.has(kind)&&!networkKinds.has(semantic))kind='outros';
+    const {source,properties}=item;
+    const kind=networkKind(item)||(networkKinds.has(category)?'outros':category);
     if(networksOnly){
       if(!networkKinds.has(kind))continue;
       const name=normalizeLayer([layer,item.name,properties?.block].filter(Boolean).join(' '));
@@ -190,34 +171,42 @@ function areaPaths(data,mode,represented,{discipline='Todas',asOf=today(),fileId
   return paths;
 }
 
+// Two verified outlines of a single annotated pipe must not look like
+// two parallel pipes in the camera. Only consolidate complete valid pairs.
+function pairedDrains(data,represented){
+  const pipes=[];
+  const current=inForce(data);
+  const entries=(data.cadDetails||[]).filter(item=>item.drainage&&current(item)).map(item=>({item}));
+  for(const record of drainRecords(entries)){
+    const {d,file,entry,indices}=record;
+    if(d.kind!=='TUBO'||!d.pairId||indices.length!==2||d.conflict||
+       !indices.every(i=>entries[i].item.points.length===2))continue;
+    const endpoints=drainPoints(data,record);
+    if(endpoints.length!==2)continue;
+    for(const i of indices)represented.add(entries[i].item.points);
+    const label=[d.label,drainSize(d),[d.from,d.to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ');
+    pipes.push({id:pipeGuideId(record),fileId:file,kind:'drenagem',kindLabel:'Tubulação',
+      color:colors.drenagem,dash:true,label,layer:entry.item.source.layer,pipe:true,
+      quantities:recordManilha(record,data),points:endpoints.map(e=>e.xy)});
+  }
+  return pipes;
+}
+
 // Build once per revision/filter, not inside a camera animation frame.
 // Always return horizontal coordinates in the project's own metric frame.
 export function visionLayers(data,mode='project',options={}){
   if(!metricPlan(data))return [];
   data=drawingGeometry(data,options.fileId);
   const represented=new Set();
-  if(mode==='project'||mode==='underground')return cadPaths(data,mode,represented);
+  const axes=options.pipeAxes&&['project','inspection','underground'].includes(mode)?pairedDrains(data,represented):[];
+  if(mode==='project'||mode==='underground')return [...axes,...cadPaths(data,mode,represented)];
   if(mode==='guide'){
     const areas=areaPaths(data,mode,represented,options);
-    const pipes=[];
-    const current=inForce(data);
-    const entries=(data.cadDetails||[]).filter(item=>item.drainage&&current(item)).map(item=>({item}));
-    for(const record of drainRecords(entries)){
-      const {d,file,entry,indices}=record;
-      if(d.kind!=='TUBO'||!d.pairId||indices.length!==2||d.conflict||
-         !indices.every(i=>entries[i].item.points.length===2))continue;
-      const endpoints=drainPoints(data,record);
-      if(endpoints.length!==2)continue;
-      for(const i of indices)represented.add(entries[i].item.points);
-      const label=[d.label,drainSize(d),[d.from,d.to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ');
-      pipes.push({id:pipeGuideId(record),fileId:file,kind:'drenagem',kindLabel:'Tubulação',
-        color:'#59ffda',dash:true,label,layer:entry.item.source.layer,pipe:true,
-        quantities:recordManilha(record,data),points:endpoints.map(e=>e.xy)});
-    }
+    const pipes=pairedDrains(data,represented);
     const axes=cadPaths(data,mode,represented).filter(p=>networkKinds.has(p.kind)||['roads','viario','pavimentacao'].includes(p.kind));
     return [...areas,...pipes,...axes];
   }
   if(mode!=='planning'&&mode!=='inspection')return [];
   const areas=areaPaths(data,mode,represented,options);
-  return mode==='planning'?areas:[...cadPaths(data,mode,represented),...areas];
+  return mode==='planning'?areas:[...axes,...cadPaths(data,mode,represented),...areas];
 }

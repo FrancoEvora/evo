@@ -1,3 +1,7 @@
+import {NetworkPicker,useNetworks} from './NetworkPicker.jsx';
+import {pathShown,networkKinds} from './networks.js';
+import {visionLayers} from './visionLayers.js';
+import {preparePaths} from './visionFrame.js';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ArrowLeft,ArrowLeftRight,Pause,Play,Camera,ChevronLeft,ChevronRight,Crosshair,Focus,Image,Rotate3D,ScanLine,X} from 'lucide-react';
 import {num,sectionMetrics,quantityText} from './model.js';
@@ -48,7 +52,7 @@ export function PracticeView({device,route,path,turn,anchor,resetAnchor,hit,insp
       lastPose=pose;
       try{
         const result=practiceView(route,{width,height,fov,turn,anchor:anchor?.pose,pose,context});
-        paintFrame(ctx,result,{unit:1/scale,labels:false,focus:hit});
+        paintFrame(ctx,result,{tubes:true,unit:1/scale,labels:false,focus:hit});
         paintRibbon(ctx,path,result);
         scene.current=result;
         const visible=result.objects.some(o=>o.item.id===path.item.id&&(o.lines.length||o.point));
@@ -91,7 +95,10 @@ export function PracticeView({device,route,path,turn,anchor,resetAnchor,hit,insp
 }
 
 export default function VisionPractice({data,initial,dialogOpen,onLeave,onVision}){
-  const routes=useMemo(()=>practiceRoutes(data),[data]);
+  const {show}=useNetworks();
+  const all=useMemo(()=>practiceRoutes(data),[data]);
+  const routes=useMemo(()=>all.filter(({item})=>pathShown(item,show)),[all,show]);
+  const context=useMemo(()=>preparePaths(visionLayers(data,'project').filter(p=>networkKinds.has(p.kind)&&show(p.kind))),[data,show]);
   const [id,choose]=useState(''),[turn,pan]=useState(0),[hit,inspect]=useState(null);
   const [message,report]=useState(''),[anchor,track]=useState(null);
   const device=useVisionDevice(data,report);
@@ -129,7 +136,7 @@ export default function VisionPractice({data,initial,dialogOpen,onLeave,onVision
     device.close();action(route?.item.serviceId);
   }
   useEffect(()=>{
-    const escape=e=>{if(e.key==='Escape'&&!dialogOpen)leave(onLeave);};
+    const escape=e=>{if(e.key==='Escape'&&!dialogOpen&&!document.querySelector('dialog[open]'))leave(onLeave);};
     window.addEventListener('keydown',escape);
     return ()=>window.removeEventListener('keydown',escape);
   });
@@ -139,6 +146,7 @@ export default function VisionPractice({data,initial,dialogOpen,onLeave,onVision
       <button className="mv-icon" aria-label="Voltar à planta" onClick={()=>leave(onLeave)}><ArrowLeft/></button>
       <div className="mv-brand"><img src="/icon.svg" alt=""/><span>Manny <b>Vision</b></span></div>
       <span className="mv-project">Teste de realidade aumentada</span>
+      <NetworkPicker onOpen={()=>{play(false);inspect(null);}} onChange={()=>{flip(false);relocate();}}/>
       <div className="mv-source"><i className={live?'on':''}/>{live?'Câmera ao vivo':'Cenário virtual'}</div>
       <button className="mv-icon" aria-label="Fechar teste" onClick={()=>leave(onVision)}><X/></button>
     </header>
@@ -151,7 +159,7 @@ export default function VisionPractice({data,initial,dialogOpen,onLeave,onVision
           adjust();if(live||busy)device.close();else device.open(false);
         }}>{live?<><Image/>Usar cenário</>:busy?<><X/>Cancelar</>:<><Camera/>Usar câmera</>}</button>
       </div>
-      <PracticeView {...{device,route,path,turn,anchor,resetAnchor,hit}} inspect={value=>{play(false);inspect(value);}}/>
+      <PracticeView {...{device,route,path,turn,anchor,resetAnchor,hit,context}} inspect={value=>{play(false);inspect(value);}}/>
       <div className="mv-route mv-walk">
         <button className="mv-play" onClick={()=>{
           if(ended)seek(0);adjust();play(ended||!playing);

@@ -73,3 +73,26 @@
   .street-about h3{font-size:17px}
   .street-about .street-key{justify-content:flex-start;font-size:12px;margin:10px 0}
 }
+.street-head .net-trigger{flex-shrink:0}
+.street-head .street-title{flex:1}
+.street-controls .net-legend{max-width:480px}
+@media(max-width:620px){
+ .street-head{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"title title title" "back gps layers";padding:6px 8px 8px}
+ .street-head .street-title{grid-area:title;display:flex;gap:7px;align-items:center;justify-content:center}
+ .street-head .street-title b{white-space:nowrap}.street-head .street-title span{font-size:11px}
+ .street-head strong{grid-area:gps;justify-self:center;max-width:100%;font-size:11px;padding:6px}
+ .street-head .net-trigger{grid-area:layers}
+ .street-head button,.street-head button.net-trigger{min-height:39px}
+ .street-controls .net-legend{width:100%;font-size:11px;gap:4px 10px}
+}
+@media(max-height:490px){.street-controls .net-legend{max-width:44%;gap:3px 10px;font-size:11px}}
+.street-about .net-legend{margin:15px 0;justify-content:flex-start}
+.street-about .net-trigger{margin-top:10px;border-color:#4c877f;background:#164f4a;color:#9afbe3}
+.mv-street button.street-virtual{display:flex;gap:6px;align-items:center;background:transparent;color:#a6f6e1;font-weight:650;border:0;font-size:14px;padding:9px;margin:0 auto}
+.street-simulation canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.street-simulation .street-camera{grid-area:gps}
+.street-distance{margin:4px auto 0 auto;display:flex;align-items:center;gap:12px;max-width:720px;font-size:13px;font-weight:600}
+.street-distance input{flex:1;height:34px;min-width:40px;cursor:pointer;accent-color:#84f8d3}
+.street-distance output{color:#98ffdb;width:52px;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:360px){.street-simulation .street-head button{font-size:11px;gap:3px;padding:6px}}
+@media(max-height:490px){.street-distance{margin:0 auto}.street-distance input{height:26px}.mv-street button.street-virtual{padding:5px}}

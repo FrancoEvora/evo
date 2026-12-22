@@ -1,6 +1,16 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 5.5.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 5.6.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Redes na planta e na câmera
+
+Em **Obra → Planta**, mantenha **Todos os projetos** para comparar arquivos da mesma obra. Toque em **Redes** e marque as redes que quer ver. Use **Isolar** para deixar uma única rede e marque uma segunda para comparar os traçados. **Ocultar todas** mantém a base viária e um eventual destino de navegação. **Mostrar todas** reativa as redes disponíveis.
+
+O mesmo botão aparece no **Guia AR**. A escolha por rede é local e vale para a obra neste aparelho. Se houver um projeto em foco, use **Ver todos os projetos** no painel para sair do filtro de arquivo. As subcamadas CAD e as opções de exibição do guia continuam específicas de cada vista.
+
+No empreendimento fictício, abra **Hoje → Simular redes**. Arraste **Posição na via** para percorrer o cenário sem pedir câmera ou GPS. Toque nos tubos e nos dispositivos. Para ver a estimativa de manilhas, escolha uma ligação azul de drenagem entre dois poços. Use **Ver planta** ou **Usar câmera** para comparar a mesma seleção. As redes de água, esgoto, energia e telecom dessa simulação são geradas na visualização. Não entram nos dados, nas medições nem nos quantitativos da obra.
+
+Em empreendimentos reais, a seleção depende dos desenhos e trechos identificados. Confira o alinhamento, a classificação e a revisão de cada arquivo. O efeito tubular diferencia os traçados em projeção horizontal. Largura, profundidade, altura e ordem de passagem nos cruzamentos não são medidas pelo visor. Não use a projeção para locar, escavar ou confirmar interferências.
 
 ## Teste de realidade aumentada na rua
 

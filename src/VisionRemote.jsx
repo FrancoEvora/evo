@@ -1,3 +1,5 @@
+import {NetworkPicker,useNetworks} from './NetworkPicker.jsx';
+import {pathShown} from './networks.js';
 import React,{useEffect,useMemo,useState} from 'react';
 import {ArrowLeft,ArrowLeftRight,Camera,ChevronLeft,ChevronRight,Crosshair,Image,Layers,Map as MapIcon,Pause,Play,Rotate3D,ScanLine,X} from 'lucide-react';
 import {drawingSources,sourceLabel} from './drawingSources.js';
@@ -38,24 +40,30 @@ const TraceSelect=React.memo(PickRoute);
 
 export default function VisionRemote({data,device,top,initial={},onDestination,dialogOpen,onLeave,onVision}){
   const {live,busy,orientation}=device;
+  const {show,has,drawing=data}=useNetworks();
   const files=useMemo(()=>drawingSources(data),[data]);
   const [fileId,file]=useState(()=>initial.fileId||'');
   const [{navTarget,areaId,sectionId},choose]=useState(()=>initial);
   const [reverse,flip]=useState(false),[progress,seek]=useState(0),[playing,play]=useState(false);
-  const [free,setFree]=useState(null),[mapping,map]=useState(false),[layers,toggle]=useState(false);
+  const [free,setFree]=useState(null),[mapping,map]=useState(false),[layers,toggle]=useState(has);
   const [anchor,track]=useState(null),[turn,pan]=useState(0),[hit,inspect]=useState(null),[notice,warn]=useState('');
-  const project=useMemo(()=>remoteProject(data,fileId),[data,fileId]);
-  const {context}=project;
+  const project=useMemo(()=>remoteProject(drawing,fileId),[drawing,fileId]);
+  const context=useMemo(()=>project.context.filter(p=>pathShown(p,show)),[project,show]);
   const paths=useMemo(()=>{
     const marker=pointPath(data,initial,fileId,navTarget);
-    return marker?[marker,...project.paths]:project.paths;
-  },[data,initial,fileId,navTarget,project]);
+    const visible=project.paths.filter(p=>pathShown(p,show));
+    return marker?[marker,...visible]:visible;
+  },[data,initial,fileId,navTarget,project,show]);
   const item=useMemo(()=>remoteSelection(paths,{navTarget,sectionId,areaId}),[paths,navTarget,sectionId,areaId]);
   const path=useMemo(()=>routeLine(item,reverse),[item,reverse]);
   const route=useMemo(()=>remoteStation(path,progress,free),[path,progress,free]);
   const backdrop=useMemo(()=>layers||free?remoteContext(context,paths,item):undefined,[context,paths,item,layers,free]);
-  const destination=useMemo(()=>item?remoteDestination(item,fileId):{fileId,navTarget,areaId,sectionId},[fileId,item,navTarget,areaId,sectionId]);
+  const destination=useMemo(()=>item?{...remoteDestination(item,fileId),fileId}:{fileId,navTarget,areaId,sectionId},[fileId,item,navTarget,areaId,sectionId]);
   const ended=path&&progress>=path.length;
+  const hiddenTarget=!route&&!!remoteSelection(project.paths,{navTarget,sectionId,areaId});
+  useEffect(()=>{
+    if(!route&&(live||busy))device.close();
+  },[!!route,live,busy]);
   const currentFile=files.find(f=>f.fileId===fileId);
   const reversible=path?.length>0&&!free;
   const caption=live?'Câmera · Posição simulada':'Simulação';
@@ -73,7 +81,7 @@ export default function VisionRemote({data,device,top,initial={},onDestination,d
     return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',pause);};
   },[path,ended,playing,dialogOpen,mapping]);
   useEffect(()=>{
-    const escape=e=>{if(e.key==='Escape'&&!dialogOpen&&!mapping)leave(onLeave);};
+    const escape=e=>{if(e.key==='Escape'&&!dialogOpen&&!mapping&&!document.querySelector('dialog[open]'))leave(onLeave);};
     window.addEventListener('keydown',escape);
     return ()=>window.removeEventListener('keydown',escape);
   });
@@ -125,6 +133,8 @@ export default function VisionRemote({data,device,top,initial={},onDestination,d
       <button className="mv-icon" aria-label="Voltar à planta" onClick={()=>leave(onLeave)}><ArrowLeft/></button>
       <div className="mv-brand"><img src="/icon.svg" alt=""/><span>Manny <b>Vision</b></span></div>
       <span className="mv-project">{data.name}</span>
+      <NetworkPicker onOpen={()=>{play(false);inspect(null);}} onChange={()=>{toggle(true);}}
+        scope={fileId?'A simulação está limitada ao projeto em foco.':''} onAllProjects={fileId?()=>changeFile(''):undefined}/>
       <span className="mvr-badge">{caption}</span>
     </header>
     {top}
@@ -171,7 +181,7 @@ export default function VisionRemote({data,device,top,initial={},onDestination,d
       <div className="mv-caution">{live?'Imagem da câmera com posição simulada.':'Cenário ilustrativo do traçado selecionado.'} Sem registro na obra.</div>
     </>:<div className="mv-stage"><div className="mv-start">
       <MapIcon/><h2>{paths.length?'Escolha outro traçado':'Nenhum traçado disponível'}</h2>
-      <p>{initial.pointTarget&&navTarget===initial.navTarget?'O ponto não corresponde mais a esta revisão. Selecione o item novamente na planta.':paths.length?'O trecho solicitado não foi encontrado nesta revisão. Selecione outro trecho ou confira a origem na planta.':
+      <p>{hiddenTarget?'O traçado foi ocultado. Abra Redes para reativá-lo ou escolha outro traçado.':initial.pointTarget&&navTarget===initial.navTarget?'O ponto não corresponde mais a esta revisão. Selecione o item novamente na planta.':paths.length?'O trecho solicitado não foi encontrado nesta revisão. Selecione outro trecho ou confira a origem na planta.':
         'Confira o projeto da disciplina e os trechos em metros. Uma prancha PDF avulsa pode ser consultada na obra.'}</p>
       {paths.length?<button className="mv-action primary" onClick={openMap}>Escolher na planta</button>:null}
       <button className="mv-action glass" onClick={()=>leave(onLeave)}>Voltar à planta</button>

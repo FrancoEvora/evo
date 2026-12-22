@@ -1,3 +1,4 @@
+import {networkKind,networkStyles} from './networks.js';
 import {num} from './model.js';
 import {cadDisciplines} from './cadDiscipline.js';
 // Only the view changes. CAD coordinates, layer assignments and quantities stay intact.
@@ -13,11 +14,7 @@ const styles = {
   lots:           {label:'Lotes', color:'#618247', fill:'#d6dfba'},
   pavimentacao:   {label:'Pavimentação', color:'#6c6574'},
   roads:          {label:'Eixos viários', color:'#364f49', width:1.8},
-  rede:           {label:'Redes', color:'#4f6795', width:2},
-  energia:        {label:'Energia', color:'#ad6904', width:2},
-  esgoto:         {label:'Esgoto', color:'#944d76', width:2},
-  agua:           {label:'Água', color:'#087e8d', width:2},
-  drenagem:       {label:'Drenagem', color:'#1764af', width:1.5}
+  ...networkStyles
 };
 
 export function planCatalog(roads=[], lots=[], details=[]) {
@@ -28,7 +25,7 @@ export function planCatalog(roads=[], lots=[], details=[]) {
     const attribute=semantic==='terraplenagem'?'terraplanagem':semantic;
     // A support boundary in the drainage file is not a drainage line.
     const fallback=source?.classification?.role==='reference'&&['drenagem','agua','energia','esgoto'].includes(source?.discipline)?'outros':source?.discipline;
-    const kind=role || [attribute,fallback].find(key=>Object.hasOwn(styles,key)&&!['roads','lots'].includes(key)) || 'outros';
+    const kind=role || networkKind(item) || [attribute,fallback].find(key=>Object.hasOwn(styles,key)&&!['roads','lots'].includes(key)) || 'outros';
     if(!groups.has(kind))groups.set(kind,{kind,...styles[kind],layers:new Map(),count:0});
     const group=groups.get(kind);
     const layer=item.layer||source?.layer||'Sem camada';

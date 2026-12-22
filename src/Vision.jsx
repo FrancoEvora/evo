@@ -1,3 +1,5 @@
+import {NetworkPicker,useNetworks} from './NetworkPicker.jsx';
+import {networkKinds,pathShown} from './networks.js';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowLeft,Check,ChevronDown,SlidersHorizontal,Camera,CameraOff,Compass,FileImage,Flag,Focus,Layers,LocateFixed,Map as MapIcon,MapPin,ScanLine,TriangleAlert,Video,X} from 'lucide-react';
 import {num,quantityText,sectionMetrics,download,uid} from './model.js';
@@ -12,7 +14,7 @@ import {availableControls} from './visionControls.js';
 import {inspectPoint,preparePaths,paintFrame} from './visionFrame.js';
 import {readStill,screenRotation,stillFrame,useVisionDevice,visionPhoto} from './visionDevice.js';
 import {drawingSources,sourceLabel} from './drawingSources.js';
-import VisionStreet from './VisionStreet.jsx';
+import VisionStreet,{StreetPreview} from './VisionStreet.jsx';
 import {trialScene} from './streetTrial.js';
 import VisionStation from './VisionStation.jsx';
 import VisionModes from './VisionModes.jsx';
@@ -40,6 +42,7 @@ function Slider({label,name,value,min,max,step=1,unit='',update}){
 
 function Info({selection,data,onAction,log,allowed,camera}){
   const {item,ground,offset}=selection;
+  const pipes=item?.quantities;
   const area=useMemo(()=>item?.areaId&&areaRows(data).find(a=>a.id===item.areaId),[data,item]);
   return <>
     <div className="mv-quality"><small>{camera?'Ponto estimado no terreno':'Ponto na planta'}</small>
@@ -48,6 +51,8 @@ function Info({selection,data,onAction,log,allowed,camera}){
     {item&&<>
       <h3>{item.label}</h3>
       <p>{[item.kindLabel,item.layer,item.status].filter(Boolean).join(' · ')}</p>
+      {pipes&&<div className="mv-task"><b>{pipes.count} manilhas de {num(pipes.usefulMeters)} m</b>
+        <span>Estimativa para {num(pipes.lengthMeters)} m de tubulação</span></div>}
       <div className="mv-distance"><span>Distância ao traçado visível</span><strong>{num(offset)} m</strong></div>
       <small>Distância no plano até a linha selecionada pelo toque. Não comprova desvio de execução.</small>
     </>}
@@ -68,10 +73,13 @@ function Info({selection,data,onAction,log,allowed,camera}){
 
 export default function Vision(props){
   const [practice,setPractice]=useState(!!props.demoTest);
+  const [preview,setPreview]=useState(!!props.initial?.networkPreview);
   const [initial,setInitial]=useState(()=>pointRequest(props.initial||{},props.pointTarget));
-  const model=useMemo(()=>trialScene(props.data),[props.data]);
+  const {drawing=props.data}=useNetworks();
+  const model=useMemo(()=>trialScene(drawing),[drawing]);
   if(model&&!initial.pointTarget&&!initial.navTarget&&!initial.areaId&&!initial.sectionId)
-    return <VisionStreet {...props} model={model}/>;
+    return preview?<StreetPreview {...props} model={model} onCamera={()=>setPreview(false)}/>:
+      <VisionStreet {...props} model={model} onPreview={()=>setPreview(true)}/>;
   if(!props.data.demo)return <VisionModes {...props} initial={initial} workspace={VisionWorkspace}/>;
   if(props.data.demo&&practice)return <VisionPractice data={props.data} initial={initial} dialogOpen={props.dialogOpen}
     onVision={sectionId=>{if(sectionId)setInitial({sectionId});setPractice(false);}}
@@ -80,6 +88,8 @@ export default function Vision(props){
 }
 
 function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,initial,onPractice,onDestination,automatic=false,autoFix,autoReason,openManual,changeModeChoice}){
+  const networks=useNetworks();
+  const {drawing=data}=networks;
   const section=data.sections.find(s=>s.id===initial.sectionId);
   const [target,setTarget]=useState(null),[reverse,flip]=useState(false);
   const [fileId,chooseFile]=useState(initial.fileId||section?.takeoff?.fileId||section?.source?.fileId||initialFile||''),[station,setStation]=useState(null),[placing,place]=useState(false);
@@ -106,17 +116,18 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   const controls=useMemo(()=>new Map(available.map(p=>[p.id,p])),[available]);
   const point=initial.pointTarget;
   const pinned=useMemo(()=>pointPath(data,initial,fileId,target),[data,initial,fileId,target]);
+  const projectItems=useMemo(()=>visionLayers(drawing,mode,{discipline,fileId,pipeAxes:true}),[drawing,mode,discipline,fileId]);
   const geometry=useMemo(()=>{
-    const items=visionLayers(data,mode,{discipline,fileId});
+    const items=projectItems.filter(item=>pathShown(item,networks.show));
     return mode==='guide'&&pinned?[pinned,...items]:items;
-  },[data,mode,discipline,fileId,pinned]);
+  },[projectItems,networks,mode,pinned]);
   const chosen=useMemo(()=>{
     if(mode!=='guide')return pinned;
     if(target)return geometry.find(g=>g.id===target);
     return target===null?firstGuideObject(geometry,initial,arrival):geometry[0];
   },[geometry,initial,mode,target,arrival,pinned]);
   const route=useMemo(()=>routeLine(chosen,reverse),[chosen,reverse]);
-  const destination={fileId:fileId||chosen?.fileId,sectionId:chosen?.serviceId,areaId:chosen?.areaId,navTarget:chosen?.id,pointTarget:chosen?.pointTarget};
+  const destination={fileId,sectionId:chosen?.serviceId,areaId:chosen?.areaId,navTarget:chosen?.id,pointTarget:chosen?.pointTarget};
   useEffect(()=>{
     if(chosen)onDestination?.(destination);
     else onDestination?.({fileId,navTarget:mode==='guide'&&target===null?initial.navTarget:undefined});
@@ -130,14 +141,14 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   const backdrop=useMemo(()=>{
     if(!placing)return [];
     if(mode==='guide'){
-      const context=visionLayers(data,'project').filter(i=>i.id!==chosen?.id);
+      const context=visionLayers(drawing,'project',{pipeAxes:true}).filter(i=>i.id!==chosen?.id&&pathShown(i,networks.show));
       return preparePaths(context.map(i=>({...i,color:'#456271',dash:false})));
     }
     if(!fileId)return [];
     const ids=new Set(drawings.filter(s=>s.discipline==='urbanismo'&&s.fileId!==fileId).map(s=>s.fileId));
     if(!ids.size)return [];
-    return preparePaths(visionLayers(data,'project').filter(i=>ids.has(i.fileId)).map(i=>({...i,color:'#456271',dash:false})));
-  },[data,placing,fileId,drawings,mode,chosen]);
+    return preparePaths(visionLayers(drawing,'project',{pipeAxes:true}).filter(i=>ids.has(i.fileId)&&pathShown(i,networks.show)).map(i=>({...i,color:'#456271',dash:false})));
+  },[drawing,networks,placing,fileId,drawings,mode,chosen]);
   const groups=useMemo(()=>{
     const byType=new Map();
     for(const item of layerGeometry){
@@ -151,14 +162,16 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   // destination. Keep it out of selection, manual station fitting and counts.
   const surroundings=useMemo(()=>mode==='guide'&&chosen&&contextOn?
     preparePaths(geometry.filter(p=>p.id!==chosen.id&&!p.pointTarget&&!p.areaId)
-      .map(p=>({...p,color:p.kind==='drenagem'?'#59c6ff':'#94dacd'}))):[],
+      .map(p=>({...p,color:networkKinds.has(p.kind)?p.color:'#94dacd'}))):[],
     [mode,chosen,contextOn,geometry]);
   const paths=useMemo(()=>{
     const visible=preparePaths(layerGeometry.filter(l=>!hidden.includes(l.kind)));
     // A destination stays independent of CAD-layer visibility.
     return pinned&&mode!=='guide'?[...visible,pinned]:visible;
   },[layerGeometry,hidden,pinned,mode]);
-  const emptyText=point&&!pinned&&target===null?'O ponto não corresponde mais a esta revisão. Selecione o item novamente na planta.':hidden.length&&geometry.length?'Todas as camadas estão ocultas. Abra Camadas para exibir.':
+  const filteredOut=projectItems.length>0&&!paths.length&&networks.hidden.size>0&&
+    (!geometry.length||mode==='guide'&&!chosen||!!cadLayer&&!layerGeometry.length);
+  const emptyText=filteredOut?'A seleção está oculta. Marque as redes desejadas em Redes.':point&&!pinned&&target===null?'O ponto não corresponde mais a esta revisão. Selecione o item novamente na planta.':hidden.length&&geometry.length?'Todas as camadas estão ocultas. Abra Camadas para exibir.':
     mode==='guide'?(geometry.length?'Escolha um trecho disponível neste projeto.':'Sem trechos ou eixos visíveis. Confira a revisão em Quantitativos ou escolha outro projeto.'):
     mode==='planning'?'Não há trechos neste filtro. Confira o projeto e as definições em Quantitativos.':
     mode==='underground'?'Sem redes identificadas nesta seleção. Confira o desenho em Projeto.':
@@ -217,6 +230,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   },[frame,fix]);
   useEffect(()=>{
     function escape(e){
+      if(document.querySelector('.net-dialog[open]'))return;
       if(e.key==='Escape'&&(placing||aim)){place(false);setAim(null);return;}
       if(e.key!=='Escape'||dialogOpen||document.querySelector('[role=dialog],dialog[open]'))return;
       if(panel)show(null);else leave();
@@ -254,6 +268,19 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   function pickSource(id){
     setTarget('');flip(false);chooseFile(id);setLayer('');hide([]);filter('Todas');select(null);report('');
     if(panel==='detail')show(null);
+  }
+  function showNetworkProject(){
+    modeOf('project');pickSource('');show(null);setContext(true);
+  }
+  function adjustNetworkView(keys,checked,visibleAfter){
+    select(null);
+    if(cadLayer)setLayer('');
+    if(mode==='guide')setContext(true);
+    // If the active line is being hidden, leave guidance explicitly.
+    // Never silently replace it with a different nearby route.
+    if(mode==='guide'&&!pinned&&(!chosen||!pathShown(chosen,visibleAfter))){
+      modeOf('project');setTarget('');flip(false);
+    }
   }
   function position(){
     show(null);select(null);report('');place(true);
@@ -322,7 +349,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
         const {source,canvas}=scene.current;
         const traces=document.createElement('canvas');
         traces.width=result.width;traces.height=result.height;
-        paintFrame(traces.getContext('2d'),result,{unit:Math.max(.32,result.width/canvas.clientWidth),
+        paintFrame(traces.getContext('2d'),result,{tubes:true,unit:Math.max(.32,result.width/canvas.clientWidth),
           opacity:options.opacity/100,labels:options.labels&&(!route||!!pinned&&mode!=='guide'),focus:hit});
         if(route)paintRibbon(traces.getContext('2d'),route,result,options.opacity/100);
         picture=stillFrame(source);
@@ -397,6 +424,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
               <ScanLine/>Testar realidade aumentada</button>}
             {noData?<button className="mv-action primary" onClick={()=>onAction({type:data.demo?'directory':'projects'})}>
               <MapIcon/>{data.demo?'Abrir empreendimento':'Projetos e arquivos'}</button>:
+              !paths.length&&filteredOut?<button className="mv-action primary" onClick={()=>{networks.toggle(networks.kinds,true);showNetworkProject();}}>Mostrar todas as redes</button>:
               !paths.length?<button className="mv-action primary" onClick={()=>{modeOf(emptyProjectView?'inspection':'project');pickSource('');}}>Ver todos os projetos</button>:
               !device.busy&&<>
                 <button className="mv-action primary" disabled={pending} onClick={()=>start(gpsReady)}><Camera/>{gpsReady?'Abrir câmera com GPS':'Abrir câmera'}</button>
@@ -471,7 +499,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
               </select></label>}
               {slider('opacity','Opacidade',10,100,5,'%')}
               {mode!=='guide'&&<label className="mv-check"><input type="checkbox" checked={options.labels} onChange={()=>update({labels:!options.labels})}/>Nomes dos objetos</label>}
-              {mode!=='guide'&&groups.map(g=><label key={g.key} className="mv-check"><input type="checkbox" checked={!hidden.includes(g.key)}
+              {mode!=='guide'&&groups.filter(g=>!networkKinds.has(g.key)).map(g=><label key={g.key} className="mv-check"><input type="checkbox" checked={!hidden.includes(g.key)}
                 onChange={e=>{hide(e.target.checked?hidden.filter(k=>k!==g.key):[...hidden,g.key]);select(null);}}/>
                 <i style={{background:g.color}}/>{g.name}<b>{g.count}</b></label>)}
               {!groups.length&&<p>Não há objetos compatíveis com este modo e filtro na revisão atual.</p>}
@@ -501,6 +529,9 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     {notice&&<div className="mv-alert" role="alert"><TriangleAlert/><span>{notice}</span><button className="mv-icon" onClick={()=>report('')} aria-label="Dispensar aviso"><X/></button></div>}
     {!aligning&&<div className="mv-tools">
       {action('target','O que mostrar',Layers)}
+      {!editing&&<NetworkPicker onOpen={()=>{show(null);select(null);}} onChange={adjustNetworkView}
+        scope={fileId?'A vista está limitada ao projeto em foco.':mode==='planning'?'O planejamento mostra trechos de serviço.':mode==='guide'?'O guia destaca o destino e mostra os traçados próximos.':mode==='underground'?'Esta vista exclui elementos aéreos identificados.':''}
+        onAllProjects={fileId||mode!=='project'||cadLayer?showNetworkProject:undefined}/>}
       {editing&&action('align','Calibrar',Focus)}
       {camera&&!editing&&action('save','Salvar imagem',Camera,exportView,pending||!visible||(!applied&&!fix))}
       {action('more','Ferramentas',SlidersHorizontal,undefined,pending)}

@@ -1,3 +1,4 @@
+import {NetworkPicker} from './NetworkPicker.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {ArrowLeft,Camera,LocateFixed,Map,MapPin,RefreshCw,X} from 'lucide-react';
 import {useVisionDevice} from './visionDevice.js';
@@ -42,7 +43,7 @@ export default function VisionModes({workspace:Workspace,...props}){
  const field=dest=>{if(dest)remember(dest);change('field');};
  useEffect(()=>{
    if(state.mode!=='waiting')return;
-   const back=e=>{if(e.key==='Escape')onAction({type:'map',...current.current});};
+   const back=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))onAction({type:'map',...current.current});};
    window.addEventListener('keydown',back);
    return ()=>window.removeEventListener('keydown',back);
  },[onAction,state.mode]);
@@ -62,7 +63,7 @@ export default function VisionModes({workspace:Workspace,...props}){
  const approximate=failed&&window.MannyAndroid?.visionLocationPrecision?.()==='approximate';
  return <div className="mv" data-vision="" aria-label="Manny Vision">
    <header className="mv-header"><button className="mv-icon" aria-label="Voltar à planta" onClick={()=>leave()}><ArrowLeft/></button>
-    <div className="mv-brand">Manny <b>Vision</b></div><span className="mv-project">{data.name}</span></header>
+    <div className="mv-brand">Manny <b>Vision</b></div><span className="mv-project">{data.name}</span><NetworkPicker/></header>
    <div className="mv-stage mv-map"><section className="vmodes-wait mv-start">
     {failed?<MapPin/>:<LocateFixed/>}
     <h2>{point?.label||data.name}</h2>

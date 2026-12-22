@@ -1,0 +1,50 @@
+button.net-trigger,.mv button.net-trigger{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:41px;padding:8px 12px;border:1px solid #00594e;background:#006551;color:#fff;border-radius:9px;cursor:pointer;font-size:13px;font-weight:700;white-space:nowrap}
+button.net-trigger b{font-size:11px;line-height:1.25;font-variant-numeric:tabular-nums;padding:3px 6px;border-radius:5px;background:#ffffff2a}
+.mv button.net-trigger{color:#98ffdb;background:#104239;border-color:#2e7568}
+button.net-trigger:hover,.mv button.net-trigger:hover{filter:brightness(1.12)}
+.net-trigger svg{flex:none}
+body:has(.net-dialog[open]){overflow:hidden}
+.net-dialog{position:fixed;padding:0;border:none;inset:0;margin:auto 18px auto auto;width:min(338px,94vw);max-width:96vw;max-height:94vh;max-height:94dvh;border-radius:18px;background:#fff;color:#112f41;font-size:14px;line-height:1.4;box-shadow:0 14px 58px #081b2a45;overflow:hidden}
+.net-dialog::backdrop{background:#08172733}
+.net-dialog .net-panel{display:flex;max-height:94vh;max-height:94dvh;flex-direction:column}
+.net-panel button,.net-heading,.net-options,.net-row,.net-row label,.net-footer{display:flex;align-items:center;gap:8px}
+.net-panel button{font-size:13px;line-height:1.35;font-weight:660;justify-content:center;min-height:42px;border:0;border-radius:9px;background:transparent;cursor:pointer;color:#155952}
+.net-panel button:focus-visible,.net-panel input:focus-visible{outline:3px solid #188a76;outline-offset:1px}
+.net-heading,.net-footer,.net-row{justify-content:space-between}
+.net-heading{padding:17px 12px 13px 19px}
+.net-heading h2{color:#102f41;font-size:19px;letter-spacing:-.4px;margin:0;line-height:1.25;font-weight:740}
+.net-heading p{font-size:12px;color:#566e7c;margin:3px 0 0}
+.net-heading button{min-width:42px;color:#38546a}
+.net-panel .net-options{padding:0 16px 10px}
+.net-panel .net-options button{flex:1;border:1px solid #d0dee0;font-size:12px;gap:6px;background:#f6faf9;white-space:nowrap}
+.net-list{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 10px 6px}
+.net-row{padding:3px 6px 3px 9px;border-radius:10px}
+.net-row[data-active=true]{background:#f4f8f8}
+.net-row+.net-row{margin-top:4px}
+.net-row label{min-height:47px;flex:1;gap:11px;font-size:14px;font-weight:670;cursor:pointer;margin:0;color:#162f40}
+.net-row[data-active=false] label{color:#607481}
+.net-row input[type=checkbox]{width:21px;height:21px;margin:0;accent-color:#006756;cursor:pointer}
+.net-row i{display:block;flex:none;width:29px;border-radius:5px;height:8px;background:linear-gradient(0deg,var(--ink),var(--lit) 68%,var(--ink));box-shadow:inset 0 0 0 1px #17273d32}
+.net-row button{padding:0 12px;color:#29645e}
+.net-row button:hover,.net-panel .net-options button:hover,.net-heading button:hover{background:#e2f0ed}
+.net-scope{padding:8px 9px;font-size:12px;color:#455f70}
+.net-scope button{padding:0;text-decoration:underline}
+.net-footer{border-top:1px solid #dfe8e8;padding:11px 16px 13px 19px;font-size:13px;color:#526773;font-weight:560}
+.net-footer button{background:#006656;color:#fff;padding:0 18px}
+.net-legend{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;font-size:12px;font-weight:590;line-height:1.4}
+.net-legend span{display:inline-flex;align-items:center;gap:6px}
+.net-legend i{width:16px;height:5px;display:inline-block;border-radius:4px}
+@media(max-width:670px){
+ .net-dialog{margin:auto auto max(8px,env(safe-area-inset-bottom)) auto;width:min(396px,96vw)}
+ .mv button.net-trigger,.cad-tools button.net-trigger{padding:7px 8px;gap:4px;font-size:12px}
+ button.net-trigger b{padding:2px 4px}
+}
+@media(max-height:515px){
+ .net-panel .net-heading{padding:6px 10px 6px 18px}
+ .net-panel .net-heading h2{font-size:16px}
+ .net-panel .net-heading p{display:none}
+ .net-panel .net-options{padding-bottom:5px}
+ .net-panel .net-row{padding-block:0}
+ .net-panel .net-row label{min-height:42px}
+ .net-panel .net-footer{padding-block:6px}
+}

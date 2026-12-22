@@ -120,7 +120,7 @@ export default function VisionCanvas({data,device,paths,route,surroundings,mode,
         }
         scene.current={result,canvas:overlay.current,source:snapshot?frame.canvas:video.current};
         paintFrame(ctx,result,{unit,opacity:options.opacity/100,labels:options.labels&&!editing&&(!route||!!point&&mode!=='guide'),showDestination:!editing,
-          focus:selection,pairs:editing?pairs:[],active,hull:editing?fit?.hull:null});
+          tubes:!isPlan&&!editing,focus:selection,pairs:editing?pairs:[],active,hull:editing?fit?.hull:null});
         if(route&&!editing&&!isPlan)paintRibbon(ctx,route,result,options.opacity/100);
       }catch(e){
         scene.current=null;ctx.clearRect(0,0,width,height);

@@ -16,7 +16,7 @@ const count=(value,singular,plural)=>value==null||value===''?null:value+' '+(Num
 function ProjectRow({row,active,busy,onOpen,onTrash,onRestore}){
   const label=row.name+' · '+code(row);
   const details=[
-    row.location,...(Number(row.trial_version)===1?['Rede fictícia']:
+    row.location,...(Number(row.trial_version)===1?['Redes fictícias']:
       [count(row.file_count,'arquivo','arquivos'),count(row.section_count,'trecho','trechos')])
   ].filter(Boolean).join(' · ');
   return <li className={'pj-item'+(active?' pj-current':'')}>

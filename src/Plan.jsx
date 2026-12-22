@@ -1,5 +1,5 @@
 import React,{useRef,useState,useEffect,useMemo,useLayoutEffect,useCallback} from 'react';
-import {Droplets,Search,Plus,Minus,Maximize2,Layers,PenLine,Check,X,Compass} from 'lucide-react';
+import {Droplets,Search,Plus,Minus,Maximize2,Layers,PenLine,Check,X,Compass,Focus} from 'lucide-react';
 import {sectionMetrics} from './model';
 import {projectRoads} from './roads';
 import {planCatalog,visibleBounds,cadInspection,nearbyCad} from './planCad.js';
@@ -9,51 +9,81 @@ import './planCad.css';
 import {drainPoints,validDrainPoint} from './drainPoints.js';
 import {drainRecords,pipeGuideId} from './drainage.js';
 import {DrainCard,DrainIndex,DrainLayer,DrainLegend} from './Drainage.jsx';
-const CadGeometry=React.memo(function CadGeometry({entries,technical,dim}) {
+import {NetworkPicker,useNetworks} from './NetworkPicker.jsx';
+import {inForce,networkKind,networkKinds,networkStyles,serviceKind} from './networks.js';
+import {isTrialUtility} from './trialNetworks.js';
+import {atDistance,routeLine} from './visionNavigation.js';
+
+// Keep CAD indices relative to the complete filtered list, including when
+// DrainLayer replaces pipe edges with their annotated centrelines.
+const CadGeometry=React.memo(function CadGeometry({entries,technical,drainIndices,street}) {
  return entries.map(({item,style,kind},i)=>{
+  if(drainIndices?.has(i))return null;
+  const utility=networkKinds.has(kind),dim=!!drainIndices&&!utility;
+  const roadway=street?.id===item.id;
   const point=item.points.length===1;
   const shape=point?'M'+item.points[0].join(',')+'h0':'M'+item.points.map(p=>p.join(',')).join('L')+(item.closed||kind==='lots'?'Z':'');
   const fill=!point&&(item.closed||kind==='lots')&&style.fill?technical?'#fbfcf9':style.fill:'none';
   const label=style.label+' · '+(item.label||item.name||item.layer||i+1);
-  return <g key={item.id} className="cad-object" role={dim?undefined:"button"} tabIndex={dim?undefined:0} aria-label={dim?undefined:label} data-cad={dim?undefined:i}>
-   {point&&<path vectorEffect="non-scaling-stroke" d={shape} stroke="white" strokeWidth="7" strokeLinecap="round"/>}
-   <path vectorEffect="non-scaling-stroke" d={shape} fill={fill} fillOpacity={.82} stroke={style.color} strokeWidth={point?5:style.width||1} strokeDasharray={style.dash} strokeLinejoin="round" strokeLinecap="round"/>
+  const width=point?(utility?7:5):utility&&street?(kind==='drenagem'?2:3.5):style.width||1;
+  return <g key={item.id} className={dim?'cad-object dn-dim':'cad-object'} role={dim?undefined:"button"} tabIndex={dim?undefined:0} aria-label={dim?undefined:label} data-cad={dim?undefined:i} data-network={utility?kind:undefined}>
+   {roadway&&<g pointerEvents="none">
+    <path d={shape} stroke="#fff" strokeWidth={street.width+2} fill="none" strokeLinejoin="round"/>
+    <path d={shape} stroke="#cbd4d5" strokeWidth={street.width} fill="none" strokeLinejoin="round"/>
+   </g>}
+   {(point||utility&&street)&&<path vectorEffect="non-scaling-stroke" d={shape} stroke="white" strokeWidth={width+(point?3:1.5)} strokeLinecap="round" strokeLinejoin="round" fill="none"/>}
+   <path vectorEffect="non-scaling-stroke" d={shape} fill={fill} fillOpacity={.82} stroke={roadway?'white':style.color} strokeWidth={width} strokeDasharray={roadway?'8 8':style.dash} strokeLinejoin="round" strokeLinecap="round"/>
    <title>{label}</title>
   </g>;
  });
 });
 
 function CadLayers({groups,sources,hidden,setHidden,sectionCount,close}) {
+ const networks=useNetworks();
+ const disabled=new Set(hidden);
+ for(const group of groups)if(!networks.show(group.kind))
+   for(const layer of group.layers)disabled.add(layer.key);
  function toggle(keys,checked) {
-  setHidden(previous=>{
-   const next=new Set(previous);
-   for(const key of keys)checked?next.delete(key):next.add(key);
-   return next;
-  });
+  const changed=new Set(keys),next=new Set(hidden),shared=[];
+  for(const key of changed)checked?next.delete(key):next.add(key);
+  // A whole network belongs to both views. Restrict only partial file/layer
+  // choices to this plan, restoring the full group if re-enabled in Redes.
+  for(const {kind,layers} of groups){
+   if(!networks.kinds.includes(kind)||!layers.some(l=>changed.has(l.key)))continue;
+   if(checked&&!networks.show(kind)){
+    for(const {key} of layers)if(!changed.has(key))next.add(key);
+    shared.push(kind);
+   }else if(!checked&&layers.every(l=>next.has(l.key))){
+    for(const {key} of layers)next.delete(key);
+    shared.push(kind);
+   }
+  }
+  if(shared.length)networks.toggle(shared,checked);
+  setHidden(next);
  }
  return <div className="cad-popover" role="region" aria-label="Visibilidade das camadas">
   <div className="cad-panel-heading">
    <strong>Camadas da planta</strong>
-   <button type="button" className="text-button" onClick={()=>setHidden(new Set())}>Mostrar todas</button>
+   <button type="button" className="text-button" onClick={()=>{setHidden(new Set());networks.toggle(networks.kinds,true);}}>Mostrar todas</button>
    <button type="button" className="icon-button" aria-label="Fechar camadas" onClick={close}><X size={16}/></button>
   </div>
   <div className="cad-list">
    {sources.size>1&&<details className="cad-group cad-sources"><summary>Por arquivo ({sources.size})</summary>
     {[...sources].map(([name,keys])=>{
-     const enabled=[...keys].filter(key=>!hidden.has(key)).length;
+     const enabled=[...keys].filter(key=>!disabled.has(key)).length;
      return <label key={name}><input type="checkbox" checked={enabled===keys.size} ref={el=>{if(el)el.indeterminate=enabled>0&&enabled<keys.size;}} onChange={e=>toggle(keys,e.target.checked)}/>{name}</label>;
     })}
    </details>}
    {!!sectionCount&&<div className="cad-group"><label><input type="checkbox" checked={!hidden.has('sections')} onChange={e=>toggle(['sections'],e.target.checked)}/>Trechos de obra<small>{sectionCount}</small></label></div>}
    {groups.map(g=>{
-    const keys=g.layers.map(l=>l.key),visible=keys.filter(key=>!hidden.has(key)).length;
+    const keys=g.layers.map(l=>l.key),visible=keys.filter(key=>!disabled.has(key)).length;
     return <div key={g.kind} className="cad-group">
      <label>
       <input type="checkbox" checked={visible===keys.length} ref={el=>{if(el)el.indeterminate=visible>0&&visible<keys.length;}} onChange={e=>toggle(keys,e.target.checked)}/>
       <i className="cad-swatch" style={{background:g.color}}/>{g.label}<small>{g.count}</small>
      </label>
      {g.layers.length>1&&<details><summary>{visible} de {keys.length} camadas CAD</summary>
-      {g.layers.map(l=><label key={l.key} title={l.filename}><input type="checkbox" checked={!hidden.has(l.key)} onChange={e=>toggle([l.key],e.target.checked)}/>{l.label}<small>{l.count}</small></label>)}
+      {g.layers.map(l=><label key={l.key} title={l.filename}><input type="checkbox" checked={!disabled.has(l.key)} onChange={e=>toggle([l.key],e.target.checked)}/>{l.label}<small>{l.count}</small></label>)}
      </details>}
     </div>;
    })}
@@ -70,7 +100,7 @@ function CadInfo({entry,close,alias}) {
  </div>;
 }
 
-export default function Plan({data:source,selected,onSelect,discipline='Todas',technical=false,compact=false,onDraw,background,editPoints,onEditPoints,editVertex,onEditVertex,drawRequest=0,onDrawingEnd,labels:providedLabels,shapes:providedShapes,focusRequest,showCodes=true,field,drainFocus=false}){
+export default function Plan({data:source,fileId='',onAllProjects,selected,onSelect,discipline='Todas',technical=false,compact=false,onDraw,background,editPoints,onEditPoints,editVertex,onEditVertex,drawRequest=0,onDrawingEnd,labels:providedLabels,shapes:providedShapes,focusRequest,showCodes=true,field,drainFocus=false}){
  const data=useMemo(()=>compact?mapView(source,discipline,selected):source,[compact,source,discipline,selected]);
  const [zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0}),[drawing,setDrawing]=useState(false),[points,setPoints]=useState([]),[lot,setLot]=useState(null);const svg=useRef(null),drag=useRef(null);
  const canDraw=!!onDraw;
@@ -79,10 +109,38 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
    else if(canDraw&&drawRequest){setDrawing(true);setPoints([]);}
  },[drawRequest,canDraw]);
  const editing=!!onEditPoints;
+ const networks=useNetworks();
  const [layersOpen,setLayersOpen]=useState(false),[hidden,setHidden]=useState(()=>new Set()),[inspection,setInspection]=useState(null);
- const cad=useMemo(()=>data.demo?null:planCatalog(data.roads,data.lots,data.cadDetails),[data.demo,data.roads,data.lots,data.cadDetails]);
+ // The exercise is a view of the saved drawing. Generated geometry never
+ // enters section metrics, drain exports or save callbacks.
+ const {cad,street,demoDetails}=useMemo(()=>{
+   const current=inForce(data);
+   if(data.demo)return {demoDetails:(data.cadDetails||[]).filter(current)};
+   // NetworkProvider already derived the exercise from this project.
+   const trial=!fileId&&!editing&&data.visionTrial&&networks.drawing?.roads===data.roads&&
+     networks.drawing?.cadDetails?.some(isTrialUtility);
+   const details=trial?networks.drawing.cadDetails:data.cadDetails;
+   const cad=planCatalog(data.roads?.filter(current),data.lots?.filter(current),details?.filter(current));
+   if(!trial)return {cad};
+   const {roadId:id,width}=data.visionTrial,unit=data.mapReference.scale;
+   const axis=routeLine(data.roads.find(road=>road.id===id));
+   const middle=axis.length/2;
+   const points=[-35,0,35].map(m=>atDistance(axis,middle+m*unit).point);
+   return {cad,street:{id,width:width*unit,points}};
+ },[fileId,editing,data.demo,data.roads,data.lots,data.cadDetails,data.visionTrial,data.mapReference,
+    data.cadSources,data.files,networks.drawing]);
  const hasCad=!!cad?.entries.length;
- const visible=useMemo(()=>cad?.entries.filter(e=>!hidden.has(e.key))||[],[cad,hidden]);
+ const visible=useMemo(()=>cad?.entries.filter(e=>!hidden.has(e.key)&&networks.show(e.kind))||[],[cad,hidden,networks]);
+ const activeKinds=useMemo(()=>{
+   const kinds=new Set(visible.map(e=>e.kind));
+   return networks.kinds.filter(kind=>kinds.has(kind));
+ },[visible,networks.kinds]);
+ function restoreLayers(kinds,checked){
+   if(!checked||!hidden.size||!cad)return;
+   const next=new Set(hidden);
+   for(const group of cad.groups)if(kinds.includes(group.kind))for(const layer of group.layers)next.delete(layer.key);
+   setHidden(next);
+ }
  const networkRequested=drainFocus||discipline==='Drenagem';
  const [showDrain,toggleDrain]=useState(networkRequested);
  const [highlight,mark]=useState('');
@@ -111,8 +169,9 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
      else field.onStopPoint();
    }
  }
- const backdrop=useMemo(()=>draining?visible.filter(e=>e.item.source?.discipline==='urbanismo'):visible,[visible,draining]);
- const sectionsInScope=useMemo(()=>data.sections.filter(s=>discipline==='Todas'||s.discipline===discipline),[data.sections,discipline]);
+ const drainIndices=useMemo(()=>draining?new Set(records.flatMap(r=>r.indices)):null,[records,draining]);
+ const sectionsInScope=useMemo(()=>data.sections.filter(s=>(discipline==='Todas'||s.discipline===discipline)&&
+   (editing||networks.show(serviceKind(s.discipline)))),[data.sections,discipline,editing,networks]);
  const sections=hasCad&&!editing&&hidden.has('sections')?[]:sectionsInScope;
  const labels=useMemo(()=>providedLabels||mapLabels(data),[data,providedLabels]);
  const shapes=useMemo(()=>providedShapes||sectionShapes(data),[data,providedShapes]);
@@ -144,10 +203,14 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
    setZoom(view?.zoom||1);setPan(view?.pan||{x:0,y:0});setChoices([]);
  }
  function fit(){
-   if(draining){frame(records);return;}
    frame(data.mapReference||hasCad?[...visible.map(e=>e.item),...items.flatMap(i=>i.shapes)]:[]);
  }
- useLayoutEffect(()=>{if(data.mapReference||hasCad)fit();},[boundsKey,data.cadSources?.length,data.mapReference?.minX,data.mapReference?.minY,data.mapReference?.scale,draining]);
+ // Open the exercise around the virtual observer. Keep pan and zoom stable
+ // when comparing two networks, even if drainage details disappear.
+ useLayoutEffect(()=>{
+   if(street&&!compact)frame([street]);
+   else if(data.mapReference||hasCad)fit();
+ },[boundsKey,data.cadSources?.length,data.mapReference?.minX,data.mapReference?.minY,data.mapReference?.scale]);
  useLayoutEffect(()=>{
    if(!focusRequest)return;
    const targets=sectionsInScope.filter(s=>!focusRequest.id||s.id===focusRequest.id).flatMap(s=>shapes.get(s.id)||[]);
@@ -165,7 +228,11 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
    setLot(null);inspect(null);
    if(drawing){setDrawing(false);setPoints([]);onDrawingEnd?.();}
  },[!!field?.onPick]);
- useEffect(()=>{setChoices([]);},[discipline,hidden,data.sections]);
+ useEffect(()=>{
+   setChoices(prev=>prev.length?[]:prev);
+   if(inspection&&!visible.includes(inspection)&&!focusedEntry)setInspection(null);
+   if(!available){openDrainIndex(false);mark('');}
+ },[discipline,visible,data.sections,available,networks.hidden]);
  const pointers=useRef(new Map());
  const latest=useRef();
  latest.current={pan,zoom};
@@ -237,6 +304,7 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
      const chosen=records.find(r=>r.indices.some(i=>visible[i]===gesture.entry));
      if(chosen){focusDrain(chosen);return;}
    }
+   if(gesture.entry&&networkKinds.has(gesture.entry.kind)&&visible.includes(gesture.entry)){inspect(gesture.entry);return;}
    if(draining&&!gesture.badge&&!gesture.interior){
      const hit=nearbyCad(records.filter(r=>!highlight||r.d.kind===highlight).map(record=>({item:record,record})),gesture.start,(e.pointerType==='touch'?15:8)/scale);
      if(hit){focusDrain(hit.record);return;}
@@ -248,7 +316,10 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
    const hits=nearestSections(items,gesture.start,scale,tolerance);
    if(hits.length>1){inspect(null);setChoices(hits);return;}
    if(hits.length||gesture.section){select(hits[0]||gesture.section);return;}
-   if(draining){inspect(null);return;}
+   if(draining){
+     inspect(nearbyCad(visible.filter((entry,i)=>networkKinds.has(entry.kind)&&!drainIndices.has(i)),gesture.start,tolerance/scale));
+     return;
+   }
    if(hasCad)inspect(gesture.entry||nearbyCad(visible,gesture.start,tolerance/scale));
  }
  function cadKey(e){
@@ -303,7 +374,7 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
    setPan({x:g.px+(e.clientX-g.x)/matrix.a,y:g.py+(e.clientY-g.y)/matrix.d});
  }
  const trees=Array.from({length:155},(_,i)=>{let x,y;if(i<58){x=62+(i*43)%1080;y=42+(i*17)%35;}else if(i<100){x=58+(i*7)%42;y=90+((i-58)*14)%620;}else if(i<132){x=1040+(i*13)%95;y=120+(i*27)%570;}else{x=580+(i*31)%250;y=310+(i*17)%120;}return {x,y,r:10+(i%5)*2};});
- return <div onKeyDown={cadKey} className={`plan-canvas ${compact?'compact':''} ${available?'dn-enabled':''}`}>
+ return <div onKeyDown={cadKey} className={`plan-canvas ${compact?'compact':''} ${available?'dn-enabled':''} ${networks.has?'net-plan':''} ${street?'street-plan':''}`}>
  <svg ref={svg} viewBox="0 0 1200 800" role="group" aria-label="Planta humanizada interativa" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{pointers.current.clear();drag.current=null;}} style={{cursor:drawing||field?.onPick?'crosshair':'grab',touchAction:'none'}}>
  <defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#b6c0b6" strokeWidth=".5"/></pattern><pattern id="grass" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#c9d5ad"/><path d="M2 3l2 1m7 6l2-1M1 13h2" stroke="#b7c69d" strokeWidth=".8" opacity=".6"/></pattern><linearGradient id="water" x1="0" x2="1" y2="1"><stop stopColor="#8cbdac"/><stop offset="1" stopColor="#4a8984"/></linearGradient><radialGradient id="tree"><stop stopColor="#779756"/><stop offset=".7" stopColor="#54783d"/><stop offset="1" stopColor="#426738"/></radialGradient><filter id="treeShadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="4" dy="5" stdDeviation="2" floodColor="#23402b" floodOpacity=".22"/></filter><filter id="soft"><feDropShadow dx="1" dy="2" stdDeviation="2" floodOpacity=".12"/></filter></defs>
  <rect width="1200" height="800" fill={technical?'#edf1ec':'#e0e6d6'}/><rect width="1200" height="800" fill="url(#grid)" opacity=".2"/>
@@ -320,21 +391,28 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
  </g>}
  {background&&<image href={background} x="0" y="0" width="1200" height="800" preserveAspectRatio="xMidYMid meet"/>}
  {hasCad&&<g pointerEvents={editing||drawing?'none':undefined}>
-   <g className={draining?'dn-dim':undefined} aria-hidden={draining||undefined}>
-     <CadGeometry entries={backdrop} technical={technical} dim={draining}/>
-   </g>
+   <CadGeometry entries={visible} {...{technical,drainIndices,street}}/>
    {!compact&&!draining&&<g pointerEvents="none" fontWeight="600" textAnchor="middle" dominantBaseline="central" fill="#456042">
     {visible.map(({item,label})=>label&&label.size*scale>=9?<text key={item.id} x={label.cx} y={label.cy} fontSize={Math.min(label.size,12/scale)}>{label.text}</text>:null)}
    </g>}
-   {inspection&&!draining&&visible.includes(inspection)&&!drawing&&!editing&&<path pointerEvents="none" vectorEffect="non-scaling-stroke" d={'M'+inspection.item.points.map(p=>p.join(',')).join('L')+(inspection.item.points.length===1?'h0':'')} stroke="#ba591b" strokeWidth={inspection.item.points.length===1?10:3} strokeLinecap="round" fill="none"/>}
+   {inspection&&(!draining||!current)&&visible.includes(inspection)&&!drawing&&!editing&&<path pointerEvents="none" vectorEffect="non-scaling-stroke" d={'M'+inspection.item.points.map(p=>p.join(',')).join('L')+(inspection.item.points.length===1?'h0':'')} stroke="#ba591b" strokeWidth={inspection.item.points.length===1?10:3} strokeLinecap="round" fill="none"/>}
  </g>}
  {data.demo&&<>
- {data.cadDetails?.map(d=><polyline key={d.id} points={d.points.map(p=>p.join(',')).join(' ')} fill="none" stroke={technical?'#74867c':'#9ba98c'} strokeWidth="1.5" opacity=".75"><title>{d.name} • referência</title></polyline>)}
  {projectRoads(data).map(r=><polyline key={r.id} points={r.points.map(p=>p.join(',')).join(' ')} fill="none" stroke={technical?'#9da99f':'#bec5b7'} strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" opacity=".65"><title>{r.name} • eixo viário</title></polyline>)}
  {data.lots?.map((p,i)=><g key={p.id} data-hit="lot" role="button" tabIndex="0" aria-label={`Lote ${p.label||i+1}`} onClick={()=>{if(!drawing&&!editing&&!field?.onPick)setLot(p);}} onKeyDown={e=>{if(e.key==='Enter')setLot(p);}} className="lot"><polygon points={p.points.map(p=>p.join(',')).join(' ')} fill={technical?'#fafcf8':i%4===0?'#c8cfaa':'#d3d6b8'} stroke={technical?'#94a788':'#fbf9ec'} strokeWidth="1.2"/>{compact?null:<text x={p.points.reduce((n,p)=>n+p[0],0)/p.points.length} y={p.points.reduce((n,p)=>n+p[1],0)/p.points.length+3} textAnchor="middle" fontSize="9" fill="#72826a">{p.label}</text>}</g>)}
  </>}
  {data.demo&&!background&&!technical&&<g filter="url(#treeShadow)">{trees.map((t,i)=><g key={i}><ellipse cx={t.x+4} cy={t.y+4} rx={t.r} ry={t.r*.8} fill="#445e37" opacity=".15"/><circle cx={t.x} cy={t.y} r={t.r} fill="url(#tree)"/><circle cx={t.x-3} cy={t.y-3} r={t.r*.45} fill="#8da863" opacity=".4"/></g>)}</g>}
  {data.demo&&!background&&<g fontFamily="Arial" fill="#536351" fontSize="13" letterSpacing="2"><text x="355" y="245" textAnchor="middle">ALAMEDA DOS IPÊS</text><text x="315" y="630" textAnchor="middle">RUA DOS JACARANDÁS</text><text x="695" y="397" textAnchor="middle" fontSize="12">PRAÇA CENTRAL</text><text x="1010" y="485" textAnchor="middle" fill="#e8f2e7" fontSize="14">REPRESA</text></g>}
+ {demoDetails?.map(d=>{
+    const kind=networkKind(d);
+    if(!networks.show(kind))return null;
+    const color=networkStyles[kind]?.color;
+    const point=d.points.length===1;
+    return <path key={d.id} data-network={kind} pointerEvents="none" fill="none"
+      d={'M'+d.points.map(p=>p.join(',')).join('L')+(point?'h0':'')} strokeLinecap="round"
+      vectorEffect="non-scaling-stroke" stroke={color||(technical?'#74867c':'#9ba98c')}
+      strokeWidth={color?(point?11:8):1.5} opacity=".78"><title>{d.name} • referência</title></path>;
+ })}
  {field?.ortho}
  <SectionLayer items={items} selected={selected} badges={badges} scale={scale} editing={drawing||editing} select={select}/>
  {draining&&<DrainLayer {...{records,zoom,pan,viewport,scale,current,highlight}}/>}
@@ -351,9 +429,11 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
  </svg>
  {!data.demo&&!data.sections.length&&!background&&!data.lots?.length&&!projectRoads(data).length&&!data.cadDetails?.length&&<div className="map-empty"><Layers size={32}/><h3>Sua próxima obra começa aqui</h3><p>Importe a planta e defina o primeiro trecho em Quantitativos.</p></div>}
  <div className="map-top"><span className="map-label"><span className="live-dot"/>{technical?'Planta técnica':'Planta humanizada'}</span><div className="cad-tools">
-   {available&&<button type="button" className="cad-toggle dn-switch" aria-pressed={draining} onClick={toggleNetwork}><Droplets size={16}/>Drenagem</button>}
+   {networks.has&&!editing&&!drawing&&<NetworkPicker onOpen={()=>inspect(null)} onChange={restoreLayers}
+      scope={fileId?'Para comparar redes de outros arquivos, selecione Todos os projetos.':''} onAllProjects={onAllProjects}/>}
+   {available&&<button type="button" className="cad-toggle dn-switch" title="Detalhar a drenagem" aria-pressed={draining} onClick={toggleNetwork}><Droplets size={16}/>Drenagem</button>}
    {draining&&<button type="button" className="cad-toggle dn-switch" aria-expanded={drainIndex} aria-label="Buscar caixas, bocas de lobo e manilhas" onClick={()=>{inspect(null);openDrainIndex(!drainIndex);}}><Search size={16}/>Buscar</button>}
-   {hasCad&&!editing&&!drawing&&<button type="button" className="cad-toggle" aria-expanded={layersOpen} onClick={()=>{openDrainIndex(false);setInspection(null);setChoices([]);setLayersOpen(!layersOpen);}}><Layers size={16}/>Camadas{hidden.size?' •':''}</button>}
+   {hasCad&&!editing&&!drawing&&<button type="button" className="cad-toggle cad-more" aria-label="Camadas" aria-expanded={layersOpen} onClick={()=>{openDrainIndex(false);setInspection(null);setChoices([]);setLayersOpen(!layersOpen);}}><Layers size={16}/><span>Camadas{hidden.size?' •':''}</span></button>}
    <span className="north"><Compass size={20}/>N</span>
   </div></div>
  {hasCad&&!editing&&!drawing&&layersOpen&&<CadLayers groups={cad.groups} sources={cad.sources} hidden={hidden} setHidden={setHidden} sectionCount={sectionsInScope.length} close={()=>setLayersOpen(false)}/>}
@@ -366,10 +446,16 @@ export default function Plan({data:source,selected,onSelect,discipline='Todas',t
  {draining&&!current&&!layersOpen&&!drainIndex&&<DrainLegend {...{highlight,mark}}/>}
  {current&&<DrainCard data={data} onSave={field?.saveManilhas} key={current.key} record={current} points={pointsOfRecord} {...{point,selectPoint,field}} projectName={data.name} choose={focusDrain} close={()=>inspect(null)}/>}
  {inspection&&!current&&!editing&&!drawing&&visible.includes(inspection)&&<CadInfo entry={inspection} alias={data.cadAliases?.[inspection.item.id]?.name} close={()=>inspect(null)}/>}
- <div className="map-controls"><button aria-label="Aproximar planta" onClick={()=>changeZoom(1.25)}><Plus size={18}/></button><button aria-label="Afastar planta" onClick={()=>changeZoom(.8)}><Minus size={18}/></button><button aria-label="Enquadrar planta" onClick={fit}><Maximize2 size={17}/></button>{onDraw&&!field?.onPick&&!editing&&<button className={drawing?'selected':''} aria-label="Desenhar trecho" onClick={()=>{setDrawing(!drawing);inspect(null);setPoints([]);if(drawing)onDrawingEnd?.();}}><PenLine size={18}/></button>}</div>
+ <div className="map-controls"><button aria-label="Aproximar planta" onClick={()=>changeZoom(1.25)}><Plus size={18}/></button><button aria-label="Afastar planta" onClick={()=>changeZoom(.8)}><Minus size={18}/></button><button aria-label="Enquadrar planta" onClick={fit}><Maximize2 size={17}/></button>
+ {street&&!compact&&<button type="button" aria-label="Focar no centro da via de teste" title="Focar no centro da via de teste" onClick={()=>frame([street])}><Focus size={17}/></button>}
+ {onDraw&&!field?.onPick&&!editing&&<button className={drawing?'selected':''} aria-label="Desenhar trecho" onClick={()=>{setDrawing(!drawing);inspect(null);setPoints([]);if(drawing)onDrawingEnd?.();}}><PenLine size={18}/></button>}</div>
  {drawing&&<div className="drawing-banner">Clique nos pontos do trecho <button disabled={!points.length} onClick={()=>setPoints(points.slice(0,-1))}>Desfazer ponto</button><button disabled={points.length<2} onClick={()=>{onDraw(points);setDrawing(false);setPoints([]);onDrawingEnd?.();}}><Check size={16}/>Concluir</button><button onClick={()=>{setDrawing(false);setPoints([]);onDrawingEnd?.();}} aria-label="Cancelar desenho"><X size={16}/></button></div>}
  {lot&&<div className="lot-popup"><button className="icon-button" onClick={()=>setLot(null)} aria-label="Fechar lote"><X size={16}/></button><b>Lote {lot.label}</b><span>{lot.area?`${lot.area} m²`:'Área não informada'}</span><small>{data.demo?'Lote ilustrativo':'Geometria importada'}</small></div>}
  {!!sections.length&&!draining&&<div className="map-legend">{Object.entries(colors).filter(([label])=>label!=='Sem serviço'||sections.some(s=>s.definitionOnly)).map(([label,color])=><span key={label}><i style={{background:color}}/>{label}</span>)}</div>}
- <span className="map-footnote">{data.demo?'Planta demonstrativa • Sem valor técnico':'Geometria de referência • Conferir revisão do projeto'}</span>
+ {!sections.length&&!draining&&!drawing&&!editing&&!compact&&!inspection&&!layersOpen&&!!activeKinds.length&&
+   <div className="map-legend cad-network-key" aria-label="Redes visíveis na planta">
+     {activeKinds.map(kind=><span key={kind}><i style={{background:networkStyles[kind].color}}/>{networkStyles[kind].label}</span>)}
+   </div>}
+ <span className="map-footnote">{data.visionTrial?'Redes fictícias • Sem valor técnico':data.demo?'Planta demonstrativa • Sem valor técnico':'Geometria de referência • Conferir revisão do projeto'}</span>
  </div>;
 }

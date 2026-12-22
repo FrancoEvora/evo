@@ -183,7 +183,7 @@ export default function SectionWorkspace({data:source,fileId='',withUrban=false,
   <div className={'map-layout work-map'+(externalSelector?' field-compact':'')}>
    <section className="card map-card" ref={card}>
     {!externalSelector&&locator}
-    <Plan key={fileId} drainFocus={Boolean(fileId&&data.cadSources?.some(s=>s.fileId===fileId&&s.discipline==='drenagem'))} {...{data,selected,onSelect,discipline,labels,shapes,focusRequest,showCodes}} {...planProps}
+    <Plan key={fileId} drainFocus={Boolean(fileId&&data.cadSources?.some(s=>s.fileId===fileId&&s.discipline==='drenagem'))} {...{data,fileId,selected,onSelect,discipline,labels,shapes,focusRequest,showCodes}} {...planProps}
       onDraw={linked?undefined:onDraw} drawRequest={linked?0:drawRequest}/>
     {externalSelector&&locator}
    </section>

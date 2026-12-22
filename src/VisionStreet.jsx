@@ -1,9 +1,15 @@
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {remoteGround} from './remoteGround.js';
+import {remoteStation} from './visionRemote.js';
+import {gpsMatrix,manualPose} from './visionPose.js';
+import {inspectPoint,paintFrame,projectFrame} from './visionFrame.js';
+import {PlayCircle} from 'lucide-react';
+import {NetworkPicker,NetworkLegend,useNetworks} from './NetworkPicker.jsx';
+import React,{useLayoutEffect,useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowLeftRight,Camera,Crosshair,LocateFixed,Map as MapIcon,RefreshCw,X} from 'lucide-react';
 import {monitorVision} from './visionAuto.js';
 import {alignSight,alignedPose} from './visionAim.js';
 import {useVisionDevice,screenRotation} from './visionDevice.js';
-import {inspectPoint} from './visionFrame.js';
+
 import {trialAim,trialLocation,trialHeading,virtualObserver} from './streetTrial.js';
 import VisionCanvas from './VisionCanvas.jsx';
 import './streetTrial.css';
@@ -28,7 +34,7 @@ function offset(fix){
   catch{return 0;}
 }
 
-export default function VisionStreet({data,model,onAction}){
+export default function VisionStreet({data,model,onAction,onPreview}){
   const [reading,read]=useState(waiting),[simulation,simulate]=useState(false);
   const [retry,restart]=useState(0),[notice,report]=useState('');
   const [adjusting,adjust]=useState(false),[lock,hold]=useState(null);
@@ -36,7 +42,10 @@ export default function VisionStreet({data,model,onAction}){
   const raw=useVisionDevice(data,report);
   const {live,busy,orientation,sensor,open}=raw;
   const scene=useRef(null),opened=useRef(false);
-  const {paths,route}=model;
+  const {route}=model;
+  const {show,kinds}=useNetworks();
+  const paths=useMemo(()=>model.paths.filter(item=>show(item.kind)),[model,show]);
+  const hasNetworks=kinds.some(show);
   const location=simulation?null:trialLocation(route,reading);
   const virtual=useMemo(()=>virtualObserver(route),[route]);
   const fix=simulation?virtual:location?.fix;
@@ -66,7 +75,7 @@ export default function VisionStreet({data,model,onAction}){
     if(!live||!fix){hold(null);select(null);adjust(false);reverse(false);}
   },[live,fix]);
   useEffect(()=>{
-    const back=e=>{if(e.key==='Escape')leave();};
+    const back=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))leave();};
     window.addEventListener('keydown',back);
     return ()=>window.removeEventListener('keydown',back);
   },[onAction]);
@@ -98,7 +107,8 @@ export default function VisionStreet({data,model,onAction}){
   return <div className="mv mv-street" data-vision="" aria-label="Teste de realidade aumentada na rua">
     <header className="street-head">
       <button onClick={leave}><MapIcon/>Ver planta</button>
-      <div><b>Teste AR · Rede fictícia</b><span>{trial.street}</span></div>
+      <div className="street-title"><b>Teste AR · Redes fictícias</b><span>{trial.street}</span></div>
+      <NetworkPicker onOpen={()=>select(null)}/>
       <strong className={simulation?'virtual':''}>{state}</strong>
     </header>
     <VisionCanvas data={data} device={{...raw,fix:location?.fix,locating:!location}} paths={paths}
@@ -110,7 +120,7 @@ export default function VisionStreet({data,model,onAction}){
         <div className="street-hint">Mire o centro da pista a cerca de {Math.round(aim.sight.distance)} m de você.
           {direction&&<small>Sentido {direction}</small>}</div>
       </>}
-      {current&&<div className="street-hint">{count?guide:
+      {current&&<div className="street-hint">{!hasNetworks?'Redes ocultas. Toque em Redes para exibir.':count?guide:
         station?'Rede fora da tela. Gire devagar ou ajuste novamente.':hint+' Se a rede não aparecer, toque em Ajustar à rua.'}</div>}
       {current&&hit&&count>0&&<button className="street-hit" onClick={()=>select(null)}>{describe(hit.item)}<X/></button>}
     </VisionCanvas>
@@ -128,12 +138,82 @@ export default function VisionStreet({data,model,onAction}){
           {aim.canReverse&&<button onClick={()=>reverse(v=>!v)}><ArrowLeftRight/>Inverter sentido</button>}
           <button className="go" onClick={align}><Crosshair/>Alinhar aqui</button>
         </>:<>
-          <div className="street-key"><span>Tubos</span><span>Poços</span><span>Bocas de lobo</span></div>
+          <NetworkLegend/>
           <button className="go" onClick={()=>{adjust(true);select(null);}}><Crosshair/>Ajustar à rua</button>
         </>}
         {(simulation||station||adjusting)&&<button onClick={()=>changeSource(false)}><LocateFixed/>Usar GPS</button>}
       </div>}
-      <div className="street-foot"><b>Fique na calçada. Rede fictícia, sem valor para locação ou escavação.</b>
+      {!live&&!busy&&<button type="button" className="street-virtual" onClick={onPreview}><PlayCircle/>Simular sem câmera</button>}
+      <div className="street-foot"><b>Fique na calçada. Redes fictícias, sem valor para locação ou escavação.</b>
+        <span>© OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright</span></div>
+    </div>
+  </div>;
+}
+
+// Local perspective check of the same paths used by VisionStreet. The
+// virtual observer has no access to media streams, sensors or GPS.
+export function StreetPreview({data,model,onAction,onCamera}){
+  const {show,kinds}=useNetworks();
+  const {route}=model;
+  const [distance,seek]=useState(route.length*.4),[hit,select]=useState(null);
+  const path=useMemo(()=>remoteStation(route,distance),[route,distance]);
+  const canvas=useRef(null),scene=useRef(null);
+  const visible=useMemo(()=>model.paths.filter(p=>show(p.kind)),[model,show]);
+  const leave=()=>onAction({type:'map',resetField:true});
+  useEffect(()=>{
+    const back=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))leave();};
+    window.addEventListener('keydown',back);
+    return ()=>window.removeEventListener('keydown',back);
+  },[onAction]);
+  useLayoutEffect(()=>{
+    const node=canvas.current,overlay=document.createElement('canvas');
+    const render=()=>{
+      const width=node.clientWidth,height=node.clientHeight;
+      if(!width||!height)return;
+      const unit=Math.min(window.devicePixelRatio||1,2,1920/Math.max(width,height));
+      const w=node.width=overlay.width=Math.round(width*unit),h=node.height=overlay.height=Math.round(height*unit);
+      const context=node.getContext('2d');
+      const fov=2*Math.atan(Math.tan(37*Math.PI/180)*Math.min(1,width/height))*180/Math.PI;
+      const frame={width:w,height:h,fov,eyeHeight:path.eyeHeight,...path.station};
+      remoteGround(context,path,route,frame);
+      const camera=gpsMatrix({...frame,pose:manualPose(path.bearing,path.pitch)});
+      const view=projectFrame(visible,camera,w,h,{fix:path.station,radius:55});
+      paintFrame(overlay.getContext('2d'),view,{unit,tubes:true,labels:true,focus:hit});
+      context.drawImage(overlay,0,0);
+      scene.current=view;
+    };
+    render();
+    const observer=new ResizeObserver(render);
+    observer.observe(node);
+    return ()=>{observer.disconnect();scene.current=null;};
+  },[path,route,visible,hit]);
+  function inspect(e){
+    const view=scene.current;
+    if(!view)return;
+    const rect=canvas.current.getBoundingClientRect(),unit=view.width/rect.width;
+    const pick=inspectPoint(view,[(e.clientX-rect.left)*unit,(e.clientY-rect.top)*unit]);
+    select(pick?.item&&pick.px<=24*unit?pick:null);
+  }
+  return <div className="mv mv-street street-simulation" data-vision="" aria-label="Simulação de redes">
+    <header className="street-head">
+      <button type="button" onClick={leave}><MapIcon/>Ver planta</button>
+      <div className="street-title"><b>Simulação · Redes fictícias</b><span>{data.visionTrial.street}</span></div>
+      <NetworkPicker onOpen={()=>select(null)}/>
+      <button type="button" className="street-camera" onClick={onCamera}><Camera/>Usar câmera</button>
+    </header>
+    <div className="mv-stage">
+      <canvas ref={canvas} onClick={inspect} aria-label="Perspectiva das redes fictícias"/>
+      <div className="street-hint">{kinds.some(show)?'Toque em um tubo ou dispositivo para ver os detalhes.':'Redes ocultas. Toque em Redes para exibir.'}</div>
+      {hit&&<button className="street-hit" onClick={()=>select(null)}>{describe(hit.item)}<X/></button>}
+    </div>
+    <div className="street-dock">
+      <NetworkLegend/>
+      <label className="street-distance">Posição na via
+        <input type="range" min="0" max={Math.max(0,route.length-4)} step=".25" value={distance}
+          onChange={e=>{select(null);seek(+e.target.value);}}/>
+        <output>{Math.round(distance)} m</output>
+      </label>
+      <div className="street-foot"><b>Cenário ilustrativo, sem GPS ou câmera. Não use para locação ou escavação.</b>
         <span>© OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright</span></div>
     </div>
   </div>;

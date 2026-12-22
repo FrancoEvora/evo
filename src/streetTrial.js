@@ -1,3 +1,4 @@
+import {networkStyles} from './networks.js';
 import {canLocate} from './geoRecords.js';
 import {visionLayers} from './visionLayers.js';
 import {preparePaths} from './visionFrame.js';
@@ -11,11 +12,11 @@ export const trialEnabled=data=>!data?.demo&&data?.visionTrial?.version===1&&
 
 const radians=Math.PI/180;
 const roadLimit=35;
-export const trialPalette={street:'#89ffdc',pipe:'#48baff',pit:'#ffac4a',inlet:'#ffea59'};
+export const trialPalette={street:'#89ffdc',pipe:networkStyles.drenagem.bright,pit:'#ffac4a',inlet:'#ffea59'};
 
 // Offset the two imaginary kerbs in metres. Keep the original centreline as
 // the only reference for chainage, alignment, and the distance to the street.
-function kerb(route,offset){
+export function kerb(route,offset){
   return route.points.map(([x,y],i)=>{
     const a=route.segments[Math.max(0,i-1)],b=route.segments[Math.min(route.segments.length-1,i)];
     const k=offset/Math.max(.5,1+a.dx*b.dx+a.dy*b.dy);
@@ -36,6 +37,11 @@ export function trialScene(data){
   const nodes=new Map(data.cadDetails.map(item=>['cad:'+item.id,item.drainage]));
   const network=[];
   for(const item of guide){
+    if(item.id.startsWith('cad:trial-utility-')&&Object.hasOwn(networkStyles,item.kind)){
+      const marker=item.points.length===1;
+      network.push({...item,trialKind:marker?'node':'utility',marker});
+      continue;
+    }
     const d=nodes.get(item.id);
     const kind=item.pipe?'pipe':d?.kind==='GRELHA'?'inlet':d?.kind==='PV'?'pit':d?.kind==='RAMAL'?'branch':null;
     if(!kind)continue;

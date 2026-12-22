@@ -1,3 +1,4 @@
+import {networkKinds} from './networks.js';
 import {drawingGeometry} from './drawingSources.js';
 import {visionLayers} from './visionLayers.js';
 import {preparePaths} from './visionFrame.js';
@@ -11,10 +12,10 @@ const eyeHeight=1.6;
 // a centreline from a polygon or joining separate parts of a service.
 export function remoteProject(data,fileId=''){
   const guide=visionLayers(data,'guide',{fileId}).filter(valid);
-  const cad=visionLayers(drawingGeometry(data,fileId,true),'project').filter(valid);
+  const cad=visionLayers(drawingGeometry(data,fileId,true),'project',{pipeAxes:true}).filter(valid);
   const ids=new Set(guide.map(p=>p.id));
   const others=cad.filter(p=>(!fileId||p.fileId===fileId)&&!ids.has(p.id));
-  const paths=preparePaths((guide.length?guide:others).map(p=>({...p,color:'#59ffda',cadOnly:!guide.length})));
+  const paths=preparePaths((guide.length?guide:others).map(p=>({...p,color:networkKinds.has(p.kind)?p.color:'#59ffda',cadOnly:!guide.length})));
   return {paths,context:preparePaths(cad)};
 }
 

@@ -1,8 +1,18 @@
-# Manny Obras 5.5.0 no Android
+# Manny Obras 5.6.0 no Android
 
 O aplicativo híbrido inclui a interface web compilada no APK. A conta, os empreendimentos e os anexos privados usam o projeto Supabase da compilação. É preciso ter internet para entrar, consultar e salvar na nuvem. Abra a mesma obra e toque em **Atualizar obra** para obter as mudanças salvas no outro aparelho. Enquanto o aplicativo estiver aberto, conclua o lançamento antes de alternar de dispositivo.
 
 No Galaxy Tab S6, mantenha o Android System WebView atualizado. Abra o APK assinado para instalar. O Android pode solicitar permissão de instalação para o aplicativo que abriu o arquivo. Use a mesma conta da versão web. No diário, **Tirar foto** aciona a câmera do tablet e **Documento ou ART** abre o seletor do Android. A câmera precisa gerar um JPEG de até 10 MB. O seletor também aceita arquivos de provedores de armazenamento instalados. Os downloads pedem uma pasta de destino e as ordens de serviço usam o diálogo de impressão do sistema.
+
+## Redes na planta e na câmera
+
+Em **Obra → Planta**, mantenha **Todos os projetos** para comparar arquivos da mesma obra. Toque em **Redes** e marque as redes que quer ver. Use **Isolar** para deixar uma única rede e marque uma segunda para comparar os traçados. **Ocultar todas** mantém a base viária e um eventual destino de navegação. **Mostrar todas** reativa as redes disponíveis.
+
+O mesmo botão aparece no **Guia AR**. A escolha por rede é local e vale para a obra neste aparelho. Se houver um projeto em foco, use **Ver todos os projetos** no painel para sair do filtro de arquivo. As subcamadas CAD e as opções de exibição do guia continuam específicas de cada vista.
+
+No empreendimento fictício, abra **Hoje → Simular redes**. Arraste **Posição na via** para percorrer o cenário sem pedir câmera ou GPS. Toque nos tubos e nos dispositivos. Para ver a estimativa de manilhas, escolha uma ligação azul de drenagem entre dois poços. Use **Ver planta** ou **Usar câmera** para comparar a mesma seleção. As redes de água, esgoto, energia e telecom dessa simulação são geradas na visualização. Não entram nos dados, nas medições nem nos quantitativos da obra.
+
+Em empreendimentos reais, a seleção depende dos desenhos e trechos identificados. Confira o alinhamento, a classificação e a revisão de cada arquivo. O efeito tubular diferencia os traçados em projeção horizontal. Largura, profundidade, altura e ordem de passagem nos cruzamentos não são medidas pelo visor. Não use a projeção para locar, escavar ou confirmar interferências.
 
 ## Teste de rua
 
@@ -102,7 +112,7 @@ Assine com a chave de distribuição mantida pela empresa. Informe o caminho em 
 
 ```bash
 tools="$ANDROID_HOME/build-tools/35.0.0"
-apk=/tmp/Manny-Obras-Campo-5.5.0.apk
+apk=/tmp/Manny-Obras-Campo-5.6.0.apk
 "$tools/apksigner" sign --ks "$KEYSTORE" --out "$apk" /tmp/Manny-unsigned.apk
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/zipalign" -c 4 "$apk"

@@ -28,6 +28,7 @@ export function classifyCadFeature(feature,format,rules=[],discipline='outros'){
  if(has(label,/\b(ESGOTOS?|SANITARIO|SES)\b/))return result('reference','Rede de esgoto. Conferir a função na planta.',false,'esgoto');
  if(has(label,/\b(AGUA|ABASTECIMENTO|ADUTORA|WATER|SAA)\b/))return result('reference','Rede de água. Conferir a função na planta.',false,'agua');
  if(has(label,/\b(SDU|BOCAS? DE LOBO|H2 DISPOSITIVO|GRELHAS?|H TUBO|DRENAGEM|DREN|DRAIN|DRAINAGE|PLUVIAL|PLUVIAIS|GALERIAS?|BL)\b/))return result('reference','Indício de rede ou dispositivo de drenagem; manter como referência, sem gerar vias.',false,'drenagem');
+ if(has(label,/\b(TELECOM|TELECOMUNICACOES|TELEFONIA|FIBRAS? (?:OPTICA|OTICA)S?|FTTH)\b/))return result('reference','Indício de rede de telecomunicações. Confira a camada.',true,'rede');
  if(has(label,/\b(ENERGIA|ELETRICA|ELETRICO|ELECTRIC|ILUMINACAO|POSTES?|CABOS?|ELETRODUTOS?)\b/))return result('reference','Indício de rede elétrica ou iluminação; manter como referência.',false,'energia');
  if(has(label,/\b(TUBOS?|TUBULACOES|TUBULACAO|PIPES?|RAMAL|RAMAIS|PV|INFRA ALINHAMENTOS|REDES?|DISPOSITIVOS?)\b/))return result('reference','Possível rede ou alinhamento de infraestrutura. Confira antes de usar.',true,network?discipline:'rede');
  if(feature.entityType==='CIRCLE'&&has(label,/\b(QUADRAS?)\b/))return result('ignore','Símbolo de identificação de quadra.');

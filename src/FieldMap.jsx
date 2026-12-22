@@ -374,7 +374,8 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,initialF
         {record.record&&!record.occurrence&&<button className="text-button" onClick={()=>onAction({type:'diary',sectionId:record.record.sectionId})}>Abrir diário</button>}
       </div>}
     </section>
-    <SectionWorkspace {...props} {...{data,onAction,field,fileId,withUrban}} externalSelector={!!onFileChange}/>
+    <SectionWorkspace {...props} {...{data,onAction,field,fileId,withUrban}} externalSelector={!!onFileChange}
+      onAllProjects={fileId?()=>changeFile(''):undefined}/>
     <div className="field-occurrences"><OccurrenceList key={geoFocus?.key} {...{data,context,onAction,onSave,focusId}}/></div>
   </>;
 }
