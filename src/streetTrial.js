@@ -75,14 +75,14 @@ export function trialHeading(data,fix,pose,declination=0){
 
 // Two possible directions of sight. Select the one closest to the device
 // heading or, absent a compass, the direction with more street ahead.
-export function trialAim(route,fix,heading,reverse=false){
+export function trialAim(route,fix,heading,reverse=false,eyeHeight=1.6){
   const pos=locateRoute(route,fix);
   if(!pos||pos.offset>roadLimit)return null;
   const choices=[1,-1].flatMap(sign=>{
     const available=sign>0?pos.remaining:pos.progress;
     if(available<4)return [];
     const target=atDistance(route,pos.progress+sign*Math.min(12,available)).point;
-    const sight=sightLine([fix.easting,fix.northing],target,1.6);
+    const sight=sightLine([fix.easting,fix.northing],target,eyeHeight);
     if(!sight)return [];
     const rank=Number.isFinite(heading)?Math.cos((sight.heading-heading)*radians):available;
     return [{sign,sight,rank,target}];

@@ -1,3 +1,4 @@
+import {tubeSurface,drawTube} from './visionCylinder.js';
 import {networkKinds} from './networks.js';
 
 // Ground-space clipping before perspective division. This lets a pipe that
@@ -160,18 +161,30 @@ function groundCover(h,planes,range){
 
 export function projectFrame(paths,h,width,height,range){
   const planes=cameraPlanes(h,width,height,range),objects=[];
-  let cover;
+  let cover,surfaceBudget=256;
   for(const item of paths){
     if(outside(item.bounds,planes))continue;
     const {points,closed}=item,lines=[];
-    let point;
+    const metric=range?.fix&&Number.isFinite(range.eyeHeight)&&!closed&&networkKinds.has(item.kind)&&
+      Number.isFinite(item.diameterMeters)&&item.diameterMeters>0;
+    let point,surfaces;
     if(points.length===1&&contains(points[0],planes))point=pixel(h,points[0]);
     for(let i=closed?0:1;i<points.length;i++){
       const p=points[i?i-1:points.length-1],q=points[i];
       const segment=clipLine(p,q,planes);
-      if(segment)lines.push([pixel(h,segment[0]),pixel(h,segment[1])]);
+      if(!segment)continue;
+      const line=[pixel(h,segment[0]),pixel(h,segment[1])];
+      if(metric&&surfaceBudget>0){
+        const surface=tubeSurface(h,range,item.diameterMeters,segment,line,width,height);
+        if(surface){
+          surfaces??=[];
+          surfaces[lines.length]=surface;
+          surfaceBudget--;
+        }
+      }
+      lines.push(line);
     }
-    if(point||lines.length)objects.push({item,point,lines});
+    if(point||lines.length)objects.push({item,point,lines,surfaces});
     else if(closed&&points.length>=3&&range){
       // With no edge crossing the convex viewing region, one interior
       // point suffices. Compute the region only once, on demand.
@@ -192,15 +205,21 @@ export function inspectPoint(frame,tap){
   const {h,planes,objects}=frame;
   const ground=groundPoint(h,tap,planes);
   if(!ground)return null;
-  let dist=Infinity,selected;
+  let dist=Infinity,selected,surfaceItem,surfaceDistance=Infinity;
   for(const object of objects){
-    const check=(p,q)=>{
+    const check=(p,q,surface)=>{
       const [px]=closest(tap,p,q);
+      if(surface&&px<surfaceDistance&&insideRing(tap,surface)){
+        surfaceDistance=px;surfaceItem=object.item;
+      }
       if(px<dist||(object.item.pointTarget||object.item.marker)&&px===dist){dist=px;selected=object.item;}
     };
     if(object.point)check(object.point,object.point);
-    else for(const line of object.lines)check(...line);
+    else for(const [i,[p,q]] of object.lines.entries())check(p,q,object.surfaces?.[i]);
   }
+  // The full visible barrel is tappable. Keep nearby crossing axes and
+  // device centres accessible, and still measure against the original axis.
+  if(surfaceItem&&(selected===surfaceItem||dist>8)){selected=surfaceItem;dist=0;}
   if(!selected)return {ground};
   const {points,closed}=selected;
   if(points.length===1){
@@ -275,7 +294,7 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestinati
   // Cap the additional work per camera frame on dense drawings. All strokes
   // are still painted and selectable even when the highlight budget runs out.
   let destination,lights=192;
-  for(const {item,lines,point,cover} of objects){
+  for(const {item,lines,point,cover,surfaces} of objects){
     if(cover)continue;
     if(item.pointTarget&&point){if(showDestination)destination={point,item};continue;}
     const chosen=focus?.item?.id===item.id;
@@ -283,11 +302,15 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestinati
     const node=tubes&&point&&item.trialKind==='node';
     const sw=tube?(item.trialKind==='pipe'?12:item.trialKind==='utility'?9:item.pipe?8:6)*strokeUnit:
       (chosen||item.trialKind==='pipe'?4:item.kind==='lots'?1.5:2.5)*unit;
+    if(tube&&surfaces){
+      for(const surface of surfaces)if(surface)drawTube(ctx,surface,item.color,unit,chosen);
+    }
     ctx.beginPath();
     if(point)ctx.arc(...point,node?6*strokeUnit:(item.marker?7:5)*unit,0,2*Math.PI);
     let length=0,anchor=point;
+    const strokes=tube&&surfaces?lines.filter((_,i)=>!surfaces[i]):lines;
+    for(const [[a,b],[c,d]] of strokes){ctx.moveTo(a,b);ctx.lineTo(c,d);}
     for(const [[a,b],[c,d]] of lines){
-      ctx.moveTo(a,b);ctx.lineTo(c,d);
       const len=Math.hypot(a-c,b-d);
       if(len>length){anchor=[(a+c)/2,(b+d)/2];length=len;}
     }
@@ -299,7 +322,13 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestinati
     ctx.lineWidth=sw;ctx.strokeStyle=chosen&&!tube?'#ffffff':item.color;
     if(item.dash)ctx.setLineDash(tube?[8*unit,sw+3*unit]:[7*unit,5*unit]);
     ctx.stroke();
-    if(tube&&lights&&ctx.createLinearGradient)lights=tubeLight(ctx,lines,sw,lights);
+    if(tube&&lights&&ctx.createLinearGradient)lights=tubeLight(ctx,strokes,sw,lights);
+    if(tube&&surfaces&&item.dash){
+      ctx.beginPath();
+      for(const [i,[p,q]] of lines.entries())if(surfaces[i]){ctx.moveTo(...p);ctx.lineTo(...q);}
+      ctx.lineWidth=1.5*unit;ctx.strokeStyle='rgba(2,20,32,.72)';
+      ctx.setLineDash([7*unit,6*unit]);ctx.stroke();
+    }
     ctx.setLineDash([]);
     if(node){
       ctx.beginPath();ctx.arc(...point,2.8*strokeUnit,0,2*Math.PI);

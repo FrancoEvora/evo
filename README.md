@@ -1,6 +1,14 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 5.6.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 5.7.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Alinhamento e deslocamento no Manny Vision
+
+1. No teste de rua, toque em **Ajustar à rua** e confira o sentido da via. Use **Inverter sentido** se necessário. Numa obra real, escolha **O que mostrar → Guia** e selecione um eixo viário aberto. É preciso ter um sensor de orientação e uma posição próxima do eixo.
+2. Em um trecho reto, aponte para a frente, toque em **Usar meio-fio** e permaneça no mesmo lugar. Na imagem congelada, marque dois pontos da mesma guia, primeiro o próximo e depois o distante. Confira a altura da lente sobre o chão e escolha o lado da guia no sentido indicado. Na obra, informe a largura medida entre as guias. O teste usa uma largura fictícia de 7 m.
+3. O ajuste corrige o rumo e o afastamento lateral. A posição ao longo do eixo continua dependente do GPS. A câmera usa o giro do tablet e, em posição fixa, compara pequenos detalhes da imagem quando há textura suficiente. Os pontos visuais ficam na memória local durante a sessão. Com pouca luz, falta de contraste ou giro grande, o ajuste depende dos sensores.
+4. Após alinhar pelo meio-fio ou pela mira, **Acompanhar GPS** usa os deslocamentos filtrados a partir do ponto de ajuste. **Fixar posição** interrompe o avanço no ponto atual. A suavização reduz oscilações e pode atrasar o início de um deslocamento curto. Leituras antigas, sinal perdido ou baixa precisão interrompem o acompanhamento. Confira o alinhamento ao retomar. O modo simulado sem GPS e a calibração por marcos ficam em posição fixa.
+5. As redes com diâmetro circular conhecido ganham perspectiva na câmera e na simulação. A largura tem limites para leitura. Traços sem medida confiável permanecem ilustrativos. A representação usa um plano horizontal e não informa profundidade, desnível nem ordem de passagem. Não use a projeção para locar ou escavar.
 
 ## Redes na planta e na câmera
 
@@ -16,7 +24,7 @@ Em empreendimentos reais, a seleção depende dos desenhos e trechos identificad
 
 Em **Hoje** ou **Empreendimentos**, toque em **Testar na rua** no projeto fictício. A planta apresenta o traçado de referência e os dispositivos simulados. No tablet, autorize localização precisa e câmera. Fique parado na calçada e aponte ao longo da via. A cena é aproximada, em plano horizontal. O teste não serve para locação, escavação ou orientação de tráfego.
 
-O teste abre a câmera com uma posição recente (até 10 segundos), precisão reportada de até 15 m e distância de até 35 m do eixo. Sem rumo confiável, mire o centro da pista à distância sugerida e toque em **Alinhar aqui**. Use **Inverter sentido** se a direção estiver trocada. O alinhamento vale para uma posição fixa. Sem sensor de giro, mantenha a câmera parada. Use **Usar GPS** para retomar a atualização.
+O teste abre a câmera com uma posição recente (até 10 segundos), precisão reportada de até 15 m e distância de até 35 m do eixo. Sem rumo confiável, mire o centro da pista à distância sugerida e toque em **Alinhar aqui**. Use **Inverter sentido** se a direção estiver trocada. O alinhamento começa com a posição fixa. Sem sensor de giro, mantenha a câmera parada. **Restaurar GPS** descarta o ajuste manual.
 
 **Simular sem GPS** exige escolha explícita e usa uma posição virtual no meio do eixo. Ao perder o GPS, a projeção de campo é interrompida. A câmera de teste não grava a posição, imagens nem medições. **Ver planta** encerra a sessão.
 
@@ -66,7 +74,7 @@ Em **Quantitativos**, marque as ligações para ver a soma e o detalhamento. A e
 
 1. Na planta, toque em uma BL e depois em **Ver na câmera**. Também é possível abrir **Guia AR** para ver o desenho ao redor ou partir de uma ordem de serviço. Autorize a localização precisa e a câmera traseira durante o uso.
 2. Com GPS válido na área da obra, a câmera abre automaticamente. Para seguir uma via ou um trecho, entre em **O que mostrar → Guia** e selecione o traçado. Use a seta e o minimapa para se orientar. O círculo amarelo destaca o ponto selecionado.
-3. Quando o GPS estiver ausente, toque em **Abrir câmera sem GPS**. Se a bússola falhar ou o desenho estiver deslocado, toque em **Alinhar pela planta**. Marque sua posição e um ponto identificável no chão a uma distância de 1 a 180 m. Em **Abrir a mira**, centralize o ponto real na cruz e toque em **Alinhar aqui**. Se o sensor estiver disponível, gire o tablet sem sair do lugar. Sem sensor, a vista permanece fixa. Se mudar de posição, use **Reposicionar** ou **Usar GPS**.
+3. Quando o GPS estiver ausente, toque em **Abrir câmera sem GPS**. Se a bússola falhar ou o desenho estiver deslocado, toque em **Alinhar pela planta**. Marque sua posição e um ponto identificável no chão a uma distância de 1 a 180 m. Em **Abrir a mira**, centralize o ponto real na cruz e toque em **Alinhar aqui**. Se o sensor estiver disponível, gire o tablet sem sair do lugar. Sem sensor, a vista permanece fixa. Com GPS válido perto do ponto marcado, use **Acompanhar GPS** para atualizar a posição ou **Fixar posição** para parar. Sem o acompanhamento, use **Reposicionar** ao mudar de lugar.
 4. Fora da obra, o Vision abre uma simulação identificada. Para simular por escolha própria, use **Ferramentas → Simular à distância**. Defina o trajeto em **Posição na planta**, escolha **Simular percurso** ou arraste o marcador. A opção **Usar câmera** mantém a posição simulada e não permite registrar a imagem como ocorrência de campo.
 5. Uma posição com mais de 10 segundos ou incerteza superior a 15 m pausa a projeção automática. A margem de proximidade de até 250 m em torno do desenho serve apenas para distinguir a obra da simulação. Quando a incerteza do GPS cobre o destino, confira o local pela planta. Câmera e sensores param ao sair do Vision ou passar para segundo plano.
 6. Para uma imagem com marcos conhecidos, use **Ferramentas → Ajustes avançados → Calibrar por marcos**. O alinhamento pela planta serve para orientação visual e dispensa cadastrar marcos.

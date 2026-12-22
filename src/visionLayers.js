@@ -31,6 +31,17 @@ export const visionStatusColors={
 };
 const eps=1e-7;
 
+// Only metric, individually specified circular pipes have a physical width.
+// A paired DWG edge on its own or a typical BL detail is not a pipe axis.
+function tubeDimensions({drainage:d,source,properties:p}){
+  let diameterMeters;
+  if(d){
+    if(!d.conflict&&!d.pairId&&!d.duplicateOf&&['RAMAL','TUBO'].includes(d.kind)&&Number.isFinite(d.diameterMm))
+      diameterMeters=d.diameterMm/1000;
+  }else if(source?.sourceType==='pipe'&&(!p?.shape||p.shape==='CircPipe'))diameterMeters=p?.diameterMeters;
+  return Number.isFinite(diameterMeters)&&diameterMeters>0?{diameterMeters}:{};
+}
+
 function cadPaths(data,mode,represented) {
   const isCurrent=inForce(data),seen=new Set();
   const visible=items=>(items||[]).filter(item=>item.points?.length&&!represented.has(item.points)&&isCurrent(item));
@@ -51,7 +62,7 @@ function cadPaths(data,mode,represented) {
     if(seen.has(key))continue;
     seen.add(key);
     const label=data.cadAliases?.[item.id]?.name||item.label||item.name||properties?.network||layer;
-    paths.push({id:'cad:'+item.id,fileId:source?.fileId,label:String(label),kind,kindLabel:visionKindLabels[kind],
+    paths.push({...tubeDimensions(item),id:'cad:'+item.id,fileId:source?.fileId,label:String(label),kind,kindLabel:visionKindLabels[kind],
       color:colors[kind],layer,closed:!!item.closed||kind==='lots',dash:kind==='viario'||!!source?.classification?.review,
       points:item.points.map(p=>planToMeters(data.mapReference,p))});
   }
@@ -187,6 +198,7 @@ function pairedDrains(data,represented){
     const label=[d.label,drainSize(d),[d.from,d.to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ');
     pipes.push({id:pipeGuideId(record),fileId:file,kind:'drenagem',kindLabel:'Tubulação',
       color:colors.drenagem,dash:true,label,layer:entry.item.source.layer,pipe:true,
+      ...(Number.isFinite(d.diameterMm)&&d.diameterMm>0?{diameterMeters:d.diameterMm/1000}:{}),
       quantities:recordManilha(record,data),points:endpoints.map(e=>e.xy)});
   }
   return pipes;

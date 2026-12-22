@@ -1,8 +1,16 @@
-# Manny Obras 5.6.0 no Android
+# Manny Obras 5.7.0 no Android
 
 O aplicativo híbrido inclui a interface web compilada no APK. A conta, os empreendimentos e os anexos privados usam o projeto Supabase da compilação. É preciso ter internet para entrar, consultar e salvar na nuvem. Abra a mesma obra e toque em **Atualizar obra** para obter as mudanças salvas no outro aparelho. Enquanto o aplicativo estiver aberto, conclua o lançamento antes de alternar de dispositivo.
 
 No Galaxy Tab S6, mantenha o Android System WebView atualizado. Abra o APK assinado para instalar. O Android pode solicitar permissão de instalação para o aplicativo que abriu o arquivo. Use a mesma conta da versão web. No diário, **Tirar foto** aciona a câmera do tablet e **Documento ou ART** abre o seletor do Android. A câmera precisa gerar um JPEG de até 10 MB. O seletor também aceita arquivos de provedores de armazenamento instalados. Os downloads pedem uma pasta de destino e as ordens de serviço usam o diálogo de impressão do sistema.
+
+## Alinhamento e deslocamento no Manny Vision
+
+1. No teste de rua, toque em **Ajustar à rua** e confira o sentido da via. Use **Inverter sentido** se necessário. Numa obra real, escolha **O que mostrar → Guia** e selecione um eixo viário aberto. É preciso ter um sensor de orientação e uma posição próxima do eixo.
+2. Em um trecho reto, aponte para a frente, toque em **Usar meio-fio** e permaneça no mesmo lugar. Na imagem congelada, marque dois pontos da mesma guia, primeiro o próximo e depois o distante. Confira a altura da lente sobre o chão e escolha o lado da guia no sentido indicado. Na obra, informe a largura medida entre as guias. O teste usa uma largura fictícia de 7 m.
+3. O ajuste corrige o rumo e o afastamento lateral. A posição ao longo do eixo continua dependente do GPS. A câmera usa o giro do tablet e, em posição fixa, compara pequenos detalhes da imagem quando há textura suficiente. Os pontos visuais ficam na memória local durante a sessão. Com pouca luz, falta de contraste ou giro grande, o ajuste depende dos sensores.
+4. Após alinhar pelo meio-fio ou pela mira, **Acompanhar GPS** usa os deslocamentos filtrados a partir do ponto de ajuste. **Fixar posição** interrompe o avanço no ponto atual. A suavização reduz oscilações e pode atrasar o início de um deslocamento curto. Leituras antigas, sinal perdido ou baixa precisão interrompem o acompanhamento. Confira o alinhamento ao retomar. O modo simulado sem GPS e a calibração por marcos ficam em posição fixa.
+5. As redes com diâmetro circular conhecido ganham perspectiva na câmera e na simulação. A largura tem limites para leitura. Traços sem medida confiável permanecem ilustrativos. A representação usa um plano horizontal e não informa profundidade, desnível nem ordem de passagem. Não use a projeção para locar ou escavar.
 
 ## Redes na planta e na câmera
 
@@ -45,7 +53,7 @@ Em **Quantitativos**, marque as ligações para ver a soma e o detalhamento. A e
 
 1. Na planta, toque em uma BL e depois em **Ver na câmera**. Também é possível abrir **Guia AR** para ver o desenho ao redor ou partir de uma ordem de serviço. Autorize a localização precisa e a câmera traseira durante o uso.
 2. Com GPS válido na área da obra, a câmera abre automaticamente. Para seguir uma via ou um trecho, entre em **O que mostrar → Guia** e selecione o traçado. Use a seta e o minimapa para se orientar. O círculo amarelo destaca o ponto selecionado.
-3. Quando o GPS estiver ausente, toque em **Abrir câmera sem GPS**. Se a bússola falhar ou o desenho estiver deslocado, toque em **Alinhar pela planta**. Marque sua posição e um ponto identificável no chão a uma distância de 1 a 180 m. Em **Abrir a mira**, centralize o ponto real na cruz e toque em **Alinhar aqui**. Se o sensor estiver disponível, gire o tablet sem sair do lugar. Sem sensor, a vista permanece fixa. Se mudar de posição, use **Reposicionar** ou **Usar GPS**.
+3. Quando o GPS estiver ausente, toque em **Abrir câmera sem GPS**. Se a bússola falhar ou o desenho estiver deslocado, toque em **Alinhar pela planta**. Marque sua posição e um ponto identificável no chão a uma distância de 1 a 180 m. Em **Abrir a mira**, centralize o ponto real na cruz e toque em **Alinhar aqui**. Se o sensor estiver disponível, gire o tablet sem sair do lugar. Sem sensor, a vista permanece fixa. Com GPS válido perto do ponto marcado, use **Acompanhar GPS** para atualizar a posição ou **Fixar posição** para parar. Sem o acompanhamento, use **Reposicionar** ao mudar de lugar.
 4. Fora da obra, o Vision abre uma simulação identificada. Para simular por escolha própria, use **Ferramentas → Simular à distância**. Defina o trajeto em **Posição na planta**, escolha **Simular percurso** ou arraste o marcador. A opção **Usar câmera** mantém a posição simulada e não permite registrar a imagem como ocorrência de campo.
 5. Uma posição com mais de 10 segundos ou incerteza superior a 15 m pausa a projeção automática. A margem de proximidade de até 250 m em torno do desenho serve apenas para distinguir a obra da simulação. Quando a incerteza do GPS cobre o destino, confira o local pela planta. Câmera e sensores param ao sair do Vision ou passar para segundo plano.
 6. Para uma imagem com marcos conhecidos, use **Ferramentas → Ajustes avançados → Calibrar por marcos**. O alinhamento pela planta serve para orientação visual e dispensa cadastrar marcos.
@@ -112,7 +120,7 @@ Assine com a chave de distribuição mantida pela empresa. Informe o caminho em 
 
 ```bash
 tools="$ANDROID_HOME/build-tools/35.0.0"
-apk=/tmp/Manny-Obras-Campo-5.6.0.apk
+apk=/tmp/Manny-Obras-Campo-5.7.0.apk
 "$tools/apksigner" sign --ks "$KEYSTORE" --out "$apk" /tmp/Manny-unsigned.apk
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/zipalign" -c 4 "$apk"

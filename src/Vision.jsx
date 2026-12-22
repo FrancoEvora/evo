@@ -16,6 +16,8 @@ import {readStill,screenRotation,stillFrame,useVisionDevice,visionPhoto} from '.
 import {drawingSources,sourceLabel} from './drawingSources.js';
 import VisionStreet,{StreetPreview} from './VisionStreet.jsx';
 import {trialScene} from './streetTrial.js';
+import VisionKerb,{kerbImage} from './VisionKerb.jsx';
+import {useWalk,canFollow,followedStation,freezeStation,startFollowing} from './visionFollow.js';
 import VisionStation from './VisionStation.jsx';
 import VisionModes from './VisionModes.jsx';
 import {pointRequest,pointPath} from './visionPoint.js';
@@ -92,7 +94,8 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   const {drawing=data}=networks;
   const section=data.sections.find(s=>s.id===initial.sectionId);
   const [target,setTarget]=useState(null),[reverse,flip]=useState(false);
-  const [fileId,chooseFile]=useState(initial.fileId||section?.takeoff?.fileId||section?.source?.fileId||initialFile||''),[station,setStation]=useState(null),[placing,place]=useState(false);
+  const [fileId,chooseFile]=useState(initial.fileId||section?.takeoff?.fileId||section?.source?.fileId||initialFile||''),[positionLock,setStation]=useState(null),[placing,place]=useState(false);
+  const [kerb,setKerb]=useState(null);
   const [visible,setVisible]=useState(0),[aim,setAim]=useState(null);
 
   const [contextOn,setContext]=useState(true);
@@ -106,7 +109,12 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   const file=useRef(),scene=useRef(),drawer=useRef(),mount=useRef(true);
   const rawDevice=useVisionDevice(data,report);
   // One GPS watch per session. Manual positioning never reuses an old GPS fix.
-  const device=automatic?{...rawDevice,fix:autoFix||null,locating:!autoFix}:rawDevice;
+  const receiver=automatic?{...rawDevice,fix:autoFix||null,locating:!autoFix}:rawDevice;
+  const walk=useWalk(receiver.fix,data);
+  const station=useMemo(()=>followedStation(positionLock,walk),[positionLock,walk]);
+  const following=!!station?.origin;
+  const interrupted=!!positionLock?.origin&&!station;
+  const device=interrupted?{...receiver,fix:null}:receiver;
   const manual=()=>{if(automatic)changeModeChoice('field');};
   const [arrival]=useState(()=>autoFix);
   const {live,orientation,sensor}=device;
@@ -194,7 +202,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     select(null);
   }
   function invalidate(){
-    setStation(null);setAim(null);place(false);accept(false);track(false);setPairs([]);choose('');select(null);
+    setStation(null);setKerb(null);setAim(null);place(false);accept(false);track(false);setPairs([]);choose('');select(null);
     configure(v=>({...v,extend:false}));
   }
   function discard(){
@@ -206,6 +214,11 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     device.close();
     onAction({type,...destination});
   }
+  useEffect(()=>{
+    if(!interrupted)return;
+    setStation(null);select(null);update({manual:false});
+    report('GPS interrompido. O ajuste foi desfeito. Confira o alinhamento ao retomar.');
+  },[interrupted]);
   useEffect(()=>{mount.current=true;return ()=>{mount.current=false;};},[]);
   useEffect(()=>{drawer.current?.scrollTo(0,0);},[panel]);
   useEffect(()=>{
@@ -230,7 +243,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   },[frame,fix]);
   useEffect(()=>{
     function escape(e){
-      if(document.querySelector('.net-dialog[open]'))return;
+      if(document.querySelector('.net-dialog[open],.kerb-dialog[open]'))return;
       if(e.key==='Escape'&&(placing||aim)){place(false);setAim(null);return;}
       if(e.key!=='Escape'||dialogOpen||document.querySelector('[role=dialog],dialog[open]'))return;
       if(panel)show(null);else leave();
@@ -260,8 +273,10 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     show(null);device.open(withGPS&&!automatic);
   }
   function setSight(sight){
-    device.stopGps();manual();
-    setStation(alignSight(sight,sensor.current,screenRotation(),live.session,performance.now()));
+    const pose=sight.kerb?sight:alignSight(sight,sensor.current,screenRotation(),live.session,performance.now());
+    if(!canFollow(pose,walk)){device.stopGps();manual();}
+    setStation(pose);setKerb(null);
+    if(sight.kerb)update({eyeHeight:sight.eyeHeight});
     setAim(null);place(false);report('');show(null);
     update({manual:true,heading:sight.heading,pitch:sight.pitch,radius:Math.min(180,Math.max(options.radius,Math.ceil(sight.distance+2)))});
   }
@@ -358,7 +373,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
       select({...hit,geo,picture,method});show('detail');
     }catch(e){report(e.message);}
   }
-  const method=frame?(rotating?'Marcos · giro fixo':'Marcos · quadro fixo'):station?(station.anchor?'Posição manual · giro relativo':'Posição e rumo manuais'):('GPS ± '+num(fix?.accuracy)+' m'+(options.manual?' · rumo manual':''));
+  const method=following?'Alinhamento com GPS ± '+num(walk.fix.accuracy)+' m':station?.kerb?'Meio-fio · posição fixa':frame?(rotating?'Marcos · giro fixo':'Marcos · quadro fixo'):station?(station.anchor?'Posição manual · giro relativo':'Posição e rumo manuais'):('GPS ± '+num(fix?.accuracy)+' m'+(options.manual?' · rumo manual':''));
   async function log(){
     if(!selection||pending)return;
     try{
@@ -389,6 +404,16 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   const action=(key,label,Icon,fn=()=>show(panel===key?null:key),disabled=false)=>
     <button type="button" aria-pressed={panel===key} onClick={fn} disabled={disabled}><Icon/><span>{label}</span></button>;
   const liveGps=!!live&&!frame;
+  const roadGuide=liveGps&&mode==='guide'&&route?.item.kind==='roads'&&route.length>=20&&
+    !route.item.closed&&walk&&orientation&&locateRoute(route,walk.fix);
+  function alignKerb(){
+    try{
+      // A real survey does not inherit the street exercise's lane width.
+      // The selected guide direction is explicit, including reversal.
+      if(roadGuide.remaining<4)throw Error('Inverta o sentido do eixo para alinhar a partir desta extremidade.');
+      setKerb(kerbImage(device,route,walk.fix,1,options.fov));show(null);select(null);report('');
+    }catch(e){report(e.message);}
+  }
   const beyond=liveGps&&route&&fix&&locateRoute(route,fix)?.offset>options.radius;
   const emptyProjectView=mode==='project'&&!fileId&&!geometry.length;
   const noData=!metric||!(data.roads?.length||data.lots?.length||data.cadDetails?.length||data.sections.some(s=>s.points?.length));
@@ -398,9 +423,11 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
   const statusText=editing?(controls.has(active)?'Toque em '+controls.get(active).name:available.length?'Confira o ajuste':'Cadastre marcos para calibrar'):
     applied?method+(fit?.checkMeters!=null?' · Verificação '+num(fit.checkMeters)+' m':' · Sem verificação independente'):
     !live?(crs?.label||(metric?'Planta em metros':'Sem referência')):!fix?automatic?(autoReason||'Buscando GPS'):'Marque sua posição na planta':
-    station?station.anchor?'Giro no mesmo lugar':'Vista fixa':method;
+    following||station?.kerb?method:station?station.anchor?'Giro no mesmo lugar':'Vista fixa':method;
   const title=mode==='guide'?chosen?.label||'Escolher traçado':modes[mode]+(fileId?' · '+(drawings.find(d=>d.fileId===fileId)?.name||'Desenho'):' · Todas as disciplinas');
   return <div className="mv mv-field" inert={dialogOpen||undefined} data-vision="" aria-label="Manny Vision">
+    {kerb&&<VisionKerb frame={kerb} device={device} eyeHeight={options.eyeHeight} direction="do eixo selecionado"
+      onApply={setSight} onClose={()=>setKerb(null)}/>}
     <header className="mv-header">
       {data.visionTrial&&<b className="street-warning">Rede fictícia</b>}
       <button className="mv-icon" aria-label="Voltar à planta" onClick={()=>leave()}><ArrowLeft/></button>
@@ -414,7 +441,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
     </header>
     <div className={'mv-work'+(panel?' expanded':'')}>
       <div className="mv-body">
-        <VisionCanvas {...{data,device,paths,route,surroundings,frame,rotating,fit,pairs,active,editing,options,selection,scene,station,gpsReady,emptyText,mode}} placing={aligning} onVisible={setVisible} onTap={tap}>
+        <VisionCanvas {...{data,device,paths,route,surroundings,frame,rotating,fit,pairs,active,editing,options,selection,scene,station,gpsReady,emptyText,mode}} placing={aligning||!!kerb} onVisible={setVisible} onTap={tap}>
           {!camera&&<div className="mv-start">
             {route?<RouteMap route={route}/>:<div className="mv-emblem"><ScanLine/></div>}
             <h2>{device.busy?'Abrindo câmera…':noData?'Prepare a planta da obra':!paths.length?'Confira o desenho':pinned?.label||'Ver o projeto na obra'}</h2>
@@ -446,6 +473,10 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
           <span><i className={visible&&!editing?'on':'wait'}/>{statusText}</span>
           {beyond&&<button className="mv-position" onClick={()=>leave()}><MapIcon/>Ver na planta</button>}
           {liveGps&&!!paths.length&&<button className={beyond?'':'mv-position'} onClick={position}><MapIcon/>{station?'Reposicionar':'Alinhar pela planta'}</button>}
+          {roadGuide&&roadGuide.offset<=35&&<button onClick={alignKerb}>Usar meio-fio</button>}
+          {liveGps&&(following||canFollow(station,walk))&&<button aria-pressed={following} onClick={()=>{
+            setStation(following?freezeStation(station):startFollowing(station,walk));select(null);show(null);
+          }}><LocateFixed/>{following?'Fixar posição':'Acompanhar GPS'}</button>}
           {liveGps&&gpsReady&&(!device.fix||station)&&<button onClick={resetGPS}><LocateFixed/>{automatic?'Tentar GPS':'Usar GPS'}</button>}
           {applied&&canTrack&&<button onClick={()=>apply(!rotating)}><Video/>{rotating?'Voltar ao quadro':'Ao vivo no mesmo ponto'}</button>}
         </div>}
@@ -516,7 +547,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
                 {slider('eyeHeight','Altura da lente ao solo',.4,3,.05,' m')}
                 {slider('radius','Alcance do GPS na imagem',10,180,5,' m')}
                 {!station&&<label className="mv-check"><input type="checkbox" checked={options.manual} onChange={()=>update({manual:!options.manual})}/>Orientação manual fixa</label>}
-                {station?.anchor?<small>O giro acompanha a mira alinhada na planta. Para mudar de posição, toque em Reposicionar.</small>:options.manual?<>{slider('heading','Azimute da quadrícula',0,359,1,'°')}{slider('pitch','Inclinação',-90,45,1,'°')}
+                {following?<small>O GPS atualiza a posição da câmera a partir do alinhamento. Use Fixar posição para parar.</small>:station?.anchor?<small>O giro acompanha a mira alinhada na planta. Para mudar de posição, toque em Reposicionar.</small>:options.manual?<>{slider('heading','Azimute da quadrícula',0,359,1,'°')}{slider('pitch','Inclinação',-90,45,1,'°')}
                   <small>Mantenha o tablet nivelado e parado. O ângulo manual não acompanha giros.</small></>:
                   <>{slider('trim','Correção do rumo',-180,180,1,'°')}<small>Confira o norte em uma direção conhecida. Evite interferências magnéticas.</small></>}
                 {!gpsReady&&<p>O GPS exige referência UTM válida. Confira a projeção na planta da obra.</p>}
@@ -540,6 +571,7 @@ function VisionWorkspace({data,onSave,onAction,context,dialogOpen,initialFile,in
       rotating?'Gire sem mudar de lugar. Se deslocar a câmera, recalibre.':
         options.extend&&frame?'Projeção extrapolada até 10 m. Confira no terreno.':
           fix&&fix.accuracy>10?'GPS com baixa precisão. Use marcos para conferir a posição.':
+          following?'GPS aproximado · O alinhamento pode se deslocar. Não use para locação ou escavação.':
           station?.anchor?'Gire sem sair do lugar. Se mudar de posição, toque em Reposicionar.':
           options.manual&&fix?'Orientação fixa. Não acompanha giros. Mantenha o tablet na posição ajustada.':
           chosen?.pipe?'Eixo estimado entre as bordas do desenho. Sem indicação de profundidade. Não use para escavar.':

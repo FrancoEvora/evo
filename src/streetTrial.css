@@ -96,3 +96,9 @@
 .street-distance output{color:#98ffdb;width:52px;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:360px){.street-simulation .street-head button{font-size:11px;gap:3px;padding:6px}}
 @media(max-height:490px){.street-distance{margin:0 auto}.street-distance input{height:26px}.mv-street button.street-virtual{padding:5px}}
+.street-controls button.street-follow{border-color:#8be9d1;color:#8be9d1}
+.mv.mv-street{height:auto;max-height:100dvh;padding-top:env(safe-area-inset-top,0px)}
+.mv-street .street-head{flex:none;min-height:min-content}
+.street-head .street-title b{display:block}
+.street-controls:has(.street-follow) .net-legend,.street-controls:has(button:nth-of-type(3)) .net-legend{flex-basis:100%;max-width:none;justify-content:center}
+@media(max-height:520px){.street-controls:has(button:nth-of-type(3)) .net-legend{display:none}}

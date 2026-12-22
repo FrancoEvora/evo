@@ -56,8 +56,11 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((view, insets) -> {
-                Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                // Keep a stable viewport when the tablet's status or task bar
+                // slides over the camera, including on resume and rotation.
+                Insets bars = insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout());
+                Insets safe = Insets.max(bars, insets.getInsets(WindowInsets.Type.ime()));
                 view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
                 return WindowInsets.CONSUMED;
             });
@@ -66,6 +69,7 @@ public final class MainActivity extends Activity {
         web = new WebView(this);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        root.requestApplyInsets();
         WebSettings settings = web.getSettings();
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);

@@ -12,6 +12,8 @@ import {useVisionDevice,screenRotation} from './visionDevice.js';
 
 import {trialAim,trialLocation,trialHeading,virtualObserver} from './streetTrial.js';
 import VisionCanvas from './VisionCanvas.jsx';
+import VisionKerb,{kerbImage} from './VisionKerb.jsx';
+import {useWalk,canFollow,followedStation,freezeStation,startFollowing} from './visionFollow.js';
 import './streetTrial.css';
 
 const empty=[],waiting={mode:'waiting',reason:'Verificando sua posição…'};
@@ -39,6 +41,7 @@ export default function VisionStreet({data,model,onAction,onPreview}){
   const [retry,restart]=useState(0),[notice,report]=useState('');
   const [adjusting,adjust]=useState(false),[lock,hold]=useState(null);
   const [reversed,reverse]=useState(false),[count,showCount]=useState(0),[hit,select]=useState(null);
+  const [curb,setCurb]=useState(null),[eye,setEye]=useState(1.6);
   const raw=useVisionDevice(data,report);
   const {live,busy,orientation,sensor,open}=raw;
   const scene=useRef(null),opened=useRef(false);
@@ -48,17 +51,20 @@ export default function VisionStreet({data,model,onAction,onPreview}){
   const hasNetworks=kinds.some(show);
   const location=simulation?null:trialLocation(route,reading);
   const virtual=useMemo(()=>virtualObserver(route),[route]);
-  const fix=simulation?virtual:location?.fix;
+  const walk=useWalk(location?.fix,route);
+  const fix=simulation?virtual:walk?.fix;
   const declination=useMemo(()=>location?offset(location.fix):0,[location?.fix]);
   const heading=orientation&&performance.now()-orientation.time<2500?
     trialHeading(data,fix,orientation,declination):null;
-  const aim=fix&&trialAim(route,fix,heading,reversed);
-  const station=live&&fix&&lock?.session===live.session&&lock.simulation===simulation?lock.station:null;
+  const aim=fix&&trialAim(route,fix,heading,reversed,eye);
+  const anchor=live&&fix&&lock?.session===live.session&&lock.simulation===simulation?lock.station:null;
+  const station=useMemo(()=>followedStation(anchor,walk),[anchor,walk]);
+  const following=!!station?.origin;
   const lost=station?.anchor&&!alignedPose(station,orientation,screenRotation(),live.session);
   const aligning=!!(live&&aim&&(adjusting||lost||(!station&&(simulation||heading===null))));
   const current=!!(live&&fix&&!aligning&&(!simulation||station));
   const options=useMemo(()=>({manual:!!station,heading:station?.heading??0,pitch:station?.pitch??-8,
-    trim:0,radius:55,eyeHeight:1.6,fov:live?.fov||65,opacity:96,labels:true}),[station,live]);
+    trim:0,radius:55,eyeHeight:eye,fov:live?.fov||65,opacity:96,labels:true}),[station,live,eye]);
   const leave=()=>onAction({type:'map',resetField:true});
   const trial=data.visionTrial;
   const direction=aim?.sign===1?trial.endLabel:trial.startLabel;
@@ -72,8 +78,9 @@ export default function VisionStreet({data,model,onAction,onPreview}){
     open(false);
   },[location,live,busy,open]);
   useEffect(()=>{
-    if(!live||!fix){hold(null);select(null);adjust(false);reverse(false);}
-  },[live,fix]);
+    if(!live||!fix){hold(null);select(null);adjust(false);reverse(false);setCurb(null);}
+    if(anchor?.origin&&!station){hold(null);select(null);adjust(true);}
+  },[live,fix,anchor,station]);
   useEffect(()=>{
     const back=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))leave();};
     window.addEventListener('keydown',back);
@@ -87,10 +94,19 @@ export default function VisionStreet({data,model,onAction,onPreview}){
     if(virtualPosition&&!live&&!busy)open(false);
     if(!virtualPosition)restart(v=>v+1);
   }
-  function align(){
-    const station=alignSight(aim.sight,sensor.current,screenRotation(),live.session,performance.now());
+  function lockAt(station){
     hold({station,simulation,session:live.session});
-    adjust(false);select(null);reverse(false);
+    if(station.eyeHeight)setEye(station.eyeHeight);
+    adjust(false);select(null);reverse(false);setCurb(null);report('');
+  }
+  function align(){
+    lockAt(alignSight(aim.sight,sensor.current,screenRotation(),live.session,performance.now()));
+  }
+  function markKerb(){
+    try{
+      const shot=kerbImage(raw,route,fix,aim.sign,options.fov);
+      setCurb({...shot,direction});report('');
+    }catch(e){report(e.message);}
   }
   function tap(point,result){
     if(!current||!result?.h||!result.objects.length)return;
@@ -98,26 +114,30 @@ export default function VisionStreet({data,model,onAction,onPreview}){
     select(pick?.item&&pick.px*scene.current.canvas.clientWidth/result.width<=28?pick:null);
   }
   const cameraMessage=notice.replace(' ou abra uma foto.', '.').replace(' Você também pode abrir uma foto.', '');
-  const state=simulation?'Posição simulada':location?'GPS ±'+Math.ceil(fix.accuracy)+' m':'GPS pendente';
+  const state=simulation?'Posição simulada':location?'GPS ±'+Math.ceil(location.fix.accuracy)+' m':'GPS pendente';
   const turn=aim&&Number.isFinite(heading)?((aim.sight.heading-heading+900)%360)-180:0;
   const hint=Math.abs(turn)>25?'Gire o tablet para a '+(turn>0?'direita':'esquerda')+
     (direction?' em direção à '+direction:'')+'.':'Aponte ao longo da rua e incline um pouco para baixo.';
-  const guide=station?.anchor?'Alinhado · Gire sem sair do lugar':station?'Mira fixa · Mantenha o tablet parado':
+  const guide=following?'Acompanhando GPS · '+(walk.moving?'Em movimento':'Aguardando deslocamento'):
+    station?.kerb?'Meio-fio alinhado · Posição fixa':station?.anchor?'Alinhado · Gire sem sair do lugar':station?'Mira fixa · Mantenha o tablet parado':
     hint;
   return <div className="mv mv-street" data-vision="" aria-label="Teste de realidade aumentada na rua">
+    {curb&&<VisionKerb frame={curb} device={raw} roadWidth={trial.width} eyeHeight={eye}
+      direction={curb.direction} onClose={()=>setCurb(null)} onApply={lockAt}/>}
     <header className="street-head">
       <button onClick={leave}><MapIcon/>Ver planta</button>
       <div className="street-title"><b>Teste AR · Redes fictícias</b><span>{trial.street}</span></div>
       <NetworkPicker onOpen={()=>select(null)}/>
       <strong className={simulation?'virtual':''}>{state}</strong>
     </header>
-    <VisionCanvas data={data} device={{...raw,fix:location?.fix,locating:!location}} paths={paths}
-      surroundings={empty} mode="project" placing={!!live&&!current} frame={null} rotating={false}
+    <VisionCanvas data={data} device={{...raw,fix:walk?.fix,locating:!location}} paths={paths}
+      surroundings={empty} mode="project" placing={!!live&&(!current||!!curb)} frame={null} rotating={false}
       pairs={empty} editing={false} options={options} scene={scene} station={station} gpsReady
       emptyText="Não há rede nesta planta." onVisible={showCount} onTap={tap} selection={hit} trial>
       {aligning&&<>
         <div className="street-reticle" aria-hidden="true">+</div>
         <div className="street-hint">Mire o centro da pista a cerca de {Math.round(aim.sight.distance)} m de você.
+          {notice&&<small role="status">{notice}</small>}
           {direction&&<small>Sentido {direction}</small>}</div>
       </>}
       {current&&<div className="street-hint">{!hasNetworks?'Redes ocultas. Toque em Redes para exibir.':count?guide:
@@ -135,16 +155,21 @@ export default function VisionStreet({data,model,onAction,onPreview}){
         {simulation&&!busy&&<button onClick={()=>changeSource(false)}>Usar GPS</button>}
       </div>:<div className="street-controls">
         {aligning?<>
-          {aim.canReverse&&<button onClick={()=>reverse(v=>!v)}><ArrowLeftRight/>Inverter sentido</button>}
+          {aim.canReverse&&<button onClick={()=>{reverse(v=>!v);report('');}}><ArrowLeftRight/>Inverter sentido</button>}
+          {orientation&&<button onClick={markKerb}>Usar meio-fio</button>}
           <button className="go" onClick={align}><Crosshair/>Alinhar aqui</button>
         </>:<>
           <NetworkLegend/>
-          <button className="go" onClick={()=>{adjust(true);select(null);}}><Crosshair/>Ajustar à rua</button>
+          {!simulation&&!lost&&(following||canFollow(station,walk))&&
+            <button className={following?'street-follow':''} onClick={()=>lockAt(following?freezeStation(station):startFollowing(station,walk))}>
+              <LocateFixed/>{following?'Fixar posição':'Acompanhar GPS'}
+            </button>}
+          <button className="go" onClick={()=>{adjust(true);select(null);report('');}}><Crosshair/>Ajustar à rua</button>
         </>}
-        {(simulation||station||adjusting)&&<button onClick={()=>changeSource(false)}><LocateFixed/>Usar GPS</button>}
+        {(simulation||station||adjusting)&&<button onClick={()=>changeSource(false)}><RefreshCw/>{simulation?'Usar GPS':'Restaurar GPS'}</button>}
       </div>}
       {!live&&!busy&&<button type="button" className="street-virtual" onClick={onPreview}><PlayCircle/>Simular sem câmera</button>}
-      <div className="street-foot"><b>Fique na calçada. Redes fictícias, sem valor para locação ou escavação.</b>
+      <div className="street-foot"><b>Fique na calçada. Redes fictícias · Sem profundidade · Não use para escavar.</b>
         <span>© OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright</span></div>
     </div>
   </div>;
@@ -177,7 +202,7 @@ export function StreetPreview({data,model,onAction,onCamera}){
       const frame={width:w,height:h,fov,eyeHeight:path.eyeHeight,...path.station};
       remoteGround(context,path,route,frame);
       const camera=gpsMatrix({...frame,pose:manualPose(path.bearing,path.pitch)});
-      const view=projectFrame(visible,camera,w,h,{fix:path.station,radius:55});
+      const view=projectFrame(visible,camera,w,h,{fix:path.station,radius:55,eyeHeight:path.eyeHeight});
       paintFrame(overlay.getContext('2d'),view,{unit,tubes:true,labels:true,focus:hit});
       context.drawImage(overlay,0,0);
       scene.current=view;
