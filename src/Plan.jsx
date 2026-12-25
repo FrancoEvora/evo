@@ -1,3 +1,6 @@
+import {hydraulicIndex} from './hydraulics.js';
+import {HydraulicLayer} from './HydraulicLayer.jsx';
+import {FlowDetails} from './FlowDetails.jsx';
 import React,{useRef,useState,useEffect,useMemo,useLayoutEffect,useCallback} from 'react';
 import {Droplets,Search,Plus,Minus,Maximize2,Layers,PenLine,Check,X,Compass,Focus} from 'lucide-react';
 import {sectionMetrics} from './model';
@@ -91,11 +94,12 @@ function CadLayers({groups,sources,hidden,setHidden,sectionCount,close}) {
  </div>;
 }
 
-function CadInfo({entry,close,alias}) {
+function CadInfo({entry,close,alias,info,saveFlow}) {
  const {item,style}=entry;
- return <div className="cad-popover" role="region" aria-label="Dados do elemento">
+ return <div className={info?"cad-popover flow-popover":"cad-popover"} role="region" aria-label="Dados do elemento">
   <div className="cad-panel-heading"><strong>{style.label}</strong><button type="button" className="icon-button" aria-label="Fechar informações" onClick={close}><X size={16}/></button></div>
   <h3>{alias||item.label||item.name||item.layer}</h3>
+  <FlowDetails {...{info,saveFlow}}/>
   <dl>{cadInspection(entry).map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
  </div>;
 }
@@ -147,17 +151,18 @@ export default function Plan({data:source,fileId='',onAllProjects,selected,onSel
  const [drainIndex,openDrainIndex]=useState(false);
  useEffect(()=>{toggleDrain(networkRequested);mark('');openDrainIndex(false);setInspection(null);},[networkRequested]);
  const records=useMemo(()=>compact?[]:drainRecords(visible),[visible,compact]);
+ const hydraulic=useMemo(()=>compact?new Map():hydraulicIndex(street?networks.drawing:data),[compact,street,networks.drawing,data]);
  const available=!!records.length&&!compact&&!editing&&!drawing&&!field?.onPick;
  const draining=showDrain&&available;
  // Saving the useful length rebuilds the filtered CAD entries. Keep the
  // selected item open only while its drawing and revision still match.
- const focusedEntry=inspection&&available&&visible.find(e=>{
+ const focusedEntry=inspection&&visible.find(e=>{
    if(e===inspection)return true;
    const a=e.item.source,b=inspection.item.source;
    return a?.fileId&&a.fileId===b?.fileId&&e.item.id===inspection.item.id&&
      a.revision===b.revision&&a.sha256===b.sha256&&a.objectId===b.objectId;
  });
- const current=focusedEntry?records.find(r=>r.indices.some(i=>visible[i]===focusedEntry)):null;
+ const current=available&&focusedEntry?records.find(r=>r.indices.some(i=>visible[i]===focusedEntry)):null;
  const [chosenKey,setPointKey]=useState('');
  const pointsOfRecord=useMemo(()=>drainPoints(data,current),[data,current]);
  const point=pointsOfRecord.find(p=>p.key===chosenKey)||pointsOfRecord.find(p=>p.key===field?.pointTarget?.key)||pointsOfRecord[0];
@@ -255,7 +260,10 @@ export default function Plan({data:source,fileId='',onAllProjects,selected,onSel
    node.addEventListener('wheel',handler,{passive:false});
    return ()=>node.removeEventListener('wheel',handler);
  },[]);
- function inspect(entry){openDrainIndex(false);setLayersOpen(false);setInspection(entry);setChoices([]);}
+ function inspect(entry){
+   openDrainIndex(false);setLayersOpen(false);setInspection(entry);setChoices([]);
+   if(entry&&!entry.item.drainage&&hydraulic.has(entry.item.id))frameBesideCard(entry.item);
+ }
  const appliedReturn=useRef(null);
  useEffect(()=>{
    const pipe=field?.returnPipe;
@@ -276,6 +284,9 @@ export default function Plan({data:source,fileId='',onAllProjects,selected,onSel
  function focusDrain(r,restoreKey){
    if(r.key!==current?.key||restoreKey)setPointKey(restoreKey||'');
    mark('');inspect(r.entry);
+   frameBesideCard(r);
+ }
+ function frameBesideCard(r){
    // A destination can return from Vision before ResizeObserver's first update.
    const w=svg.current?.clientWidth||viewport.width,h=svg.current?.clientHeight||viewport.height;
    const ratio=Math.min(w/1200,h/800)||1;
@@ -416,6 +427,8 @@ export default function Plan({data:source,fileId='',onAllProjects,selected,onSel
  {field?.ortho}
  <SectionLayer items={items} selected={selected} badges={badges} scale={scale} editing={drawing||editing} select={select}/>
  {draining&&<DrainLayer {...{records,zoom,pan,viewport,scale,current,highlight}}/>}
+ {!editing&&!drawing&&!field?.onPick&&hydraulic.size>0&&<HydraulicLayer index={hydraulic} inspection={focusedEntry}
+    {...{visible,records,draining,highlight,current,viewport,scale,zoom,pan}}/>}
  {!editing&&!drawing&&field?.render(scale)}
  {current&&point&&point.key!==field?.pointTarget?.key&&<g pointerEvents="none" transform={'translate('+point.plan.join(' ')+') scale('+1/scale+')'} className="dp-cross">
    <circle r="9" fill="none" stroke="#fff" strokeWidth="4"/>
@@ -444,8 +457,8 @@ export default function Plan({data:source,fileId='',onAllProjects,selected,onSel
  </div>}
  {draining&&drainIndex&&!layersOpen&&<DrainIndex data={data} onSave={field?.saveManilhas} records={records} choose={focusDrain} close={()=>openDrainIndex(false)}/>}
  {draining&&!current&&!layersOpen&&!drainIndex&&<DrainLegend {...{highlight,mark}}/>}
- {current&&<DrainCard data={data} onSave={field?.saveManilhas} key={current.key} record={current} points={pointsOfRecord} {...{point,selectPoint,field}} projectName={data.name} choose={focusDrain} close={()=>inspect(null)}/>}
- {inspection&&!current&&!editing&&!drawing&&visible.includes(inspection)&&<CadInfo entry={inspection} alias={data.cadAliases?.[inspection.item.id]?.name} close={()=>inspect(null)}/>}
+ {current&&<DrainCard info={hydraulic.get(current.entry.item.id)} data={data} onSave={field?.saveManilhas} key={current.key} record={current} points={pointsOfRecord} {...{point,selectPoint,field}} projectName={data.name} choose={focusDrain} close={()=>inspect(null)}/>}
+ {focusedEntry&&!current&&!editing&&!drawing&&<CadInfo key={focusedEntry.item.id} entry={focusedEntry} info={hydraulic.get(focusedEntry.item.id)} saveFlow={field?.saveFlow} alias={data.cadAliases?.[inspection.item.id]?.name} close={()=>inspect(null)}/>}
  <div className="map-controls"><button aria-label="Aproximar planta" onClick={()=>changeZoom(1.25)}><Plus size={18}/></button><button aria-label="Afastar planta" onClick={()=>changeZoom(.8)}><Minus size={18}/></button><button aria-label="Enquadrar planta" onClick={fit}><Maximize2 size={17}/></button>
  {street&&!compact&&<button type="button" aria-label="Focar no centro da via de teste" title="Focar no centro da via de teste" onClick={()=>frame([street])}><Focus size={17}/></button>}
  {onDraw&&!field?.onPick&&!editing&&<button className={drawing?'selected':''} aria-label="Desenhar trecho" onClick={()=>{setDrawing(!drawing);inspect(null);setPoints([]);if(drawing)onDrawingEnd?.();}}><PenLine size={18}/></button>}</div>
@@ -455,6 +468,7 @@ export default function Plan({data:source,fileId='',onAllProjects,selected,onSel
  {!sections.length&&!draining&&!drawing&&!editing&&!compact&&!inspection&&!layersOpen&&!!activeKinds.length&&
    <div className="map-legend cad-network-key" aria-label="Redes visíveis na planta">
      {activeKinds.map(kind=><span key={kind}><i style={{background:networkStyles[kind].color}}/>{networkStyles[kind].label}</span>)}
+     {activeKinds.some(k=>['drenagem','agua','esgoto'].includes(k))&&<span>➜ Fluxo <b style={{color:'#994704'}}>➜ Queda %</b></span>}
    </div>}
  <span className="map-footnote">{data.visionTrial?'Redes fictícias • Sem valor técnico':data.demo?'Planta demonstrativa • Sem valor técnico':'Geometria de referência • Conferir revisão do projeto'}</span>
  </div>;

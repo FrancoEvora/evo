@@ -169,7 +169,7 @@ export function routeRibbon(route,frame){
 }
 export function paintRibbon(ctx,route,frame,opacity=1){
   // The road guidance ribbon does not represent pipe width.
-  if(route?.item.pipe)return;
+  if(route?.item.pipe||route?.item.hydraulic)return;
   const shapes=routeRibbon(route,frame);
   if(!shapes.length)return;
   ctx.save();ctx.lineJoin='round';

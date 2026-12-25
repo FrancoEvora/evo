@@ -1,3 +1,4 @@
+import {flowSummary} from './hydraulics.js';
 import {remoteGround} from './remoteGround.js';
 import {remoteStation} from './visionRemote.js';
 import {gpsMatrix,manualPose} from './visionPose.js';
@@ -25,6 +26,9 @@ function gpsMessage(reading){
   return reading.reason.replace('Simulação disponível.','').replace('ou escolha Simular.', 'ou simule sem GPS.');
 }
 function describe(item){
+  return [caption(item),flowSummary(item.hydraulic)].filter(Boolean).join(' · ');
+}
+function caption(item){
   const q=item.quantities;
   if(q)return item.label+' · '+q.lengthMeters.toLocaleString('pt-BR',{maximumFractionDigits:2})+
     ' m · Estimativa de '+q.count+' manilhas de '+q.usefulMeters.toLocaleString('pt-BR')+' m';

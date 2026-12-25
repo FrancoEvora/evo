@@ -1,3 +1,4 @@
+import {FlowDetails} from './FlowDetails.jsx';
 import React,{useState,useMemo} from 'react';
 import {X,ScanLine,Search,Droplets,LocateFixed,ChevronRight} from 'lucide-react';
 import {drainLabels,pipeGuideId,drainName,drainTitle,drainSize,drainFacts,drainSearch,drainNumber,isPipe} from './drainage.js';
@@ -73,7 +74,7 @@ export function DrainIndex({data,records,choose,close,onSave}){
   {exportPoints.length>0&&<div className="dp-batch"><DrainExport points={exportPoints} projectName={data.name}/></div>}
  </aside>;
 }
-export function DrainCard({record:r,choose,close,points,point,selectPoint,field,projectName,data,onSave}){
+export function DrainCard({info,record:r,choose,close,points,point,selectPoint,field,projectName,data,onSave}){
  const d=r.d,pipe=isPipe(d);
  const line=recordManilha(r,data);
  const sizes=[...new Set(r.links.filter(link=>link.d.kind==='TUBO'&&link.d.diameterMm).map(link=>link.d.diameterMm))].sort((a,b)=>a-b);
@@ -87,12 +88,15 @@ export function DrainCard({record:r,choose,close,points,point,selectPoint,field,
   <div className="dn-scroll">
    {d.kind==='TUBO'&&d.pairId&&!d.conflict&&points.length===2&&r.points.length===2&&field?.onVisionPipe&&
     <button type="button" className="dn-locate" onClick={()=>field.onVisionPipe(r.file,pipeGuideId(r))}><ScanLine size={16}/>Ver ligação na câmera</button>}
+   <FlowDetails info={info} saveFlow={field?.saveFlow}/>
    <DrainCoordinates {...{points,point,field,projectName}} select={selectPoint}/>
    <button type="button" className="dp-jump" onClick={e=>{e.currentTarget.closest('.dn-scroll').scrollTop=0;}}>↑ Coordenadas</button>
    <dl>
     {sizes.length>0&&<div><dt>Manilhas</dt><dd>{sizes.map(n=>'Ø '+n).join(' / ')} mm</dd></div>}
     {outlets.map(link=><div key={link.key}><dt>Ligação</dt><dd>{[link.d.to,link.d.lastDevice!==link.d.to&&link.d.lastDevice].filter(Boolean).join(' → ')}</dd></div>)}
-    {drainFacts(d).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+    {drainFacts(d).filter(([key])=>!info||key!=='Declividade'&&
+      (key!=='Ligação'||info.first==='A'||info.conflict)).map(([key,value])=>
+        <div key={key}><dt>{key}</dt><dd>{key==='Ligação'?value.replace(' → ',' — '):value}</dd></div>)}</dl>
    {destinations.map(dest=><button key={dest.key} className="dn-locate" type="button" onClick={()=>choose(dest)}><ChevronRight size={16}/>Ver {dest.d.label} e suas ligações</button>)}
    {d.typical&&<p className="dn-typical"><b>Detalhe típico de BLD</b> · Ø {d.typical.diameterMm} mm · {drainNumber(d.typical.slope*100,0)}%<br/>Sem confirmação individual para este ramal.</p>}
    {d.review&&<p className="dn-warn">{d.review}</p>}

@@ -1,3 +1,4 @@
+import {flowSummary} from './hydraulics.js';
 import {NetworkPicker,useNetworks} from './NetworkPicker.jsx';
 import {networkKinds,pathShown} from './networks.js';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
@@ -51,7 +52,7 @@ function Info({selection,data,onAction,log,allowed,camera}){
       <b>E {num(ground[0])} m</b><b>N {num(ground[1])} m</b>
     </div>
     {item&&<>
-      <h3>{item.label}</h3>
+      <h3>{item.label}</h3>{item.hydraulic&&<p>{flowSummary(item.hydraulic)}</p>}
       <p>{[item.kindLabel,item.layer,item.status].filter(Boolean).join(' · ')}</p>
       {pipes&&<div className="mv-task"><b>{pipes.count} manilhas de {num(pipes.usefulMeters)} m</b>
         <span>Estimativa para {num(pipes.lengthMeters)} m de tubulação</span></div>}

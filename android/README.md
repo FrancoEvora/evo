@@ -1,4 +1,4 @@
-# Manny Obras 5.7.0 no Android
+# Manny Obras 5.8.0 no Android
 
 O aplicativo híbrido inclui a interface web compilada no APK. A conta, os empreendimentos e os anexos privados usam o projeto Supabase da compilação. É preciso ter internet para entrar, consultar e salvar na nuvem. Abra a mesma obra e toque em **Atualizar obra** para obter as mudanças salvas no outro aparelho. Enquanto o aplicativo estiver aberto, conclua o lançamento antes de alternar de dispositivo.
 
@@ -120,7 +120,7 @@ Assine com a chave de distribuição mantida pela empresa. Informe o caminho em 
 
 ```bash
 tools="$ANDROID_HOME/build-tools/35.0.0"
-apk=/tmp/Manny-Obras-Campo-5.7.0.apk
+apk=/tmp/Manny-Obras-Campo-5.8.0.apk
 "$tools/apksigner" sign --ks "$KEYSTORE" --out "$apk" /tmp/Manny-unsigned.apk
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/zipalign" -c 4 "$apk"

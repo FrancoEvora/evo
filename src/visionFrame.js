@@ -1,3 +1,4 @@
+import {paintFlowMarks} from './flowMarks.js';
 import {tubeSurface,drawTube} from './visionCylinder.js';
 import {networkKinds} from './networks.js';
 
@@ -368,6 +369,7 @@ export function paintFrame(ctx,frame,{unit=1,opacity=1,labels=true,showDestinati
     tag(ctx,anchor,item.status?name+' · '+item.status:name,item.color,unit,width,height,occupied,item.marker);
     if(occupied.length>=7+markers.length)break;
   }
+  if(tubes||labels)paintFlowMarks(ctx,frame,unit,occupied,focus);
   if(hull&&h){
     ctx.beginPath();
     for(const [i,p] of hull.entries()){

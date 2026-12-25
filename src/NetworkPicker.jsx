@@ -70,6 +70,10 @@ function NetworkPanel({close,onChange,onAllProjects,scope}){
             <button type="button" aria-label={'Isolar '+label} onClick={()=>only(key)}>Isolar</button>
           </div>;
         })}
+        {kinds.some(k=>['agua','esgoto','drenagem'].includes(k))&&<div className="net-flow-key">
+          <b>➜ Fluxo na linha</b> · <b>➜ Queda junto ao %</b>
+          <p>{trial?'Sentidos e percentuais simulados.':'Amplie a planta e toque na tubulação para consultar os dados ou informar sentidos ausentes.'}</p>
+        </div>}
         {(scope||onAllProjects)&&<div className="net-scope">{scope}
           {onAllProjects&&<button type="button" onClick={()=>{close();onAllProjects();}}>Ver todos os projetos</button>}
         </div>}
@@ -100,5 +104,6 @@ export function NetworkLegend(){
   const {kinds,show}=useNetworks();
   return <div className="net-legend" aria-label="Redes selecionadas">
     {kinds.filter(show).map(k=><span key={k}><i style={{background:networkStyles[k].bright}}/>{networkStyles[k].label}</span>)}
+    {['drenagem','agua','esgoto'].some(k=>kinds.includes(k)&&show(k))&&<span>➜ Fluxo <b style={{color:'#ffcc75'}}>➜ Queda %</b></span>}
   </div>;
 }

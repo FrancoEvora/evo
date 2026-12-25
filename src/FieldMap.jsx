@@ -329,6 +329,12 @@ export default function FieldMap({data,context,onSave,onAction,geoFocus,initialF
       </div>;
   const field={ortho,center,panel,returnPoint,returnPipe,
     onVisionPipe:(fileId,navTarget)=>onAction({type:'vision',fileId,navTarget}),
+    saveFlow:(key,value)=>{
+      const networkFlows={...data.networkFlows};
+      if(value)networkFlows[key]=value;
+      else delete networkFlows[key];
+      return onSave({...data,networkFlows},value?'Informou fluxo e declividade da rede':'Removeu indicação de fluxo e declividade');
+    },
     saveManilhas:(next,action)=>onSave({...data,manilhas:next.manilhas},action),onNavigatePoint,onStopPoint,onVisionPoint,pointTarget,pointGuide,pointRunning,pointError,
     onPick:picking?point=>mark(point):undefined,
     render:scale=><FieldOverlay {...{scale,fix:pointTarget&&!pointGuide?null:fix,target,stored,picking,pointTarget,pointGuide}} pins={showPins?pins:[]} open={display} refScale={ref?.scale}/>};

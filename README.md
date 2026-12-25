@@ -1,6 +1,13 @@
 # Manny Obras — Évora Urbanismo
 
-Versão 5.7.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+Versão 5.8.0 para acompanhamento de campo, planejamento e orçamento pelo quantitativo da obra. A demonstração usa dados fictícios. Obras e anexos salvos na conta são privados. A ativação do Autodesk Platform Services (APS) continua separada.
+
+## Fluxo e declividade das redes
+
+1. Na **Planta** ou no **Manny Vision**, abra **Redes** e isole Água, Esgoto ou Drenagem. Amplie o desenho para separar indicações próximas. A seta sobre a tubulação representa o fluxo. A seta laranja junto ao percentual aponta para a extremidade mais baixa. Elas podem apontar em sentidos opostos. Inverter o percurso do guia mantém essas indicações.
+2. Toque na tubulação para conferir a fonte. Os coletores de drenagem usam os dispositivos e o perfil longitudinal correspondente. Divergências de destino suspendem as setas. Com dois percentuais positivos divergentes e sentido confirmado, o valor fica pendente. A declividade típica de uma boca de lobo não é atribuída ao ramal. No LandXML, o fluxo usa as indicações de entrada ou saída e a queda média usa a diferença das cotas de fundo dividida pela extensão horizontal. A ausência de seta não significa fluxo zero.
+3. Para uma linha sem dados, toque em **Informar sentidos** na planta. Confira A e B, preencha os sentidos conhecidos e informe a declividade em porcentagem, se houver. Deixe o campo vazio quando o valor for desconhecido. Zero significa trecho plano. Use **Editar sentidos** para corrigir ou remover. A anotação fica no empreendimento, associada à revisão e geometria da linha. Não altera o desenho nem gera trechos para o planejamento.
+4. No teste de rua os valores são fictícios. A água tem fluxo oposto à queda de 0,50%, o esgoto desce 1,00%, a galeria 0,80% e os ramais 2,00%. A projeção é uma referência visual. As setas não medem vazão, profundidade ou inclinação em campo.
 
 ## Alinhamento e deslocamento no Manny Vision
 

@@ -48,3 +48,6 @@ body:has(.net-dialog[open]){overflow:hidden}
  .net-panel .net-row label{min-height:42px}
  .net-panel .net-footer{padding-block:6px}
 }
+.net-flow-key{padding:10px 9px;color:#284754;font-size:13px;line-height:1.45}
+.net-flow-key b:last-of-type{color:#994704}
+.net-flow-key p{font-size:12px;margin:4px 0 0}

@@ -1,3 +1,4 @@
+import {hydraulicIndex,reverseHydraulic} from './hydraulics.js';
 import {networkKind,networkKinds,networkStyles,inForce} from './networks.js';
 import {drawingAreas,drawingGeometry} from './drawingSources.js';
 import {planToMeters} from './geoReference.js';
@@ -128,11 +129,23 @@ function areaShapes(data,areas){
     const rows=[...new Set(selection.items.map(item=>objects.get(item?.id)))];
     const source=area.legacy?area.services[0]:{takeoff:selection,unit:selection.unit,target:selection.target};
     if(rows.includes(undefined)||takeoffChanged(source,rows))return [];
-    return rows.map(row=>({points:row.points,closed:row.unit==='m²',estimated:!!row.pair}));
+    return rows.map(row=>({cadItem:row.item,points:row.points,closed:row.unit==='m²',estimated:!!row.pair}));
   };
 }
 
-function areaPaths(data,mode,represented,{discipline='Todas',asOf=today(),fileId}){
+function areaPaths(data,mode,represented,{discipline='Todas',asOf=today(),fileId},hydraulic){
+  function attributes(shape){
+    const cad=shape.cadItem;
+    const info=cad&&hydraulic.get(cad.id);
+    if(!info||shape.closed)return {};
+    if(shape.points===cad.points)return {hydraulic:info};
+    // A quantity axis may be calculated from either of the two CAD sides.
+    const distance=([x,y],[u,v])=>Math.hypot(u-x,v-y);
+    const a=cad.points[0],b=cad.points.at(-1),s=shape.points[0],t=shape.points.at(-1);
+    if(distance(s,a)<distance(s,b)&&distance(t,b)<distance(t,a))return {hydraulic:info};
+    if(distance(s,b)<distance(s,a)&&distance(t,a)<distance(t,b))return {hydraulic:reverseHydraulic(info)};
+    return {};
+  }
   const state=serviceState(data,asOf);
   const paths=[];
   const areas=drawingAreas(areaRows(data),fileId);
@@ -154,7 +167,7 @@ function areaPaths(data,mode,represented,{discipline='Todas',asOf=today(),fileId
             kind:'trecho',kindLabel:visionKindLabels.trecho,layer:selection?.layer||'Trechos',
             discipline:service?.discipline,status:service?state(service,area.date):'Sem serviço',
             color:colors.trecho,closed:!!shape.closed,dash:!!shape.estimated,
-            points:shape.points.map(p=>planToMeters(data.mapReference,p))});
+            ...attributes(shape),points:shape.points.map(p=>planToMeters(data.mapReference,p))});
         }
       }
       continue;
@@ -175,7 +188,7 @@ function areaPaths(data,mode,represented,{discipline='Todas',asOf=today(),fileId
         layer:selection?.layer||'Trechos',discipline:[...new Set(services.map(s=>s.discipline).filter(Boolean))].join(' · '),
         status,color:mode==='planning'?visionStatusColors[status]:colors.trecho,
         closed:!!shape.closed,dash:!services.length||!!shape.estimated,
-        points:shape.points.map(p=>planToMeters(data.mapReference,p))
+        ...attributes(shape),points:shape.points.map(p=>planToMeters(data.mapReference,p))
       });
     }
   }
@@ -195,7 +208,7 @@ function pairedDrains(data,represented){
     const endpoints=drainPoints(data,record);
     if(endpoints.length!==2)continue;
     for(const i of indices)represented.add(entries[i].item.points);
-    const label=[d.label,drainSize(d),[d.from,d.to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ');
+    const label=[d.label,drainSize(d),[d.from,d.to].filter(Boolean).join(' — ')].filter(Boolean).join(' · ');
     pipes.push({id:pipeGuideId(record),fileId:file,kind:'drenagem',kindLabel:'Tubulação',
       color:colors.drenagem,dash:true,label,layer:entry.item.source.layer,pipe:true,
       ...(Number.isFinite(d.diameterMm)&&d.diameterMm>0?{diameterMeters:d.diameterMm/1000}:{}),
@@ -209,16 +222,26 @@ function pairedDrains(data,represented){
 export function visionLayers(data,mode='project',options={}){
   if(!metricPlan(data))return [];
   data=drawingGeometry(data,options.fileId);
+  const hydraulic=hydraulicIndex(data);
+  const paths=buildPaths(data,mode,options,hydraulic);
+  for(const item of paths){
+    const info=hydraulic.get(item.id.startsWith('cad:')?item.id.slice(4):item.id);
+    if(info)item.hydraulic=info;
+  }
+  return paths;
+}
+
+function buildPaths(data,mode,options,hydraulic){
   const represented=new Set();
   const axes=options.pipeAxes&&['project','inspection','underground'].includes(mode)?pairedDrains(data,represented):[];
   if(mode==='project'||mode==='underground')return [...axes,...cadPaths(data,mode,represented)];
   if(mode==='guide'){
-    const areas=areaPaths(data,mode,represented,options);
+    const areas=areaPaths(data,mode,represented,options,hydraulic);
     const pipes=pairedDrains(data,represented);
     const axes=cadPaths(data,mode,represented).filter(p=>networkKinds.has(p.kind)||['roads','viario','pavimentacao'].includes(p.kind));
     return [...areas,...pipes,...axes];
   }
   if(mode!=='planning'&&mode!=='inspection')return [];
-  const areas=areaPaths(data,mode,represented,options);
+  const areas=areaPaths(data,mode,represented,options,hydraulic);
   return mode==='planning'?areas:[...axes,...cadPaths(data,mode,represented),...areas];
 }

@@ -1,3 +1,4 @@
+import {flowSummary} from './hydraulics.js';
 import {NetworkPicker,useNetworks} from './NetworkPicker.jsx';
 import {pathShown} from './networks.js';
 import React,{useEffect,useMemo,useState} from 'react';
@@ -152,7 +153,7 @@ export default function VisionRemote({data,device,top,initial={},onDestination,d
     {route?<>
       <PracticeView {...{device,route,path,turn,anchor,resetAnchor,hit,openMap}}
         groundPainter={remoteGround} context={backdrop} inspect={value=>{play(false);inspect(value);}}/>
-      {hit?<div className="mvr-detail" role="status"><strong>{hit.item.label}</strong><span>A {meters(Math.hypot(hit.ground[0]-route.station.easting,hit.ground[1]-route.station.northing))} do observador virtual</span>
+      {hit?<div className="mvr-detail" role="status"><strong>{hit.item.label}</strong>{hit.item.hydraulic&&<span>{flowSummary(hit.item.hydraulic)}</span>}<span>A {meters(Math.hypot(hit.ground[0]-route.station.easting,hit.ground[1]-route.station.northing))} do observador virtual</span>
         <button className="mv-icon" aria-label="Fechar detalhe" onClick={()=>inspect(null)}><X/></button></div>:
         notice&&<div className="mvr-detail" role="status"><span>{notice}</span></div>}
       <div className="mv-route mv-walk">
